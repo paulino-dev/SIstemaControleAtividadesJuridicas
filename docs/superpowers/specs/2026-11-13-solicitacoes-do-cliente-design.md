@@ -213,7 +213,7 @@ Cliente inativo: a criação é recusada como hoje ("O cliente está inativo.").
 
 | Rota | Conteúdo |
 |---|---|
-| `/solicitacoes` | Lista da mais antiga para a mais nova, com filtro por situação (uma fileira de chips: Todas, Aguardando, Virou atividade e Cancelada; abre em "Aguardando") e por cliente |
+| `/solicitacoes` | Lista da mais antiga para a mais nova, com filtro por situação (uma fileira de chips: Todas, Aguardando, Distribuída e Cancelada; abre em "Aguardando". Emenda de 2026-11-17, a pedido do cliente: "Distribuída" substitui "Virou atividade" nos chips e na etiqueta da situação) e por cliente |
 | `/solicitacoes/{id}` | A ficha completa, com download dos documentos. Em `Aguardando`, botão "Criar atividade", para `/atividades/nova?solicitacao={id}`. Em atividade, botão "Ver atividade" |
 
 - Menu: "Solicitações" depois de "Atividades", só para a Diretoria. A Produção que abrir a rota recebe "Página não

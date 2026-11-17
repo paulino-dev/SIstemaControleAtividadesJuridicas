@@ -29,7 +29,7 @@ public static class RotulosDeSolicitacao
     {
         SituacaoDaSolicitacao.Aguardando => "Aguardando",
         SituacaoDaSolicitacao.Cancelada => "Cancelada",
-        SituacaoDaSolicitacao.EmAtividade => "Virou atividade",
+        SituacaoDaSolicitacao.EmAtividade => "Distribuída",
         _ => situacao.ToString(),
     };
 

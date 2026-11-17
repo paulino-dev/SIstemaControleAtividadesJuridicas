@@ -462,6 +462,7 @@ public class SolicitacoesInterativasTests : TelaInterativa
         Despachante.Recebidas.OfType<ListarSolicitacoes>().Should().ContainSingle()
             .Which.Situacao.Should().Be(SituacaoDaSolicitacao.Aguardando);
         tela.Find("button.aj-chip[aria-pressed=true]").TextContent.Should().Be("Aguardando");
+        tela.FindAll("button.aj-chip").Select(b => b.TextContent).Should().Equal("Todas", "Aguardando", "Distribuída", "Cancelada");
         tela.Markup.Should().Contain("Preciso de uma certidão.").And.NotContain("Pedido cancelado.");
 
         tela.FindAll("button.aj-chip").Single(b => b.TextContent == "Todas").Click();
@@ -511,7 +512,7 @@ public class SolicitacoesInterativasTests : TelaInterativa
 
         var tela = Desenhar<SolicitacaoFicha>(p => p.Add(x => x.Id, SolicitacaoId));
 
-        tela.Markup.Should().Contain("Virou atividade").And.Contain("Preciso de uma certidão.")
+        tela.Markup.Should().Contain("Distribuída").And.Contain("Preciso de uma certidão.")
             .And.NotContain("Ver atividade").And.NotContain("/atividades/");
         tela.Find($"a[href='/clientes/{MariaId}']").TextContent.Should().Be("Maria Silva");
     }
