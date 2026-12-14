@@ -177,6 +177,7 @@ public class RotasDoClienteTests
     [InlineData("perfis")]
     [InlineData("auditoria")]
     [InlineData("produtores")]
+    [InlineData("produtores/0199a3f2-7c1e-7000-8000-000000000001")]
     [InlineData("minha-senha/outra")]
     [InlineData("qualquer-coisa")]
     public void Paginas_internas_e_desconhecidas_nao_sao_permitidas(string caminho) =>
