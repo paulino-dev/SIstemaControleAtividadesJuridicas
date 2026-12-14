@@ -46,7 +46,7 @@ public static class RotulosDeProdutividade
     /// O mês mais antigo que o endereço aceita: janeiro de 2000, o mesmo piso de ano dos eventos
     /// (<c>Evento.AnoMinimoDeInicio</c>). Abaixo dele, o seletor teria milhares de meses, e o ano 1 nem cabe na lista.
     /// </summary>
-    public static readonly DateOnly PrimeiroMesDoEndereco = new(2000, 1, 1);
+    public static readonly DateOnly PrimeiroMesDoEndereco = ProdutividadeOpcoes.PrimeiroMes;
 
     /// <summary>
     /// Lê o mês de um endereço (<c>?mes=AAAA-MM</c>): o que <see cref="TentarLer"/> aceita, com dois algarismos no mês,

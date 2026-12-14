@@ -1,9 +1,7 @@
 using AtividadesJuridicas.Application.Auditoria;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
-using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Auditoria;
-using AtividadesJuridicas.Domain.Identidade;
 
 namespace AtividadesJuridicas.Application.Atividades;
 
@@ -27,35 +25,22 @@ public sealed class ObterProdutividadeDoProdutorManipulador(
     public async Task<Resultado<ProdutividadeDoProdutor>> ManipularAsync(
         ObterProdutividadeDoProdutor requisicao, CancellationToken ct)
     {
-        if (await contexto.ObterAsync(ct) is not { EhDiretoria: true })
-            return Falha(TipoErro.AcessoNegado, "Acesso negado.");
+        var verificacao = await AcessoAProdutividade.VerificarAsync(
+            contexto, usuarios, perfis, requisicao.ProdutorId, () => ValidarPeriodo(requisicao), ct);
+        if (verificacao.Falhou)
+            return Resultado<ProdutividadeDoProdutor>.Falha(verificacao.Erro!.Value, verificacao.Mensagem!);
 
-        if (requisicao.DeUtc.Kind != DateTimeKind.Utc || requisicao.AteUtc.Kind != DateTimeKind.Utc
-            || requisicao.DeUtc >= requisicao.AteUtc)
-            return Falha(TipoErro.Validacao, "Período inválido.");
-        if (requisicao.AteUtc - requisicao.DeUtc > TimeSpan.FromDays(ProdutividadeOpcoes.PeriodoMaximoEmDias))
-            return Falha(TipoErro.Validacao, $"O período deve ter no máximo {ProdutividadeOpcoes.PeriodoMaximoEmDias} dias.");
-
-        // Produtor é quem tem hoje um perfil de Produção, ativo ou não. Qualquer outro Id responde como inexistente.
-        var produtor = await usuarios.ObterPorIdAsync(requisicao.ProdutorId, ct);
-        var perfil = produtor is null ? null : await perfis.ObterPorIdAsync(produtor.PerfilId, ct);
-        if (produtor is null || perfil is not { Tipo: TipoPerfil.Producao })
-            return Falha(TipoErro.NaoEncontrado, ProdutividadeOpcoes.ProdutorNaoEncontrado);
-
-        var realizadas = await atividades.ListarRealizadasAsync(produtor.Id, requisicao.DeUtc, requisicao.AteUtc, ct);
-
-        // Um grupo por complexidade, mesmo vazio, para a tela mostrar sempre as três colunas.
-        var grupos = Enumerable
-            .Range(Atividade.ComplexidadeMinima, Atividade.ComplexidadeMaxima - Atividade.ComplexidadeMinima + 1)
-            .Select(complexidade => new GrupoDeComplexidade(
-                complexidade, [.. realizadas.Where(a => a.Complexidade == complexidade)]))
-            .ToList();
-
-        return Resultado<ProdutividadeDoProdutor>.Ok(new ProdutividadeDoProdutor(
-            produtor.Id, produtor.Nome, perfil.Nome, produtor.NumeroOab, produtor.Ativo, grupos,
-            await atividades.ObterPrimeiraConclusaoAsync(produtor.Id, ct)));
+        return Resultado<ProdutividadeDoProdutor>.Ok(await AcessoAProdutividade.ConsultarAsync(
+            atividades, verificacao.Produtor!, verificacao.Perfil!, requisicao.DeUtc, requisicao.AteUtc, ct));
     }
 
-    private static Resultado<ProdutividadeDoProdutor> Falha(TipoErro erro, string mensagem) =>
-        Resultado<ProdutividadeDoProdutor>.Falha(erro, mensagem);
+    private static string? ValidarPeriodo(ObterProdutividadeDoProdutor requisicao)
+    {
+        if (requisicao.DeUtc.Kind != DateTimeKind.Utc || requisicao.AteUtc.Kind != DateTimeKind.Utc
+            || requisicao.DeUtc >= requisicao.AteUtc)
+            return "Período inválido.";
+        if (requisicao.AteUtc - requisicao.DeUtc > TimeSpan.FromDays(ProdutividadeOpcoes.PeriodoMaximoEmDias))
+            return $"O período deve ter no máximo {ProdutividadeOpcoes.PeriodoMaximoEmDias} dias.";
+        return null;
+    }
 }

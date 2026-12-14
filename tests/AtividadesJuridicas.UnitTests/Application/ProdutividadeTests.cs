@@ -1,6 +1,7 @@
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Auditoria;
 using AtividadesJuridicas.Application.Comum;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Domain.Auditoria;
 using AtividadesJuridicas.Domain.Cadastros;
 using AtividadesJuridicas.Domain.Identidade;
@@ -236,5 +237,113 @@ public class ProdutividadeTests
 
         (await Obter(Diana, _pedro.Id)).Valor!.Total.Should().Be(1);
         (await Obter(Diana, _paula.Id)).Erro.Should().Be(TipoErro.NaoEncontrado);
+    }
+
+    // ---- Exportação (PDF e Excel) ----
+
+    private readonly GeradorDeRelatorioFalso _gerador = new();
+
+    private Task<Resultado<ArquivoParaBaixar>> Exportar(Usuario? ator, Guid produtor, string? mes = "2026-10", string? formato = "pdf") =>
+        new ExportarProdutividadeDoProdutorManipulador(
+                _c.Como(ator), _c.Usuarios, _c.Perfis, _c.Atividades, _c.Calendario, _c.Relogio, _gerador)
+            .ManipularAsync(new ExportarProdutividadeDoProdutor(produtor, mes, formato), default);
+
+    [Fact]
+    public async Task Exportar_producao_recebe_acesso_negado_mesmo_com_mes_e_formato_invalidos()
+    {
+        var negado = await Exportar(_pedro, _paula.Id, "lixo", "doc");
+        var semSessao = await Exportar(null, _pedro.Id);
+
+        negado.Erro.Should().Be(TipoErro.AcessoNegado);
+        negado.Mensagem.Should().Be("Acesso negado.");
+        semSessao.Erro.Should().Be(TipoErro.AcessoNegado);
+        _gerador.Chamadas.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(null, "Mês inválido.")]
+    [InlineData("", "Mês inválido.")]
+    [InlineData("2026-13", "Mês inválido.")]
+    [InlineData("11/2026", "Mês inválido.")]
+    [InlineData("2026-1", "Mês inválido.")]
+    [InlineData("2026-10-01", "Mês inválido.")]
+    [InlineData(" 2026-10", "Mês inválido.")]
+    [InlineData("1999-12", "Mês inválido.")]
+    [InlineData("2026-11", "O mês não pode ser posterior ao mês corrente.")]
+    public async Task Exportar_valida_mes_ausente_malformado_anterior_a_2000_e_futuro(string? mes, string mensagem)
+    {
+        // Hoje é 09/10/2026 no calendário do cenário; o produtor nem existe: o mês é conferido antes.
+        var resultado = await Exportar(Diana, Guid.NewGuid(), mes, "xlsx");
+
+        resultado.Erro.Should().Be(TipoErro.Validacao);
+        resultado.Mensagem.Should().Be(mensagem);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("xlsx")]
+    [InlineData("doc")]
+    public async Task Exportar_valida_formato(string? formato)
+    {
+        var resultado = await Exportar(Diana, Guid.NewGuid(), "2026-10", formato);
+
+        resultado.Erro.Should().Be(TipoErro.Validacao);
+        resultado.Mensagem.Should().Be("Formato inválido. Use pdf ou excel.");
+    }
+
+    [Fact]
+    public async Task Exportar_aceita_o_mes_de_janeiro_de_2000_e_o_formato_em_maiusculas()
+    {
+        (await Exportar(Diana, _pedro.Id, "2000-01", "PDF")).Sucesso.Should().BeTrue();
+        _gerador.Formato.Should().Be(FormatoDeRelatorio.Pdf);
+        (await Exportar(Diana, _pedro.Id, "2026-10", "Excel")).Sucesso.Should().BeTrue();
+        _gerador.Formato.Should().Be(FormatoDeRelatorio.Excel);
+    }
+
+    [Fact]
+    public async Task Exportar_produtor_inexistente_ou_de_diretoria_nao_e_encontrado()
+    {
+        var inexistente = await Exportar(Diana, Guid.NewGuid());
+        var diretor = await Exportar(Diana, _davi.Id);
+
+        inexistente.Erro.Should().Be(TipoErro.NaoEncontrado);
+        inexistente.Mensagem.Should().Be("Produtor não encontrado.");
+        diretor.Erro.Should().Be(TipoErro.NaoEncontrado);
+        _gerador.Chamadas.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Exportar_gera_com_o_formato_pedido_e_os_numeros_do_painel()
+    {
+        await ConcluidaAsync("Petição", 1, Em(10, 5), _maria.Id, _pedro);
+        await ConcluidaAsync("Recurso", 3, Em(10, 10), null, _pedro, _paula);
+        await ConcluidaAsync("De setembro", 2, Em(9, 15), null, _pedro);
+        _c.Relogio.AgoraUtc = new DateTime(2026, 10, 9, 18, 30, 0, DateTimeKind.Utc);
+
+        await using var arquivo = (await Exportar(Diana, _pedro.Id, "2026-10", "excel")).Valor!;
+        var painel = (await Obter(Diana, _pedro.Id)).Valor!;
+
+        arquivo.NomeArquivo.Should().Be("produtividade-pedro-2026-10.xlsx");
+        _gerador.Formato.Should().Be(FormatoDeRelatorio.Excel);
+        var relatorio = _gerador.Ultimo!;
+        relatorio.Totais.Select(t => t.Valor).Should().Equal(
+            painel.Grupos[0].Total, painel.Grupos[1].Total, painel.Grupos[2].Total, painel.Total, 0);
+        relatorio.Tabelas.Single().Grupos.Select(g => g.Linhas.Count).Should().Equal(1, 0, 1);
+        relatorio.Cabecalho[1].Valor.Should().Be("outubro/2026");
+        relatorio.EmitidoPor.Should().Be(Diana.Nome);
+        relatorio.EmitidoEm.Should().Be(new DateTime(2026, 10, 9, 15, 30, 0));
+    }
+
+    [Fact]
+    public async Task Exportar_e_consulta_auditavel_com_mes_e_formato_cortados()
+    {
+        var requisicao = new ExportarProdutividadeDoProdutor(_pedro.Id, new string('9', 50), "pdf");
+
+        requisicao.TipoRecurso.Should().Be("Produtividade");
+        requisicao.Acao.Should().Be(AcaoDeAcesso.Baixou);
+        requisicao.RecursoId.Should().Be(_pedro.Id);
+        requisicao.Detalhe.Should().Be($"{{\"mes\":\"{new string('9', 20)}\",\"formato\":\"pdf\"}}");
+        new ExportarProdutividadeDoProdutor(_pedro.Id, null, null).Detalhe.Should().Be("{\"mes\":null,\"formato\":null}");
     }
 }

@@ -8,6 +8,7 @@ using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Application.Solicitacoes;
 using AtividadesJuridicas.Domain.Agenda;
 using AtividadesJuridicas.Domain.Atividades;
@@ -719,6 +720,23 @@ public sealed class SolicitacaoRepositorioFalso(
 }
 
 /// <summary>Monta um cenário com os dois perfis padrão e um diretor ativo.</summary>
+/// <summary>Guarda o último relatório e o formato pedidos, e devolve um arquivo de três bytes.</summary>
+public sealed class GeradorDeRelatorioFalso : IGeradorDeRelatorio
+{
+    public Relatorio? Ultimo { get; private set; }
+    public FormatoDeRelatorio? Formato { get; private set; }
+    public int Chamadas { get; private set; }
+
+    public ArquivoParaBaixar Gerar(Relatorio relatorio, FormatoDeRelatorio formato)
+    {
+        Ultimo = relatorio;
+        Formato = formato;
+        Chamadas++;
+        return new ArquivoParaBaixar(
+            relatorio.NomeDoArquivo + formato.Extensao(), 3, new MemoryStream([1, 2, 3]), formato.TipoDeConteudo());
+    }
+}
+
 public sealed class Cenario
 {
     public PerfilRepositorioFalso Perfis { get; } = new();

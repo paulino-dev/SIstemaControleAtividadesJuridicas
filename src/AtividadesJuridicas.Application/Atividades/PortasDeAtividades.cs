@@ -61,6 +61,12 @@ public static class ProdutividadeOpcoes
     public const int PeriodoMaximoEmDias = 92;
 
     public const string ProdutorNaoEncontrado = "Produtor não encontrado.";
+
+    /// <summary>
+    /// O mês mais antigo que a tela e a exportação aceitam: janeiro de 2000, o mesmo piso de ano dos eventos
+    /// (<c>Evento.AnoMinimoDeInicio</c>).
+    /// </summary>
+    public static readonly DateOnly PrimeiroMes = new(2000, 1, 1);
 }
 
 /// <summary>
