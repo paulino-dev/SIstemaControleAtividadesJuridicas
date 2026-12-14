@@ -545,7 +545,8 @@
                 return;
             }
 
-            Recados.Deixar("Atividade salva.");
+            // A atividade nova (também a da solicitação) abre a ficha com a escolha dos responsáveis aberta.
+            Recados.Deixar("Atividade salva.", abrirResponsaveis: Id is null);
             navegou = true;
             Navegacao.NavigateTo(Id is null ? OrigemDaAtividade.Ficha(resultado.Valor, De, Produtor) : Voltar);
         }
