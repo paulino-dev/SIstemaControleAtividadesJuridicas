@@ -600,8 +600,9 @@ O cartão do calendário usa `aj-evento aj-evento--<forma> aj-evento--situacao-<
 
 **P3. Selo "Revisão".**
 
-- Na Semana e na lista do dia, usa a etiqueta que já existe, `aj-etiqueta aj-etiqueta--criada` (bege neutro), com o
-  texto "Revisão". Não precisa de classe nova.
+- Na implementação, o cartão inteiro já leva a cor da situação. Uma etiqueta da mesma cor por cima dele sumiria.
+  Por isso o selo é o mesmo `aj-evento__selo` nas três formas, e a situação, na Semana e na lista do dia, vai em
+  `aj-evento__tipo` (o rótulo com ponto do cartão de evento), como "Em andamento · atrasada".
 - No cartão do Mês, a linha de 12 px não comporta a etiqueta. Entra no artifact o elemento `aj-evento__selo`:
   - texto "Revisão" em 10,5 px, peso 600;
   - borda de 1 px em `currentColor`;

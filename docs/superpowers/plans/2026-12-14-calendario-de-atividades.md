@@ -476,7 +476,7 @@ public enum FormaDoCartaoDeAtividade { Mes, Coluna, Folgado }
 // CartaoDeAtividadeNoCalendario: [Parameter, EditorRequired] AtividadeNoCalendario Atividade, FormaDoCartaoDeAtividade Forma, string Href
 //   <a class="aj-evento aj-evento--{mes|coluna|folgado} aj-evento--situacao-{sufixo}" href=Href>
 //   Mes: <span class="aj-so-leitor">ParaLeitor</span>, [<span class="aj-evento__selo">Revisão</span>], <span class="aj-evento__titulo">
-//   Coluna e Folgado: <span class="aj-evento__corpo"> com a EtiquetaDeSituacao (Atrasada incluída), [<span class="aj-etiqueta aj-etiqueta--criada">Revisão</span>],
+//   Coluna e Folgado: <span class="aj-evento__corpo"> com a situação em aj-evento__tipo ("Em andamento · atrasada"), [<span class="aj-evento__selo">Revisão</span>],
 //   título, cliente (aj-evento__meta, se houver) e responsáveis (aj-evento__meta, unidos por ", "); sem aj-evento__hora
 // PontosDaAtividade: [Parameter] IReadOnlyList<AtividadeNoCalendario> Atividades → até 6 <span class="aj-ponto-evento aj-ponto-evento--situacao-{sufixo}">
 // MesDoCalendario: Periodo, Atividades, Hoje, Carregando, Origem (string: a consulta ?de=calendario&…),

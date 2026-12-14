@@ -64,6 +64,15 @@ public sealed record PeriodoDoCalendario(VisaoDoCalendario? Visao, DateOnly Data
     /// <summary>O endereço do calendário neste período.</summary>
     public string Endereco => Rota + Consulta;
 
+    /// <summary>
+    /// A origem que as telas da atividade recebem para voltar a este período: <c>?de=calendario</c> e, quando houver,
+    /// a visão e a data (<c>?de=calendario&amp;visao=mes&amp;data=2026-12-10</c>).
+    /// </summary>
+    public string Origem => Consulta.Length == 0 ? "?de=calendario" : "?de=calendario&" + Consulta[1..];
+
+    /// <summary>A ficha da atividade com a origem deste período.</summary>
+    public string Ficha(Guid atividadeId) => $"/atividades/{atividadeId}{Origem}";
+
     /// <summary>A mesma data em outra visão (o controle Mês/Semana).</summary>
     public PeriodoDoCalendario ComVisao(VisaoDoCalendario visao) => this with { Visao = visao };
 
