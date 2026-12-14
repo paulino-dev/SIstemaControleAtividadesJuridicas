@@ -58,39 +58,54 @@
                 }
             }
 
-            <p class="aj-ajuda">@TextoDaAjuda</p>
-
-            @if (_comCampoDeData)
+            @if (_soRevisor)
             {
-                <label class="@ClasseDoRotulo(_erroDaData)">Data de entrega<input type="date" class="aj-campo" disabled="@_salvando" aria-invalid="@(_erroDaData is null ? null : "true")" aria-describedby="@(_erroDaData is null ? null : "erro-da-data")" @bind="_form.DataEntrega" />@if (_erroDaData is not null)
-                    {<span class="aj-campo-erro" id="erro-da-data">@_erroDaData</span>}</label>
+                <p class="aj-ajuda">@AjudaDoSoRevisor</p>
+                @ListaDeResponsaveis(_relida!.Responsaveis)
+                @if (DiretorUnico is not null)
+                {
+                    @* Um único diretor ativo entre os responsáveis: o revisor é ele, e não há o que trocar. *@
+                    <p class="aj-ajuda">O revisor é o único responsável da Diretoria e não pode ser outro.</p>
+                    <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" @onclick="CancelarAsync">Fechar</button></div>
+                }
+                else
+                {
+                    @SeletorDoRevisor(travado: false)
+                    <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" />Trocar revisor</button></div>
+                }
             }
+            else
+            {
+                <p class="aj-ajuda">@TextoDaAjuda</p>
 
-            <fieldset class="aj-conjunto" aria-invalid="@(_erroDosResponsaveis is null ? null : "true")" aria-describedby="@(_erroDosResponsaveis is null ? null : "erro-dos-responsaveis")">
-                <legend class="aj-so-leitor">Responsáveis da atividade</legend>
-                @* A opção e o direcionamento são irmãos no mesmo pai: as chaves dos dois tipos nunca coincidem, senão o
-                   Blazor reaproveita a opção para o direcionamento ao marcar. *@
-                @foreach (var linha in _form.Linhas)
+                @if (_comCampoDeData)
                 {
-                    <label class="aj-opcao" @key="linha.UsuarioId"><input type="checkbox" class="aj-opcao__caixa" checked="@linha.Marcado" disabled="@_salvando" @onchange="e => Marcar(linha, e)" />@linha.Nome<span class="aj-opcao__nota">@linha.Nota</span></label>
-                    @if (linha.Marcado)
+                    <label class="@ClasseDoRotulo(_erroDaData)">Data de entrega<input type="date" class="aj-campo" disabled="@_salvando" aria-invalid="@(_erroDaData is null ? null : "true")" aria-describedby="@(_erroDaData is null ? null : "erro-da-data")" @bind="_form.DataEntrega" />@if (_erroDaData is not null)
+                        {<span class="aj-campo-erro" id="erro-da-data">@_erroDaData</span>}</label>
+                }
+
+                <fieldset class="aj-conjunto" aria-invalid="@(_erroDosResponsaveis is null ? null : "true")" aria-describedby="@(_erroDosResponsaveis is null ? null : "erro-dos-responsaveis")">
+                    <legend class="aj-so-leitor">Responsáveis da atividade</legend>
+                    @* A opção e o direcionamento são irmãos no mesmo pai: as chaves dos dois tipos nunca coincidem, senão o
+                       Blazor reaproveita a opção para o direcionamento ao marcar. *@
+                    @foreach (var linha in _form.Linhas)
                     {
-                        <label class="aj-rotulo aj-rotulo--recuado" @key='("direcionamento", linha.UsuarioId)'>@($"Direcionamento de {linha.Nome}")<textarea class="aj-campo" rows="2" maxlength="@AtividadeResponsavel.TamanhoMaximoDirecionamento" disabled="@_salvando" @bind="linha.Direcionamento"></textarea></label>
+                        <label class="aj-opcao" @key="linha.UsuarioId"><input type="checkbox" class="aj-opcao__caixa" checked="@linha.Marcado" disabled="@_salvando" @onchange="e => Marcar(linha, e)" />@linha.Nome<span class="aj-opcao__nota">@linha.Nota</span></label>
+                        @if (linha.Marcado)
+                        {
+                            <label class="aj-rotulo aj-rotulo--recuado" @key='("direcionamento", linha.UsuarioId)'>@($"Direcionamento de {linha.Nome}")<textarea class="aj-campo" rows="2" maxlength="@AtividadeResponsavel.TamanhoMaximoDirecionamento" disabled="@_salvando" @bind="linha.Direcionamento"></textarea></label>
+                        }
                     }
-                }
-                @if (_erroDosResponsaveis is not null)
-                {
-                    <span class="aj-campo-erro" id="erro-dos-responsaveis">@_erroDosResponsaveis</span>
-                }
-            </fieldset>
+                    @if (_erroDosResponsaveis is not null)
+                    {
+                        <span class="aj-campo-erro" id="erro-dos-responsaveis">@_erroDosResponsaveis</span>
+                    }
+                </fieldset>
 
-            @{ var travado = DiretorUnico is not null; }
-            <label class="@ClasseDoRotulo(_erroDoRevisor)">Revisor<select class="aj-campo" value="@ValorDoRevisor" disabled="@(travado || _salvando)" aria-invalid="@(_erroDoRevisor is null ? null : "true")" aria-describedby="@DescricaoDoRevisor(travado)" @onchange="EscolherRevisor"><option value="@Guid.Empty">Selecione…</option>@foreach (var diretor in _diretores)
-                {<option value="@diretor.Id">@diretor.Nome</option>}</select>@if (travado)
-                {<span class="aj-ajuda" id="ajuda-do-revisor">O revisor é o único responsável da Diretoria.</span>}@if (_erroDoRevisor is not null)
-                {<span class="aj-campo-erro" id="erro-do-revisor">@_erroDoRevisor</span>}</label>
+                @SeletorDoRevisor(travado: DiretorUnico is not null)
 
-            <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" /><span class="aj-desktop-tablet">Salvar responsáveis</span><span class="aj-so-mobile">Salvar</span></button></div>
+                <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" /><span class="aj-desktop-tablet">Salvar responsáveis</span><span class="aj-so-mobile">Salvar</span></button></div>
+            }
         </form>
     }
 </section>
@@ -152,6 +167,9 @@
     private HashSet<Guid> _idsDosDiretores = [];
     private Formulario? _form;
     private bool _comCampoDeData;
+
+    // Só a troca do revisor (Feita, Corrigida, Suspensa): a relida tem TrocarRevisor sem DefinirResponsaveis.
+    private bool _soRevisor;
     private bool _salvando;
 
     private string? _erroDosResponsaveis;
@@ -187,6 +205,16 @@
 
     private string? DescricaoDoRevisor(bool travado) =>
         travado ? "ajuda-do-revisor" : _erroDoRevisor is not null ? "erro-do-revisor" : null;
+
+    private string AjudaDoSoRevisor => _relida?.Status == StatusAtividade.Suspensa
+        ? "Os responsáveis não mudam enquanto a atividade está suspensa. Aqui só se troca o revisor."
+        : "Os responsáveis não mudam enquanto a atividade aguarda revisão. Aqui só se troca o revisor.";
+
+    // O seletor do revisor, com o valor calculado (não @bind): o valor mostrado depende da trava.
+    private RenderFragment SeletorDoRevisor(bool travado) => @<label class="@ClasseDoRotulo(_erroDoRevisor)">Revisor<select class="aj-campo" value="@ValorDoRevisor" disabled="@(travado || _salvando)" aria-invalid="@(_erroDoRevisor is null ? null : "true")" aria-describedby="@DescricaoDoRevisor(travado)" @onchange="EscolherRevisor"><option value="@Guid.Empty">Selecione…</option>@foreach (var diretor in _diretores)
+        {<option value="@diretor.Id">@diretor.Nome</option>}</select>@if (travado)
+        {<span class="aj-ajuda" id="ajuda-do-revisor">O revisor é o único responsável da Diretoria.</span>}@if (_erroDoRevisor is not null)
+        {<span class="aj-campo-erro" id="erro-do-revisor">@_erroDoRevisor</span>}</label>;
 
     private static string ClasseDoRotulo(string? erro) => erro is null ? "aj-rotulo" : "aj-rotulo aj-rotulo--erro";
 
@@ -302,10 +330,11 @@
     private void Montar(AtividadeDetalhe relida, IReadOnlyList<UsuarioResumo> usuarios)
     {
         _relida = relida;
+        _soRevisor = !relida.Acoes.DefinirResponsaveis;
         _diretores = [.. usuarios.Where(u => u.Ativo && u.TipoPerfil == TipoPerfil.Diretoria)
             .OrderBy(u => u.Nome, StringComparer.CurrentCultureIgnoreCase)];
         _idsDosDiretores = [.. _diretores.Select(d => d.Id)];
-        _comCampoDeData = relida.DataEntrega is null;
+        _comCampoDeData = !_soRevisor && relida.DataEntrega is null;
         _form = new Formulario
         {
             Linhas = Linhas(relida, usuarios),
@@ -394,14 +423,24 @@
             _mensagem = null;
             _conflito = false;
 
-            // Exatamente as linhas marcadas; direcionamento em branco vai nulo, o preenchido vai aparado. O revisor vai
-            // nulo só com ninguém marcado e o seletor em "Selecione…"; a data, só quando o campo existe.
-            List<ResponsavelEntrada> marcados = [.. form.Linhas.Where(l => l.Marcado).Select(l => new ResponsavelEntrada(
-                l.UsuarioId, string.IsNullOrWhiteSpace(l.Direcionamento) ? null : l.Direcionamento.Trim()))];
-            var resultado = await Despachante.EnviarAsync(new DefinirResponsaveisDaAtividade(
-                relida.Id, marcados, DiretorUnico ?? form.RevisorLivre, relida.Versao,
-                _comCampoDeData ? form.DataEntrega : null));
-            const string texto = "Responsáveis salvos.";
+            Resultado resultado;
+            string texto;
+            if (_soRevisor)
+            {
+                resultado = await Despachante.EnviarAsync(new TrocarRevisorDaAtividade(relida.Id, form.RevisorLivre!.Value, relida.Versao));
+                texto = "Revisor alterado.";
+            }
+            else
+            {
+                // Exatamente as linhas marcadas; direcionamento em branco vai nulo, o preenchido vai aparado. O revisor
+                // vai nulo só com ninguém marcado e o seletor em "Selecione…"; a data, só quando o campo existe.
+                List<ResponsavelEntrada> marcados = [.. form.Linhas.Where(l => l.Marcado).Select(l => new ResponsavelEntrada(
+                    l.UsuarioId, string.IsNullOrWhiteSpace(l.Direcionamento) ? null : l.Direcionamento.Trim()))];
+                resultado = await Despachante.EnviarAsync(new DefinirResponsaveisDaAtividade(
+                    relida.Id, marcados, DiretorUnico ?? form.RevisorLivre, relida.Versao,
+                    _comCampoDeData ? form.DataEntrega : null));
+                texto = "Responsáveis salvos.";
+            }
 
             if (resultado.Erro == TipoErro.AcessoNegado)
             {
@@ -442,6 +481,15 @@
     // As validações da Web, nesta ordem; a primeira que falha aparece no seu campo e nada vai ao servidor.
     private bool Validar(Formulario form, AtividadeDetalhe relida)
     {
+        if (_soRevisor)
+        {
+            // Sem troca possível não há o que enviar (nem botão de enviar).
+            if (DiretorUnico is not null) return false;
+            if (form.RevisorLivre is not null) return true;
+            _erroDoRevisor = "Escolha o novo revisor.";
+            return false;
+        }
+
         var algumMarcado = form.Linhas.Any(l => l.Marcado);
         if (!algumMarcado && relida.Status != StatusAtividade.Criada)
         {

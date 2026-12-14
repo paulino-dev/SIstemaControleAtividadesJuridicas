@@ -686,6 +686,91 @@ public class ResponsaveisDaAtividadeInterativosTests : TelaInterativa
         quadro.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
     }
 
+    // ---- Só o revisor ----
+
+    [Theory]
+    [InlineData(StatusAtividade.Feita, "Os responsáveis não mudam enquanto a atividade aguarda revisão. Aqui só se troca o revisor.")]
+    [InlineData(StatusAtividade.Corrigida, "Os responsáveis não mudam enquanto a atividade aguarda revisão. Aqui só se troca o revisor.")]
+    [InlineData(StatusAtividade.Suspensa, "Os responsáveis não mudam enquanto a atividade está suspensa. Aqui só se troca o revisor.")]
+    public void So_revisor_mostra_a_ajuda_da_situacao(StatusAtividade status, string ajuda)
+    {
+        var quadro = Abrir(Quadro(Atividade(SoRevisor, status: status)));
+
+        quadro.Find("#formulario-de-responsaveis p.aj-ajuda").TextContent.Should().Be(ajuda);
+    }
+
+    [Fact]
+    public void So_revisor_lista_os_responsaveis_sem_caixas()
+    {
+        var quadro = Abrir(Quadro(Atividade(SoRevisor, status: StatusAtividade.Feita)));
+
+        quadro.FindAll("#formulario-de-responsaveis li.aj-responsavel").Should().HaveCount(3);
+        quadro.FindAll("input[type=checkbox], textarea, input[type=date]").Should().BeEmpty();
+        RevisorMostrado(quadro).Should().Be("Marina Couto");
+        quadro.FindAll("#formulario-de-responsaveis button").Select(b => b.TextContent).Should().Equal("Cancelar", "Trocar revisor");
+        UltimoSeletorFocado().Should().Be(PrimeiroControle);
+    }
+
+    [Fact]
+    public void So_revisor_envia_trocar_revisor_com_a_versao_da_releitura()
+    {
+        var quadro = Abrir(Quadro(
+            Atividade(SoRevisor, status: StatusAtividade.Feita, versao: 7), Atividade(SoRevisor, status: StatusAtividade.Feita, versao: 9)));
+        Revisor(quadro).Change(Helena.ToString());
+
+        Salvar(quadro);
+
+        Despachante.Recebidas.OfType<TrocarRevisorDaAtividade>().Single().Should().Be(new TrocarRevisorDaAtividade(Id, Helena, 9));
+        Despachante.Recebidas.OfType<DefinirResponsaveisDaAtividade>().Should().BeEmpty();
+        quadro.WaitForAssertion(() => _gravacoes.Should().Equal("Revisor alterado."));
+        _edicao.Should().Equal(true, false);
+    }
+
+    [Fact]
+    public void So_revisor_com_selecione_pede_o_novo_revisor()
+    {
+        var quadro = Abrir(Quadro(Atividade(SoRevisor, status: StatusAtividade.Feita, revisorId: Davi, revisorNome: "Davi Duarte")));
+        RevisorMostrado(quadro).Should().Be("Selecione…");
+
+        Salvar(quadro);
+
+        quadro.Find("#erro-do-revisor").TextContent.Should().Be("Escolha o novo revisor.");
+        Revisor(quadro).GetAttribute("aria-describedby").Should().Be("erro-do-revisor");
+        Despachante.Recebidas.OfType<TrocarRevisorDaAtividade>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Recusa_da_troca_aparece_no_quadro()
+    {
+        var quadro = Abrir(Quadro(Atividade(SoRevisor, status: StatusAtividade.Feita)));
+        Despachante.Responde<TrocarRevisorDaAtividade, Resultado>(Resultado.Falha(TipoErro.Conflito, MensagemDeConflito));
+        Revisor(quadro).Change(Helena.ToString());
+
+        Salvar(quadro);
+
+        quadro.Find("#formulario-de-responsaveis .aj-aviso--erro").TextContent.Should().Contain(MensagemDeConflito);
+        _gravacoes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Sem_troca_possivel_mostra_a_explicacao_e_so_fechar()
+    {
+        IReadOnlyList<ResponsavelDetalhe> soAMarina = [new(Marina, "Marina Couto", true, null, null)];
+        var quadro = Abrir(Quadro(Atividade(SoRevisor, status: StatusAtividade.Feita, responsaveis: soAMarina)));
+
+        quadro.FindAll("select").Should().BeEmpty();
+        quadro.FindAll("button[type=submit]").Should().BeEmpty();
+        quadro.Markup.Should().Contain("O revisor é o único responsável da Diretoria e não pode ser outro.");
+        quadro.FindAll("#formulario-de-responsaveis button").Select(b => b.TextContent).Should().Equal("Fechar");
+        UltimoSeletorFocado().Should().Be(PrimeiroControle);
+
+        quadro.FindAll("button").Single(b => b.TextContent == "Fechar").Click();
+
+        quadro.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+        UltimoSeletorFocado().Should().Be(BotoesDeAbrir);
+        _edicao.Should().Equal(true, false);
+    }
+
     [Fact]
     public void Enviar_limpa_os_avisos()
     {
