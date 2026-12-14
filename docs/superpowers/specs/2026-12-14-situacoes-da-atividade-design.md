@@ -393,7 +393,15 @@ deles.
 > - **Diálogo.** É o componente `Dialogo` (`aj-dialogo` no design system), um `<dialog>` aberto com `showModal()`.
 >   - O título ("Suspender atividade" e os demais) é o nome acessível, e o título da atividade fica como ajuda no corpo.
 >   - O foco vai ao primeiro campo ao abrir e fica preso no diálogo.
->   - Esc, "Voltar" e o botão de fechar fecham sem gravar, e o foco volta ao botão que abriu.
+>   - Esc, "Voltar" e o botão de fechar fecham sem gravar, e o foco volta ao botão que abriu. O Esc vale com o foco em
+>     qualquer lugar, porque chega pelo `cancel` do `<dialog>`.
+>   - O "voltar" do aparelho ou do navegador fecha só o diálogo, e a pessoa continua na ficha, como no "Voltar" do
+>     diálogo. Ao abrir, o diálogo põe no histórico uma entrada com a mesma URL; o voltar a consome. Fechado de outro
+>     jeito, a entrada sai do histórico.
+>   - Durante o envio, nada fecha o diálogo. O Esc e o voltar são ignorados, e a entrada do histórico volta. Se o
+>     navegador fechar a caixa sozinho (o Esc repetido), ela abre de novo. Fora do envio, esse fechamento conta como
+>     pedido de fechar.
+>   - Enquanto a ficha relê a atividade depois do diálogo, os botões dela ficam travados.
 >   - No celular, o diálogo ocupa a tela, com os botões no rodapé.
 > - **Campos, regras, textos, recados e versão esperada.** Os mesmos de antes.
 >   - O motivo opcional ao retomar aparece como "Motivo" com o complemento "(opcional)".
