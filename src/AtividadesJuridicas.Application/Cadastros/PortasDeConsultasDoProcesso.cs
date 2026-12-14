@@ -23,7 +23,7 @@ public sealed record ConsultaDoProcessoDetalhe(
     DateTime RegistradaEm, int NumeroDaVersao, string? VersaoEscritaPorNome, DateTime VersaoEscritaEm, bool PodeCorrigir);
 
 /// <summary>As consultas pedidas e o total do processo, para o "Mostrar todas (N)" e a aba.</summary>
-public sealed record ConsultasDoProcesso(IReadOnlyList<ConsultaDoProcessoDetalhe> Itens, int Total);
+public sealed record ListaDeConsultasDoProcesso(IReadOnlyList<ConsultaDoProcessoDetalhe> Itens, int Total);
 
 /// <summary>Uma versão substituída por correção; o nome de quem a escreveu é nulo se o usuário não é encontrado.</summary>
 public sealed record VersaoDaConsultaDetalhe(
@@ -40,7 +40,7 @@ public interface IProcessoConsultaRepositorio
     /// Da mais recente para a mais antiga (consulta, registro e identificador, todos decrescentes), até
     /// <paramref name="limite"/> itens (nulo: todas), com o total do processo.
     /// </summary>
-    Task<ConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct);
+    Task<ListaDeConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct);
 
     /// <summary>As versões anteriores, da mais nova para a mais antiga.</summary>
     Task<IReadOnlyList<VersaoDaConsultaDetalhe>> ListarVersoesAsync(Guid consultaId, CancellationToken ct);

@@ -54,7 +54,7 @@ public class ConsultasDoProcessoPersistenciaTests(BancoFixture banco) : TesteCom
             return 0;
         });
 
-    private Task<ConsultasDoProcesso> ListarAsync(int? limite) => EmEscopoAsync(null, sp =>
+    private Task<ListaDeConsultasDoProcesso> ListarAsync(int? limite) => EmEscopoAsync(null, sp =>
         sp.GetRequiredService<IProcessoConsultaRepositorio>().ListarDoProcessoAsync(_processo, limite, default));
 
     [Fact]

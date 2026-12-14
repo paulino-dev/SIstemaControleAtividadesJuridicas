@@ -4,7 +4,6 @@ using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Web.Infra;
 using Bunit;
-using ListaDeConsultas = AtividadesJuridicas.Application.Cadastros.ConsultasDoProcesso;
 using PainelDeConsultas = AtividadesJuridicas.Web.Components.Processos.ConsultasDoProcesso;
 
 namespace AtividadesJuridicas.IntegrationTests;
@@ -45,8 +44,8 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
     public ConsultasDoProcessoInterativasTests()
     {
         Despachante
-            .Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(pedido => Resultado<ListaDeConsultas>.Ok(
-                new ListaDeConsultas(pedido.Todas ? [.. _noServidor] : [.. _noServidor.Take(10)], _noServidor.Count)))
+            .Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(pedido => Resultado<ListaDeConsultasDoProcesso>.Ok(
+                new ListaDeConsultasDoProcesso(pedido.Todas ? [.. _noServidor] : [.. _noServidor.Take(10)], _noServidor.Count)))
             .Responde<ListarVersoesDaConsulta, Resultado<IReadOnlyList<VersaoDaConsultaDetalhe>>>(pedido =>
                 Resultado<IReadOnlyList<VersaoDaConsultaDetalhe>>.Ok([.. _versoes.GetValueOrDefault(pedido.ConsultaId) ?? []]))
             .Responde<RegistrarConsultaDoProcesso, Resultado<Guid>>(pedido =>
@@ -283,9 +282,9 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
     public void Registrada_mas_recarga_falhou()
     {
         var chamadas = 0;
-        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(_ => ++chamadas == 1
-            ? Resultado<ListaDeConsultas>.Ok(new ListaDeConsultas([.. _noServidor], _noServidor.Count))
-            : Resultado<ListaDeConsultas>.Falha(TipoErro.Validacao, "Falhou."));
+        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(_ => ++chamadas == 1
+            ? Resultado<ListaDeConsultasDoProcesso>.Ok(new ListaDeConsultasDoProcesso([.. _noServidor], _noServidor.Count))
+            : Resultado<ListaDeConsultasDoProcesso>.Falha(TipoErro.Validacao, "Falhou."));
         var painel = Painel();
         Botao(painel, "Registrar consulta").Click();
         Campo(painel, "andamento").Input("Juntada de petição.");
@@ -389,9 +388,9 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
     public void Conflito_com_falha_na_releitura_mantem_o_formulario_a_vista()
     {
         var chamadas = 0;
-        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(_ => ++chamadas == 1
-            ? Resultado<ListaDeConsultas>.Ok(new ListaDeConsultas([.. _noServidor], _noServidor.Count))
-            : Resultado<ListaDeConsultas>.Falha(TipoErro.Validacao, "Falhou."));
+        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(_ => ++chamadas == 1
+            ? Resultado<ListaDeConsultasDoProcesso>.Ok(new ListaDeConsultasDoProcesso([.. _noServidor], _noServidor.Count))
+            : Resultado<ListaDeConsultasDoProcesso>.Falha(TipoErro.Validacao, "Falhou."));
         var painel = Painel();
         BotaoEm(Consultas(painel)[0], "Corrigir").Click();
         Campo(painel, "andamento").Input("Minha correção.");
@@ -529,9 +528,9 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
     public void Erro_na_lista_nao_finge_vazio_e_tentar_de_novo_le_outra_vez()
     {
         var chamadas = 0;
-        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(_ => ++chamadas == 1
-            ? Resultado<ListaDeConsultas>.Falha(TipoErro.Validacao, "Falhou.")
-            : Resultado<ListaDeConsultas>.Ok(new ListaDeConsultas([DaAna], 1)));
+        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(_ => ++chamadas == 1
+            ? Resultado<ListaDeConsultasDoProcesso>.Falha(TipoErro.Validacao, "Falhou.")
+            : Resultado<ListaDeConsultasDoProcesso>.Ok(new ListaDeConsultasDoProcesso([DaAna], 1)));
         var contagens = new List<int>();
 
         var painel = Painel(aoContar: contagens.Add);
@@ -579,8 +578,8 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
     [Fact]
     public void Processo_que_sumiu_avisa_a_ficha()
     {
-        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(
-            Resultado<ListaDeConsultas>.Falha(TipoErro.NaoEncontrado, "Processo não encontrado."));
+        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(
+            Resultado<ListaDeConsultasDoProcesso>.Falha(TipoErro.NaoEncontrado, "Processo não encontrado."));
         var avisada = false;
 
         var painel = Painel(naoEncontrado: () => { avisada = true; });
@@ -593,8 +592,8 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
     [Fact]
     public void Acesso_negado_avisa_a_pagina_e_nao_finge_lista_vazia()
     {
-        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(
-            Resultado<ListaDeConsultas>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(
+            Resultado<ListaDeConsultasDoProcesso>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
         var encerrado = false;
 
         var painel = Painel(acessoEncerrado: () => { encerrado = true; });

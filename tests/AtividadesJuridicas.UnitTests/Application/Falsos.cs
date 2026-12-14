@@ -488,13 +488,13 @@ public sealed class ProcessoConsultaRepositorioFalso(UsuarioRepositorioFalso usu
     public Task<ProcessoConsulta?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Itens.FirstOrDefault(c => c.Id == id));
 
-    public Task<ConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct)
+    public Task<ListaDeConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct)
     {
         var doProcesso = Itens.Where(c => c.ProcessoId == processoId)
             .OrderByDescending(c => c.ConsultadaEm).ThenByDescending(c => c.RegistradaEm).ThenByDescending(c => c.Id)
             .ToList();
         var pedidas = limite is { } quantas ? doProcesso.Take(quantas) : doProcesso;
-        return Task.FromResult(new ConsultasDoProcesso(
+        return Task.FromResult(new ListaDeConsultasDoProcesso(
             [.. pedidas.Select(c => new ConsultaDoProcessoDetalhe(
                 c.Id, c.ConsultadaEm, c.UltimaMovimentacaoEm, c.Texto, c.AutorId, Nome(c.AutorId), c.RegistradaEm,
                 c.NumeroDaVersao, Nome(c.VersaoEscritaPor), c.VersaoEscritaEm, false))],

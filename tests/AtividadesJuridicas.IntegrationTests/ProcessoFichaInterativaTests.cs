@@ -29,8 +29,8 @@ public class ProcessoFichaInterativaTests : TelaInterativa
             .Responde<ObterMeuAcesso, UsuarioAutenticado?>(ator ?? AtorDaDiretoria)
             .Responde<ObterProcesso, Resultado<ProcessoDetalhe>>(Resultado<ProcessoDetalhe>.Ok(processo ?? Processo()))
             .Responde<AlterarStatusProcesso, Resultado>(Resultado.Ok())
-            .Responde<ListarConsultasDoProcesso, Resultado<ConsultasDoProcesso>>(Resultado<ConsultasDoProcesso>.Ok(
-                new ConsultasDoProcesso([Consulta("Concluso para sentença."), Consulta("Sem movimentação.")], 2)));
+            .Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultasDoProcesso>>(Resultado<ListaDeConsultasDoProcesso>.Ok(
+                new ListaDeConsultasDoProcesso([Consulta("Concluso para sentença."), Consulta("Sem movimentação.")], 2)));
         return Desenhar<ProcessoFicha>(p => p.Add(f => f.Id, Id));
     }
 

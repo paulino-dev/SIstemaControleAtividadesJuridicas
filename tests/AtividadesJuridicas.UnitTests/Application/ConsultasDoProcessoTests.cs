@@ -43,7 +43,7 @@ public class ConsultasDoProcessoTests
         new CorrigirConsultaDoProcessoManipulador(_c.Como(ator), _c.Consultas, _c.Calendario, _c.Relogio, _c.Unidade, _c.Auditoria)
             .ManipularAsync(new CorrigirConsultaDoProcesso(consulta, versaoVista, consultadaEm ?? Consulta, null, texto), default);
 
-    private Task<Resultado<ConsultasDoProcesso>> Listar(Usuario? ator, bool todas = false, Guid? processo = null) =>
+    private Task<Resultado<ListaDeConsultasDoProcesso>> Listar(Usuario? ator, bool todas = false, Guid? processo = null) =>
         new ListarConsultasDoProcessoManipulador(_c.Como(ator), _c.Processos, _c.Consultas)
             .ManipularAsync(new ListarConsultasDoProcesso(processo ?? _processo.Id, todas), default);
 

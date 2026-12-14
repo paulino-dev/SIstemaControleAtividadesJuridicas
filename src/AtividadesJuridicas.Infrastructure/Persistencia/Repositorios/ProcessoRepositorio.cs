@@ -108,7 +108,6 @@ public sealed class ProcessoRepositorio(AppDbContext db) : IProcessoRepositorio
 
     public void Adicionar(Processo processo) => db.Processos.Add(processo);
 
-    // Áreas e clientes excluídos logicamente continuam identificados pelo nome nos processos que os citam.
     /// <summary>A consulta processual mais recente de cada processo informado; quem nunca foi consultado fica de fora.</summary>
     private async Task<Dictionary<Guid, DateTime>> UltimasConsultasAsync(IEnumerable<Guid> processos, CancellationToken ct)
     {
@@ -120,6 +119,7 @@ public sealed class ProcessoRepositorio(AppDbContext db) : IProcessoRepositorio
             .ToDictionaryAsync(x => x.ProcessoId, x => x.Ultima, ct);
     }
 
+    // Áreas e clientes excluídos logicamente continuam identificados pelo nome nos processos que os citam.
     private async Task<Dictionary<Guid, string>> NomesDasAreasAsync(IEnumerable<Guid> ids, CancellationToken ct)
     {
         var lista = ids.Distinct().ToList();

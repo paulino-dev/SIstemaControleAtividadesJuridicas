@@ -185,14 +185,14 @@
   public sealed record ConsultaDoProcessoDetalhe(Guid Id, DateTime ConsultadaEm, DateOnly? UltimaMovimentacaoEm,
       string Texto, Guid AutorId, string? AutorNome, DateTime RegistradaEm, int NumeroDaVersao,
       string? VersaoEscritaPorNome, DateTime VersaoEscritaEm, bool PodeCorrigir);
-  public sealed record ConsultasDoProcesso(IReadOnlyList<ConsultaDoProcessoDetalhe> Itens, int Total);
+  public sealed record ListaDeConsultasDoProcesso(IReadOnlyList<ConsultaDoProcessoDetalhe> Itens, int Total);
   public sealed record VersaoDaConsultaDetalhe(int Numero, DateTime ConsultadaEm, DateOnly? UltimaMovimentacaoEm,
       string Texto, string? EscritaPorNome, DateTime EscritaEm);
   public interface IProcessoConsultaRepositorio
   {
       void Adicionar(ProcessoConsulta consulta);
       Task<ProcessoConsulta?> ObterPorIdAsync(Guid id, CancellationToken ct);          // sem as versões
-      Task<ConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct); // PodeCorrigir = false
+      Task<ListaDeConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct); // PodeCorrigir = false
       Task<IReadOnlyList<VersaoDaConsultaDetalhe>> ListarVersoesAsync(Guid consultaId, CancellationToken ct); // Numero desc
   }
   ```
@@ -241,7 +241,7 @@
   public sealed record CorrigirConsultaDoProcesso(Guid ConsultaId, int NumeroDaVersaoVista, DateTime ConsultadaEm,
       DateOnly? UltimaMovimentacaoEm, string Texto) : IRequisicao<Resultado<bool>>;   // true = houve mudança
   public sealed record ListarConsultasDoProcesso(Guid ProcessoId, bool Todas = false)
-      : IRequisicao<Resultado<ConsultasDoProcesso>>, IConsultaAuditavel;  // "ProcessoConsulta", Listou, Detalhe { ProcessoId, Todas }
+      : IRequisicao<Resultado<ListaDeConsultasDoProcesso>>, IConsultaAuditavel;  // "ProcessoConsulta", Listou, Detalhe { ProcessoId, Todas }
   public sealed record ListarVersoesDaConsulta(Guid ConsultaId)
       : IRequisicao<Resultado<IReadOnlyList<VersaoDaConsultaDetalhe>>>, IConsultaAuditavel; // "ProcessoConsultaVersao", Listou, Detalhe { ConsultaId }
   ```

@@ -11,7 +11,7 @@ public sealed class ProcessoConsultaRepositorio(AppDbContext db) : IProcessoCons
     public Task<ProcessoConsulta?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
         db.Set<ProcessoConsulta>().FirstOrDefaultAsync(c => c.Id == id, ct);
 
-    public async Task<ConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct)
+    public async Task<ListaDeConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct)
     {
         var doProcesso = db.Set<ProcessoConsulta>().AsNoTracking().Where(c => c.ProcessoId == processoId);
         var total = await doProcesso.CountAsync(ct);
@@ -22,7 +22,7 @@ public sealed class ProcessoConsultaRepositorio(AppDbContext db) : IProcessoCons
 
         var nomes = await NomesAsync(consultas.SelectMany(c => new[] { c.AutorId, c.VersaoEscritaPor }), ct);
 
-        return new ConsultasDoProcesso(
+        return new ListaDeConsultasDoProcesso(
             [.. consultas.Select(c => new ConsultaDoProcessoDetalhe(
                 c.Id, c.ConsultadaEm, c.UltimaMovimentacaoEm, c.Texto, c.AutorId, nomes.GetValueOrDefault(c.AutorId),
                 c.RegistradaEm, c.NumeroDaVersao, nomes.GetValueOrDefault(c.VersaoEscritaPor), c.VersaoEscritaEm,
