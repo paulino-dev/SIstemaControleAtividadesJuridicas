@@ -202,6 +202,7 @@ Perfil Cliente e portão:
 | Agenda | Todos os eventos | Eventos em que participa ou que criou; cria os seus | Sem acesso |
 | Auditoria | Consulta | Sem acesso | Sem acesso |
 | Produtividade | Consulta, por produtor e por mês | Sem acesso | Sem acesso |
+| Relatório de produtividade | Baixa, em PDF ou Excel, por produtor e por mês | Sem acesso | Sem acesso |
 
 ## 6. Cadastros
 
@@ -656,7 +657,7 @@ Registra consultas.
 - Em solicitações: listar (`ListarMinhasSolicitacoes`, pelo cliente, e `ListarSolicitacoes`, pela Diretoria) registra `Listou` e abrir uma (`ObterMinhaSolicitacao` e `ObterSolicitacao`) registra `Visualizou`, no recurso `Solicitacao`. As duas listagens registram a situação e a página em `Detalhe`; só a da Diretoria registra também o cliente filtrado. A solicitação de outro cliente, pedida pelo cliente, responde `NaoEncontrado` sem evento de acesso negado; se esse registro deve existir é decisão de produto em aberto.
 - Na agenda: listar eventos registra `Listou`; abrir um evento registra `Visualizou`.
 - Nas consultas processuais (`ProcessoConsulta`; aqui "consulta" é a consulta processual, não a leitura auditada que esta seção registra): listar as consultas processuais de um processo registra `Listou` no recurso `ProcessoConsulta`, com `{ ProcessoId, Todas }` em `Detalhe`; listar as versões anteriores de uma consulta processual registra `Listou` no recurso `ProcessoConsultaVersao`, com `{ ConsultaId }` em `Detalhe`. A correção recusada a quem não é o autor nem da Diretoria registra o evento `acesso_negado`.
-- Na produtividade: consultar a produtividade de um produtor registra `Visualizou` (recurso `Produtividade`), com o produtor em `RecursoId` e o período em `Detalhe`. A lista de produtores fica registrada pela listagem de usuários, que a tela reutiliza.
+- Na produtividade: consultar a produtividade de um produtor registra `Visualizou` (recurso `Produtividade`), com o produtor em `RecursoId` e o período em `Detalhe`. A lista de produtores fica registrada pela listagem de usuários, que a tela reutiliza. Baixar o relatório de produtividade (emenda de 2026-12-14, `2026-12-14-exportacao-da-produtividade-design.md`) registra `Baixou` no mesmo recurso, com o produtor em `RecursoId` e o mês e o formato pedidos em `Detalhe`.
 
 ### Regras comuns
 

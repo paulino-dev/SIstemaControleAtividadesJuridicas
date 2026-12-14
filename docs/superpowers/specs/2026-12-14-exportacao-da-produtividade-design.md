@@ -1,8 +1,8 @@
 # Exportação do relatório de produtividade e base comum de relatórios
 
 Data: 2026-12-14
-Estado: aprovada com ajustes na revisão de 14/12 (ajustes aplicados); ajustada ao redesenho da tela Produtores
-(`2026-12-14-redesenho-da-tela-produtores-design.md`, seção 9, já na `main` em `4e77f93`); em implementação
+Estado: implementada no branch `issue-8-exportar-produtividade` (aprovada com ajustes na revisão de 14/12; ajustada ao
+redesenho da tela Produtores, `2026-12-14-redesenho-da-tela-produtores-design.md`, seção 9, já na `main` em `4e77f93`)
 Origem: issue #8 (épico #5, "Melhorias de dezembro"); pedido do Jonas em 17/11/2026, item 4 de
 `docs/melhorias-clientes/2026-11-17-a-18/README.md`
 Emenda (detalhe na seção 14): `2026-10-08-complexidade-e-produtividade-design.md` (seções 5, 6 e 9) e
@@ -153,10 +153,12 @@ Assim os testes podem usar o gerador sem `AddInfrastructure`.
 No PDF, o inicializador:
 - declara `QuestPDF.Settings.License = LicenseType.Community`;
 - desliga a verificação de glifos: um caractere sem glifo não pode derrubar o download
-  (`Settings.CheckIfAllTextGlyphsAreAvailable = false`, ou o nome que a versão fixada usar);
-- desliga a leitura das fontes do sistema, se a versão tiver essa opção;
-- registra as fontes da seção 5.3 pelo nome próprio (`FontManager.RegisterFontWithCustomName`), para o nome de
-  família do arquivo não importar.
+  (`Settings.ThrowOnMissingTextGlyphs = false`, o nome na 2026.9.2);
+- desliga a leitura das fontes do sistema (`Settings.UseSystemFonts = false`);
+- registra as fontes da seção 5.3 com `FontManager.RegisterFontFromStream` e lê o nome de família de cada uma em
+  `FontManager.GetRegisteredFonts()`, pelo começo do `PostScriptName` ("HankenGrotesk", "Newsreader"). A 2026.9.2 não
+  tem registro com nome próprio; assim o nome de família do arquivo (a Newsreader estática traz o tamanho óptico
+  nele) não precisa ser conhecido de antemão.
 
 A pilha de fontes do texto é Hanken Grotesk e depois **Lato**, a fonte que vem embutida na QuestPDF, como reserva.
 
@@ -178,8 +180,8 @@ SIL OFL 1.1 de cada família ao lado:
 | `Newsreader-Medium.ttf` | Newsreader | 500 | Título do relatório e das tabelas |
 
 - **Origem das fontes.** São os arquivos estáticos do subconjunto latino (que cobre o português) das famílias do
-  Google Fonts, por exemplo pelo CDN do Fontsource. A Newsreader estática traz o tamanho óptico no nome interno da
-  família. Por isso o registro é pelo nome próprio, e não pelo nome do arquivo.
+  Google Fonts, pelo CDN do Fontsource. A Newsreader estática traz o tamanho óptico no nome interno da
+  família ("Newsreader 16pt 16pt"). Por isso o nome é lido do registro, e não escrito no código.
 - **O PDF embute as duas famílias.** Não depende de fonte instalada no servidor; a imagem `aspnet:10.0` não tem
   nenhuma das duas.
 - **Logo.** É a `wwwroot/img/logo-horizontal-compacta-claro.svg`, a variante de tinta escura, a certa para papel
