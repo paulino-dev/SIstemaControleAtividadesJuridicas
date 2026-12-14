@@ -18,19 +18,36 @@ public sealed class ProcessoRepositorio(AppDbContext db) : IProcessoRepositorio
     {
         var consulta = ConsultaDe(filtro);
         var total = await consulta.CountAsync(ct);
-        var processos = await consulta
-            .OrderBy(p => p.Titulo).ThenBy(p => p.Id)
+
+        IOrderedQueryable<Processo> ordenada;
+        if (filtro.SemConsultaDesdeUtc is null)
+        {
+            ordenada = consulta.OrderBy(p => p.Titulo);
+        }
+        else
+        {
+            // Dos nunca consultados para os consultados há mais tempo. No PostgreSQL o nulo vem por último na ordem
+            // crescente: o primeiro critério põe os nunca consultados na frente.
+            var consultas = db.Set<ProcessoConsulta>();
+            ordenada = consulta
+                .OrderBy(p => consultas.Any(c => c.ProcessoId == p.Id))
+                .ThenBy(p => consultas.Where(c => c.ProcessoId == p.Id).Max(c => (DateTime?)c.ConsultadaEm))
+                .ThenBy(p => p.Titulo);
+        }
+
+        var processos = await ordenada.ThenBy(p => p.Id)
             .Skip((pagina - 1) * tamanho).Take(tamanho)
             .Include(p => p.Clientes)
             .ToListAsync(ct);
 
         var areas = await NomesDasAreasAsync(processos.Select(p => p.AreaAtuacaoId), ct);
         var clientes = await ClientesAsync(processos.SelectMany(p => p.Clientes).Select(v => v.ClienteId), ct);
+        var ultimas = await UltimasConsultasAsync(processos.Select(p => p.Id), ct);
 
         var itens = processos.Select(p => new ProcessoResumo(
             p.Id, p.NumeroCnj?.Formatado, p.Titulo, areas.GetValueOrDefault(p.AreaAtuacaoId, string.Empty), p.Status,
             [.. p.Clientes.Select(v => clientes[v.ClienteId].Nome).Order(StringComparer.CurrentCultureIgnoreCase)],
-            p.ParteContraria)).ToList();
+            p.ParteContraria, ultimas.TryGetValue(p.Id, out var ultima) ? ultima : null)).ToList();
 
         return new Pagina<ProcessoResumo>(itens, total, pagina, tamanho);
     }
@@ -45,6 +62,11 @@ public sealed class ProcessoRepositorio(AppDbContext db) : IProcessoRepositorio
 
         if (filtro.Status is { } status) consulta = consulta.Where(p => p.Status == status);
         if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(p => p.Clientes.Any(v => v.ClienteId == clienteId));
+        if (filtro.SemConsultaDesdeUtc is { } corte)
+        {
+            var consultas = db.Set<ProcessoConsulta>();
+            consulta = consulta.Where(p => !consultas.Any(c => c.ProcessoId == p.Id && c.ConsultadaEm >= corte));
+        }
 
         if (NumeroCnj.TentarCriar(filtro.Busca, out var numero))
         {
@@ -84,6 +106,17 @@ public sealed class ProcessoRepositorio(AppDbContext db) : IProcessoRepositorio
     public void Adicionar(Processo processo) => db.Processos.Add(processo);
 
     // Áreas e clientes excluídos logicamente continuam identificados pelo nome nos processos que os citam.
+    /// <summary>A consulta processual mais recente de cada processo informado; quem nunca foi consultado fica de fora.</summary>
+    private async Task<Dictionary<Guid, DateTime>> UltimasConsultasAsync(IEnumerable<Guid> processos, CancellationToken ct)
+    {
+        var lista = processos.ToList();
+        return await db.Set<ProcessoConsulta>().AsNoTracking()
+            .Where(c => lista.Contains(c.ProcessoId))
+            .GroupBy(c => c.ProcessoId)
+            .Select(g => new { ProcessoId = g.Key, Ultima = g.Max(c => c.ConsultadaEm) })
+            .ToDictionaryAsync(x => x.ProcessoId, x => x.Ultima, ct);
+    }
+
     private async Task<Dictionary<Guid, string>> NomesDasAreasAsync(IEnumerable<Guid> ids, CancellationToken ct)
     {
         var lista = ids.Distinct().ToList();

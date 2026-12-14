@@ -51,7 +51,7 @@ public class ProcessosTests
 
     private Task<Resultado<PaginaDeProcessos>> Listar(Usuario? ator, string? busca = null, Guid? cliente = null,
         StatusProcesso? status = null, int pagina = 1) =>
-        new ListarProcessosManipulador(_c.Como(ator), _c.Processos)
+        new ListarProcessosManipulador(_c.Como(ator), _c.Processos, _c.Calendario)
             .ManipularAsync(new ListarProcessos(busca, cliente, status, pagina), default);
 
     private Task<Resultado<ProcessoDetalhe>> Obter(Usuario? ator, Guid id) =>
@@ -530,5 +530,74 @@ public class ProcessosTests
         salvar.Mensagem.Should().Be(mensagem);
         status.Erro.Should().Be(TipoErro.Conflito);
         status.Mensagem.Should().Be(mensagem);
+    }
+
+    // ---- Última consulta e o filtro dos sem consulta recente ----
+
+    private Task<Resultado<PaginaDeProcessos>> ListarSemConsulta(Usuario ator, StatusProcesso? status = null) =>
+        new ListarProcessosManipulador(_c.Como(ator), _c.Processos, _c.Calendario)
+            .ManipularAsync(new ListarProcessos(Status: status, SemConsultaRecente: true), default);
+
+    private async Task<Processo> ProcessoAsync(string titulo, StatusProcesso status = StatusProcesso.Ativo)
+    {
+        var salvo = await Salvar(Diretor, null, Dados(titulo, cnj: null));
+        salvo.Sucesso.Should().BeTrue(salvo.Mensagem);
+        if (status != StatusProcesso.Ativo) (await AlterarStatus(Diretor, salvo.Valor, status)).Sucesso.Should().BeTrue();
+        return _c.Processos.Itens.Single(p => p.Id == salvo.Valor);
+    }
+
+    private void Consultado(Processo processo, DateTime consultadaEm) =>
+        _c.Consultas.Adicionar(ProcessoConsulta.Registrar(
+            processo.Id, _c.Diretor.Id, consultadaEm, null, DateOnly.FromDateTime(consultadaEm), "Andamento.",
+            new DateTime(2026, 12, 14, 18, 0, 0, DateTimeKind.Utc)));
+
+    private Usuario Diretor => _c.Diretor;
+
+    [Fact]
+    public async Task Resumo_traz_a_ultima_consulta()
+    {
+        var processo = await ProcessoAsync("Cobrança");
+        Consultado(processo, new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc));
+        Consultado(processo, new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc));
+
+        var item = (await Listar(Producao())).Valor!.Itens.Single();
+
+        item.UltimaConsultaEm.Should().Be(new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task Sem_consulta_recente_passa_o_corte_do_dia_hoje_menos_6()
+    {
+        _c.Calendario.Hoje = new DateOnly(2026, 12, 14);
+        var corte = _c.Calendario.InicioDoDiaEmUtc(new DateOnly(2026, 12, 8));
+        var nunca = await ProcessoAsync("Nunca consultado");
+        var antes = await ProcessoAsync("Consultado antes do corte");
+        var depois = await ProcessoAsync("Consultado no corte");
+        Consultado(antes, corte.AddMinutes(-1));
+        Consultado(depois, corte);
+
+        var lista = (await ListarSemConsulta(Producao())).Valor!;
+
+        lista.Itens.Select(p => p.Id).Should().Equal(nunca.Id, antes.Id);
+    }
+
+    [Fact]
+    public async Task Sem_consulta_recente_ignora_a_situacao_pedida()
+    {
+        var ativo = await ProcessoAsync("Ativo");
+        await ProcessoAsync("Suspenso", StatusProcesso.Suspenso);
+
+        var lista = (await ListarSemConsulta(Producao(), StatusProcesso.Suspenso)).Valor!;
+
+        lista.Itens.Select(p => p.Id).Should().Equal(ativo.Id);
+        lista.TodasAsSituacoes.Should().Be(1);
+    }
+
+    [Fact]
+    public void Detalhe_inclui_o_filtro()
+    {
+        IConsultaAuditavel consulta = new ListarProcessos("Cobrança", Pagina: 2, SemConsultaRecente: true);
+
+        consulta.Detalhe.Should().Contain("\"SemConsultaRecente\":true");
     }
 }

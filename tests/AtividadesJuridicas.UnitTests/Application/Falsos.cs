@@ -285,6 +285,8 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
         IEnumerable<Processo> consulta = Itens;
         if (filtro.Status is { } status) consulta = consulta.Where(p => p.Status == status);
         if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(p => p.Clientes.Any(c => c.ClienteId == clienteId));
+        if (filtro.SemConsultaDesdeUtc is { } corte)
+            consulta = consulta.Where(p => !(Consultas?.Itens.Any(c => c.ProcessoId == p.Id && c.ConsultadaEm >= corte) ?? false));
 
         if (NumeroCnj.TentarCriar(filtro.Busca, out var numero))
             consulta = consulta.Where(p => p.NumeroCnj == numero);
@@ -296,7 +298,11 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 
     public Task<Pagina<ProcessoResumo>> ListarAsync(FiltroDeProcessos filtro, int pagina, int tamanho, CancellationToken ct)
     {
-        var todos = Filtrar(filtro).OrderBy(p => p.Titulo).ToList();
+        var filtrados = Filtrar(filtro);
+        var todos = (filtro.SemConsultaDesdeUtc is null
+            ? filtrados.OrderBy(p => p.Titulo)
+            : filtrados.OrderBy(p => Consultas?.UltimaDe(p.Id) is not null).ThenBy(p => Consultas?.UltimaDe(p.Id)).ThenBy(p => p.Titulo))
+            .ThenBy(p => p.Id).ToList();
         return Task.FromResult(new Pagina<ProcessoResumo>(
             [.. todos.Skip((pagina - 1) * tamanho).Take(tamanho).Select(Resumo)], todos.Count, pagina, tamanho));
     }
@@ -320,7 +326,8 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 
     private ProcessoResumo Resumo(Processo p) => new(
         p.Id, p.NumeroCnj?.Formatado, p.Titulo, NomeDaArea(p.AreaAtuacaoId), p.Status,
-        [.. p.Clientes.Select(v => clientes.Itens.First(c => c.Id == v.ClienteId).Nome).Order()], p.ParteContraria);
+        [.. p.Clientes.Select(v => clientes.Itens.First(c => c.Id == v.ClienteId).Nome).Order()], p.ParteContraria,
+        Consultas?.UltimaDe(p.Id));
 
     private string NomeDaArea(Guid id) => areas.Itens.First(a => a.Id == id).Nome;
 

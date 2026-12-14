@@ -498,4 +498,135 @@ public class ProcessosTests(BancoFixture banco) : TesteComBanco(banco)
         clientes.Itens.Should().BeEmpty();
         clientes.Total.Should().Be(3);
     }
+
+    // ---- Última consulta e o filtro dos sem consulta recente ----
+
+    private Task<ICalendarioDoEscritorio> CalendarioAsync() =>
+        EmEscopoAsync(null, sp => Task.FromResult(sp.GetRequiredService<ICalendarioDoEscritorio>()));
+
+    /// <summary>Grava a consulta pelo domínio, com o relógio real (ela está sempre no passado).</summary>
+    private Task ConsultadoAsync(Guid processo, DateTime consultadaEm) => EmEscopoAsync(_admin, async sp =>
+    {
+        var calendario = sp.GetRequiredService<ICalendarioDoEscritorio>();
+        sp.GetRequiredService<IProcessoConsultaRepositorio>().Adicionar(ProcessoConsulta.Registrar(
+            processo, _admin, consultadaEm, null, DateOnly.FromDateTime(calendario.ParaLocal(consultadaEm)), "Andamento.",
+            DateTime.UtcNow));
+        await sp.GetRequiredService<IUnidadeDeTrabalho>().SalvarAsync(default);
+        return 0;
+    });
+
+    private async Task<Guid> SemNumeroAsync(string titulo, StatusProcesso status = StatusProcesso.Ativo)
+    {
+        var id = await CriarAsync(Dados(titulo, cnj: null));
+        if (status != StatusProcesso.Ativo)
+            (await ExecutarAsync(_admin, new AlterarStatusProcesso(id, status))).Sucesso.Should().BeTrue();
+        return id;
+    }
+
+    private async Task<PaginaDeProcessos> SemConsultaAsync(int pagina = 1, StatusProcesso? status = null, string? busca = null) =>
+        (await ExecutarAsync(_admin, new ListarProcessos(busca, Status: status, Pagina: pagina, SemConsultaRecente: true))).Valor!;
+
+    [Fact]
+    public async Task Resumo_traz_a_ultima_consulta()
+    {
+        var consultado = await SemNumeroAsync("Consultado");
+        await SemNumeroAsync("Nunca consultado");
+        var ontem = DateTime.UtcNow.AddDays(-1);
+        await ConsultadoAsync(consultado, ontem.AddDays(-3));
+        await ConsultadoAsync(consultado, ontem);
+
+        var itens = (await ExecutarAsync(_admin, new ListarProcessos())).Valor!.Itens;
+
+        var esperado = new DateTime(ontem.Ticks - ontem.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
+        itens.Single(p => p.Id == consultado).UltimaConsultaEm.Should().Be(esperado);
+        itens.Single(p => p.Id != consultado).UltimaConsultaEm.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Filtro_traz_nunca_consultado_e_consultado_ha_7_dias_e_tira_os_de_hoje_e_de_6_dias()
+    {
+        var calendario = await CalendarioAsync();
+        var hoje = calendario.Hoje;
+        var nunca = await SemNumeroAsync("A nunca");
+        var haSete = await SemNumeroAsync("B há sete dias");
+        var haSeis = await SemNumeroAsync("C há seis dias");
+        var deHoje = await SemNumeroAsync("D hoje");
+        await ConsultadoAsync(haSete, calendario.InicioDoDiaEmUtc(hoje.AddDays(-7)).AddHours(12));
+        await ConsultadoAsync(haSeis, calendario.InicioDoDiaEmUtc(hoje.AddDays(-6)).AddHours(12));
+        await ConsultadoAsync(deHoje, calendario.InicioDoDiaEmUtc(hoje));
+
+        var lista = await SemConsultaAsync();
+
+        lista.Itens.Select(p => p.Id).Should().Equal(nunca, haSete);
+    }
+
+    [Fact]
+    public async Task Limite_do_dia_e_o_do_fuso_do_escritorio()
+    {
+        var calendario = await CalendarioAsync();
+        var corte = calendario.InicioDoDiaEmUtc(calendario.Hoje.AddDays(-6));
+        var antes = await SemNumeroAsync("Antes do corte");
+        var depois = await SemNumeroAsync("Depois do corte");
+        // 23:50 do sétimo dia anterior no escritório já é madrugada do dia seguinte em UTC.
+        await ConsultadoAsync(antes, corte.AddMinutes(-10));
+        await ConsultadoAsync(depois, corte.AddMinutes(10));
+
+        var lista = await SemConsultaAsync();
+
+        lista.Itens.Select(p => p.Id).Should().Equal(antes);
+    }
+
+    [Fact]
+    public async Task Filtro_so_traz_ativos()
+    {
+        var ativo = await SemNumeroAsync("Ativo");
+        foreach (var status in new[] { StatusProcesso.Suspenso, StatusProcesso.Arquivado, StatusProcesso.Encerrado })
+            await SemNumeroAsync(status.ToString(), status);
+
+        var semSituacao = await SemConsultaAsync();
+        var pedindoSuspenso = await SemConsultaAsync(status: StatusProcesso.Suspenso);
+
+        semSituacao.Itens.Select(p => p.Id).Should().Equal(ativo);
+        pedindoSuspenso.Itens.Select(p => p.Id).Should().Equal(ativo);
+    }
+
+    [Fact]
+    public async Task Ordem_do_filtro_nunca_consultados_e_mais_antigos_primeiro()
+    {
+        var calendario = await CalendarioAsync();
+        var antigo = calendario.InicioDoDiaEmUtc(calendario.Hoje.AddDays(-30));
+        var esperados = new List<Guid>();
+        // 10 nunca consultados (por título) e 15 consultados, do mais antigo para o mais recente.
+        for (var i = 0; i < 10; i++) esperados.Add(await SemNumeroAsync($"Nunca {i:00}"));
+        var consultados = new List<Guid>();
+        for (var i = 0; i < 15; i++)
+        {
+            // O título vai ao contrário da data, para a ordem não sair por acaso.
+            var id = await SemNumeroAsync($"Consultado {14 - i:00}");
+            await ConsultadoAsync(id, antigo.AddDays(i));
+            consultados.Add(id);
+        }
+        esperados.AddRange(consultados);
+
+        var primeira = await SemConsultaAsync(1);
+        var segunda = await SemConsultaAsync(2);
+
+        primeira.Total.Should().Be(25);
+        primeira.Itens.Concat(segunda.Itens).Select(p => p.Id).Should().Equal(esperados);
+    }
+
+    [Fact]
+    public async Task TodasAsSituacoes_respeita_o_filtro()
+    {
+        var calendario = await CalendarioAsync();
+        await SemNumeroAsync("Cobrança A");
+        var consultado = await SemNumeroAsync("Cobrança B");
+        await SemNumeroAsync("Cobrança C", StatusProcesso.Suspenso);
+        await ConsultadoAsync(consultado, calendario.InicioDoDiaEmUtc(calendario.Hoje));
+
+        var lista = await SemConsultaAsync(busca: "Cobrança");
+
+        lista.Total.Should().Be(1);
+        lista.TodasAsSituacoes.Should().Be(1);
+    }
 }
