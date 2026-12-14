@@ -648,6 +648,90 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
             .BeEquivalentTo(nameof(ObterAtividade), nameof(ConcluirMinhaParte));
     }
 
+    private async Task<Guid> SuspensaAsync(string titulo, DateOnly? entrega = null)
+    {
+        var id = await CriarAsync(titulo, entrega);
+        await DirecionarAsync(id, _diana, (_pedro, "Redigir"));
+        (await ExecutarAsync(_diana, new SuspenderAtividade(id, "Aguardando o cliente"))).Sucesso.Should().BeTrue();
+        return id;
+    }
+
+    private async Task<Guid> CanceladaAsync(string titulo, DateOnly? entrega = null)
+    {
+        var id = await CriarAsync(titulo, entrega);
+        await DirecionarAsync(id, _diana, (_pedro, "Redigir"));
+        (await ExecutarAsync(_diana, new CancelarAtividade(id, "O cliente desistiu"))).Sucesso.Should().BeTrue();
+        return id;
+    }
+
+    private async Task<List<Guid>> IdsListadosAsync(Guid quem, ListarAtividades consulta)
+    {
+        var resultado = await ExecutarAsync(quem, consulta);
+        resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
+        return [.. resultado.Valor!.Itens.Select(a => a.Id)];
+    }
+
+    [Fact]
+    public async Task Filtro_por_suspensa_e_por_cancelada()
+    {
+        var suspensa = await SuspensaAsync("Suspensa");
+        var cancelada = await CanceladaAsync("Cancelada");
+        await DirecionadaAsync("Em andamento");
+
+        (await IdsListadosAsync(_diana, new ListarAtividades(Status: StatusAtividade.Suspensa))).Should().Equal(suspensa);
+        (await IdsListadosAsync(_diana, new ListarAtividades(Status: StatusAtividade.Cancelada))).Should().Equal(cancelada);
+    }
+
+    [Fact]
+    public async Task Filtro_somente_em_aberto_exclui_concluida_suspensa_e_cancelada()
+    {
+        var criada = await CriarAsync("Criada");
+        var emAndamento = await DirecionadaAsync("Em andamento");
+        await SuspensaAsync("Suspensa");
+        await CanceladaAsync("Cancelada");
+        var concluida = await CriarAsync("Concluída");
+        await DirecionarAsync(concluida, _diana, (_diana, null));
+        await ConcluirAsync(_diana, concluida);
+
+        var pagina = (await ExecutarAsync(_diana, new ListarAtividades(SomenteEmAberto: true))).Valor!;
+
+        pagina.Itens.Select(a => a.Id).Should().BeEquivalentTo([criada, emAndamento]);
+        pagina.Total.Should().Be(2);
+        pagina.NoEscopo.Should().Be(5, "o total do escopo não depende do filtro");
+        (await IdsListadosAsync(_diana, new ListarAtividades())).Should().HaveCount(5, "\"Todas\" mantém as encerradas");
+    }
+
+    [Fact]
+    public async Task Atrasadas_sem_suspensa_e_cancelada()
+    {
+        var hoje = await EmEscopoAsync(null, sp => Task.FromResult(sp.GetRequiredService<ICalendarioDoEscritorio>().Hoje));
+        var ontem = hoje.AddDays(-1);
+        var emAberto = await CriarAsync("Em aberto vencida", ontem);
+        await SuspensaAsync("Suspensa vencida", ontem);
+        await CanceladaAsync("Cancelada vencida", ontem);
+
+        var pagina = (await ExecutarAsync(_diana, new ListarAtividades())).Valor!;
+        var atrasadas = await IdsListadosAsync(_diana, new ListarAtividades(SomenteAtrasadas: true));
+
+        pagina.Atrasadas.Should().Be(1);
+        pagina.NoEscopo.Should().Be(3);
+        atrasadas.Should().Equal(emAberto);
+        pagina.Itens.Where(a => a.Atrasada).Select(a => a.Id).Should().Equal(emAberto);
+    }
+
+    [Fact]
+    public async Task Producao_com_somente_em_aberto_continua_no_proprio_escopo()
+    {
+        var doPedro = await DirecionadaAsync("Do Pedro");
+        await SuspensaAsync("Do Pedro, suspensa");
+        var daEster = await CriarAsync("Da Ester");
+        await DirecionarAsync(daEster, _diana, (_ester, "Redigir"));
+
+        (await IdsListadosAsync(_pedro, new ListarAtividades(SomenteEmAberto: true))).Should().Equal(doPedro);
+        (await IdsListadosAsync(_pedro, new ListarAtividades(ResponsavelId: _ester, SomenteEmAberto: true)))
+            .Should().Equal(doPedro);
+    }
+
     [Fact]
     public async Task Busca_trata_porcentagem_e_sublinhado_como_texto()
     {

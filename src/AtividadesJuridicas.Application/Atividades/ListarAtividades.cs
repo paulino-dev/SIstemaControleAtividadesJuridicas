@@ -8,13 +8,13 @@ namespace AtividadesJuridicas.Application.Atividades;
 
 public sealed record ListarAtividades(
     StatusAtividade? Status = null, Guid? ResponsavelId = null, Guid? RevisorId = null, Guid? ClienteId = null, Guid? ProcessoId = null,
-    bool SomenteAtrasadas = false, string? Busca = null, int Pagina = 1)
+    bool SomenteAtrasadas = false, string? Busca = null, int Pagina = 1, bool SomenteEmAberto = false)
     : IRequisicao<Resultado<PaginaDeAtividades>>, IConsultaAuditavel
 {
     public string TipoRecurso => "Atividade";
     public AcaoDeAcesso Acao => AcaoDeAcesso.Listou;
     public string? Detalhe => DetalheDeConsulta.Serializar(
-        new { Status, ResponsavelId, RevisorId, ClienteId, ProcessoId, SomenteAtrasadas, Busca, Pagina });
+        new { Status, ResponsavelId, RevisorId, ClienteId, ProcessoId, SomenteAtrasadas, Busca, Pagina, SomenteEmAberto });
 }
 
 public sealed class ListarAtividadesManipulador(
@@ -33,7 +33,7 @@ public sealed class ListarAtividadesManipulador(
         var responsavelId = ator.EhDiretoria ? requisicao.ResponsavelId : ator.Id;
         var filtro = new FiltroDeAtividades(
             requisicao.Status, responsavelId, requisicao.RevisorId, requisicao.ClienteId, requisicao.ProcessoId,
-            requisicao.SomenteAtrasadas, requisicao.Busca, hoje);
+            requisicao.SomenteAtrasadas, requisicao.Busca, hoje, requisicao.SomenteEmAberto);
 
         var pagina = await atividades.ListarAsync(
             filtro, Paginacao.Normalizar(requisicao.Pagina, AtividadesOpcoes.TamanhoDaPagina),

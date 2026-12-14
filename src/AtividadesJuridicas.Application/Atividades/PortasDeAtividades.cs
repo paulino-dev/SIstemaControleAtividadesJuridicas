@@ -11,7 +11,7 @@ public static class AtividadesOpcoes
 /// <summary><paramref name="Hoje"/>: a data de hoje no fuso do escritório, para decidir o que está atrasado.</summary>
 public sealed record FiltroDeAtividades(
     StatusAtividade? Status, Guid? ResponsavelId, Guid? RevisorId, Guid? ClienteId, Guid? ProcessoId, bool SomenteAtrasadas,
-    string? Busca, DateOnly Hoje);
+    string? Busca, DateOnly Hoje, bool SomenteEmAberto);
 
 public sealed record AtividadeResumo(
     Guid Id, string Titulo, StatusAtividade Status, DateOnly? DataEntrega, bool Atrasada, string? ClienteNome,
@@ -121,7 +121,7 @@ public interface IAtividadeRepositorio
 
     /// <summary>
     /// Quantas atividades vivas há no escopo (todas, ou só aquelas em que <paramref name="responsavelId"/> é responsável)
-    /// e quantas delas estão atrasadas: não concluídas, com entrega antes de <paramref name="hoje"/>. Nenhum outro filtro.
+    /// e quantas delas estão atrasadas: em aberto, com entrega antes de <paramref name="hoje"/>. Nenhum outro filtro.
     /// </summary>
     Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct);
 

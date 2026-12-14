@@ -100,11 +100,11 @@ public interface IAcessoInicialDePerfil
 }
 
 /// <summary>
-/// <paramref name="PartesPendentes"/>: partes de atividade ainda por concluir; <paramref name="RevisoesEmAberto"/>:
-/// atividades não concluídas em que o usuário é o revisor; <paramref name="EventosFuturos"/>: eventos que ainda
-/// não terminaram e em que ele participa.
+/// <paramref name="PartesPendentes"/>: partes ainda por concluir em atividades não encerradas; <paramref name="RevisoesPendentes"/>:
+/// atividades não encerradas (em aberto ou suspensas) em que o usuário é o revisor;
+/// <paramref name="EventosFuturos"/>: eventos que ainda não terminaram e em que ele participa.
 /// </summary>
-public sealed record PendenciasDoUsuario(int PartesPendentes, int RevisoesEmAberto, int EventosFuturos);
+public sealed record PendenciasDoUsuario(int PartesPendentes, int RevisoesPendentes, int EventosFuturos);
 
 /// <summary>O que o cadastro de usuários pede às atividades e à agenda. Implementada na infraestrutura.</summary>
 public interface IPendenciasDoUsuario

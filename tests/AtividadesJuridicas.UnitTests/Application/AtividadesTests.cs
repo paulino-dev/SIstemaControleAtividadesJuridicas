@@ -944,6 +944,28 @@ public class AtividadesTests
     }
 
     [Fact]
+    public void ListarAtividades_registra_SomenteEmAberto_no_detalhe()
+    {
+        IConsultaAuditavel consulta = new ListarAtividades(SomenteEmAberto: true);
+
+        consulta.Detalhe.Should().Contain("\"SomenteEmAberto\":true");
+    }
+
+    [Fact]
+    public async Task Somente_em_aberto_deixa_de_fora_suspensa_cancelada_e_concluida()
+    {
+        var emAndamento = await NaSituacaoAsync(StatusAtividade.EmAndamento);
+        await NaSituacaoAsync(StatusAtividade.Suspensa);
+        await NaSituacaoAsync(StatusAtividade.Cancelada);
+        await NaSituacaoAsync(StatusAtividade.Concluida);
+
+        var pagina = (await Listar(Diana, new ListarAtividades(SomenteEmAberto: true))).Valor!;
+
+        pagina.Itens.Select(a => a.Id).Should().Equal(emAndamento);
+        pagina.NoEscopo.Should().Be(4);
+    }
+
+    [Fact]
     public async Task Contadores_da_listagem_sao_do_escopo_de_acesso_e_nao_do_filtro()
     {
         // Hoje é 09/10/2026 (CalendarioFixo). Diana é a revisora de todas.

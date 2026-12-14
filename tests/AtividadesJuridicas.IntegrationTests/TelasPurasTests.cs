@@ -370,9 +370,9 @@ public class TextosDaInativacaoTests
     public void So_revisoes()
     {
         TextosDaInativacao.Pendencias("Davi", new PendenciasDoUsuario(0, 1, 0)).Should()
-            .Be("Este usuário tem 1 revisão em aberto. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
+            .Be("Este usuário tem 1 revisão pendente. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
         TextosDaInativacao.Pendencias("Davi", new PendenciasDoUsuario(0, 3, 0)).Should()
-            .Be("Este usuário tem 3 revisões em aberto. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
+            .Be("Este usuário tem 3 revisões pendentes. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
     }
 
     [Fact]
@@ -388,7 +388,7 @@ public class TextosDaInativacaoTests
     public void Os_tres_e_dois_a_dois()
     {
         TextosDaInativacao.Pendencias("Ana", new PendenciasDoUsuario(1, 2, 3)).Should()
-            .Be("Este usuário tem 1 parte pendente, 2 revisões em aberto e 3 eventos futuros. " +
+            .Be("Este usuário tem 1 parte pendente, 2 revisões pendentes e 3 eventos futuros. " +
                 "Esses itens continuam atribuídos a Ana até serem redistribuídos.");
         TextosDaInativacao.Pendencias("Ana", new PendenciasDoUsuario(1, 0, 3)).Should()
             .Be("Este usuário tem 1 parte pendente e 3 eventos futuros. " +

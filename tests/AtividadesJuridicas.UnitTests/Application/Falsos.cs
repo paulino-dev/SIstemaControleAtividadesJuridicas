@@ -375,6 +375,7 @@ public sealed class AtividadeRepositorioFalso(
             .Where(a => filtro.ClienteId is null || a.ClienteId == filtro.ClienteId)
             .Where(a => filtro.ProcessoId is null || a.ProcessoId == filtro.ProcessoId)
             .Where(a => !filtro.SomenteAtrasadas || a.EstaAtrasada(filtro.Hoje))
+            .Where(a => !filtro.SomenteEmAberto || a.Status.EstaEmAberto())
             .Where(a => string.IsNullOrWhiteSpace(filtro.Busca) ||
                         a.Titulo.Contains(filtro.Busca.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(a => a.DataEntrega is null).ThenBy(a => a.DataEntrega)
@@ -393,7 +394,7 @@ public sealed class AtividadeRepositorioFalso(
             todos.Count, pagina, tamanho));
     }
 
-    // Mesma regra da consulta real: o escopo é só o responsável (nenhum outro filtro), e atrasada é a não concluída
+    // Mesma regra da consulta real: o escopo é só o responsável (nenhum outro filtro), e atrasada é a em aberto
     // com entrega antes de hoje. A excluída já saiu de Itens (Remover).
     public Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct)
     {
