@@ -246,11 +246,12 @@ Todos seguem o mesmo padrão:
     `EmAndamento`.
   - `AtividadeDetalhe` ganha `SituacaoDeVolta` (`StatusAtividade?`), que vai para quem vê a atividade.
 - **`ListarAtividades`**:
-  - Ganha `SomenteEmAberto` (bool, padrão falso), que filtra pelo conjunto "em aberto".
+  - Ganha `Grupo` (`GrupoDeSituacao?`, padrão nulo), que filtra por um conjunto: `EmAberto` ou `NaoEncerradas`. Valor
+    fora do enum responde `Validacao` ("Filtro inválido.").
   - Combinado com `Status`, valem os dois (E). A tela nunca manda os dois juntos.
   - `FiltroDeAtividades` ganha o mesmo campo, e o `Detalhe` da auditoria passa a incluí-lo.
 - **`AtividadeRepositorio`**:
-  - `SoAtrasadas` usa "em aberto", e `ListarAsync` aplica `SomenteEmAberto`.
+  - `SoAtrasadas` usa "em aberto", e `ListarAsync` aplica o `Grupo`.
   - `ContarAsync`: o total do escopo continua contando todas as situações, inclusive canceladas. As atrasadas seguem a
     regra nova.
 - **`ContadorDePendencias`** (o aviso ao inativar um usuário):
@@ -342,7 +343,7 @@ deles.
 - **Rótulos.** `RotulosDeAtividade.Status` dá "Em andamento", "Suspensa" e "Cancelada". `SituacaoNoPlural` dá "Em
   andamento", "Suspensas" e "Canceladas".
 - **Modelo do filtro na tela.** A situação escolhida deixa de ser `StatusAtividade?` e passa a ser um valor de filtro
-  que é "todas", "em aberto" ou uma situação. Ele vira `Status` ou `SomenteEmAberto` na consulta.
+  que é "todas", "em aberto" ou uma situação. Ele vira `Status` ou `Grupo` na consulta.
 - **Valores da URL.** O mapeamento entre o valor da URL e esse filtro fica num lugar só (`RotulosDeAtividade` ou um
   irmão), nos dois sentidos, para a #12 montar os links sem repetir texto. Valores: `em-aberto`, `criada`,
   `em-andamento`, `suspensa`, `cancelada`, `reaberta`, `para-correcao`, `corrigida`, `feita` e `concluida`.
@@ -432,7 +433,7 @@ implementação, isso é pré-requisito do plano: as tarefas que dependem das cl
 - **Nome antigo nos registros.** O interceptor grava enum pelo nome do membro (`AuditoriaInterceptor`, `Valor`: `Enum
   e => e.ToString()`). Os registros anteriores à mudança dizem `"Direcionada"`, e os novos, `"EmAndamento"`. Nada é
   reescrito: é a exceção registrada nos critérios de sucesso.
-- **Listagem.** `ListarAtividades` continua registrando `Listou`, agora com `SomenteEmAberto` no `Detalhe`.
+- **Listagem.** `ListarAtividades` continua registrando `Listou`, agora com `Grupo` no `Detalhe`.
 
 ## 10. Emendas às specs anteriores
 
@@ -531,7 +532,7 @@ implementação, isso é pré-requisito do plano: as tarefas que dependem das cl
   recebe o histórico com os motivos.
 - `AtividadeDetalhe.SituacaoDeVolta`.
 - `Andamento.SituacaoDe` com as nove situações; `ListarMeuAndamento` aceita as três situações e recusa outro valor.
-- `ListarAtividades` repassa `SomenteEmAberto` e força o escopo da Produção também com ele.
+- `ListarAtividades` repassa `Grupo` e força o escopo da Produção também com ele.
 - `TextosDaInativacao` com "revisão pendente" e "revisões pendentes".
 
 ### Integração (PostgreSQL real)
@@ -539,7 +540,7 @@ implementação, isso é pré-requisito do plano: as tarefas que dependem das cl
 - Suspender, recarregar do banco num contexto novo e retomar: volta à situação certa (prova a ordenação por `Ordem`).
 - Concorrência: suspender e concluir a parte ao mesmo tempo sobre a mesma atividade. Só uma gravação passa, e a outra
   recebe `Conflito`.
-- Filtro por `Suspensa`, por `Cancelada` e por `SomenteEmAberto`.
+- Filtro por `Suspensa`, por `Cancelada` e por `Grupo` (`EmAberto` e `NaoEncerradas`).
 - "Só atrasadas" e o contador de atrasadas sem suspensas e canceladas; o total com as canceladas.
 - `ContadorDePendencias`: parte pendente em suspensa conta e em cancelada não; revisões nas duas.
 - Andamento do portal com cancelada: situação, três totais e ordem. Os totais do início do cliente sem a cancelada.
@@ -587,6 +588,11 @@ repensar a asserção:
 - **#12 (quadros da tela inicial).** Usa os conjuntos do domínio e os links `?situacao=`, inclusive `em-aberto`.
   "Pendentes de conclusão" pode precisar de outro grupo: acrescenta-se no mesmo mapeamento. A #12 também mexe em
   `Atividades.razor`, então há risco de conflito de merge.
+  - **Desvio de 2026-12-14, a pedido da #12** (spec dela, seções 5.1 e 12): no lugar do booleano `SomenteEmAberto`, o
+    enum `GrupoDeSituacao { EmAberto = 1, NaoEncerradas = 2 }` (`Domain/Atividades/SituacoesDaAtividade.cs`), em
+    `ListarAtividades.Grupo` e `FiltroDeAtividades.Grupo`; o filtro da tela é `FiltroDeSituacao(Status, Grupo)`. A tela
+    e a URL só expõem `EmAberto` (`em-aberto`); `NaoEncerradas` fica na aplicação até a #12 pôr "Pendentes de
+    conclusão" no seletor.
 - **#11 (lembretes).** Usa "em aberto" e "atrasada". Não lembra suspensas nem canceladas.
 - **#10 (responsáveis e revisor na ficha).** Mexe na mesma faixa de ações de `AtividadeFicha.razor`. O risco de
   conflito é alto, e convém rodar uma depois da outra. Quando se alteram responsáveis e revisor é regra da seção 3.

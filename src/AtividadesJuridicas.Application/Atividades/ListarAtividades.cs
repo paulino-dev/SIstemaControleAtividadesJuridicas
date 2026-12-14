@@ -8,13 +8,13 @@ namespace AtividadesJuridicas.Application.Atividades;
 
 public sealed record ListarAtividades(
     StatusAtividade? Status = null, Guid? ResponsavelId = null, Guid? RevisorId = null, Guid? ClienteId = null, Guid? ProcessoId = null,
-    bool SomenteAtrasadas = false, string? Busca = null, int Pagina = 1, bool SomenteEmAberto = false)
+    bool SomenteAtrasadas = false, string? Busca = null, int Pagina = 1, GrupoDeSituacao? Grupo = null)
     : IRequisicao<Resultado<PaginaDeAtividades>>, IConsultaAuditavel
 {
     public string TipoRecurso => "Atividade";
     public AcaoDeAcesso Acao => AcaoDeAcesso.Listou;
     public string? Detalhe => DetalheDeConsulta.Serializar(
-        new { Status, ResponsavelId, RevisorId, ClienteId, ProcessoId, SomenteAtrasadas, Busca, Pagina, SomenteEmAberto });
+        new { Status, ResponsavelId, RevisorId, ClienteId, ProcessoId, SomenteAtrasadas, Busca, Pagina, Grupo });
 }
 
 public sealed class ListarAtividadesManipulador(
@@ -26,6 +26,9 @@ public sealed class ListarAtividadesManipulador(
         if (await contexto.ObterAsync(ct) is not { } ator)
             return Resultado<PaginaDeAtividades>.Falha(TipoErro.AcessoNegado, "Acesso negado.");
 
+        if (requisicao.Grupo is { } grupo && !Enum.IsDefined(grupo))
+            return Resultado<PaginaDeAtividades>.Falha(TipoErro.Validacao, "Filtro inválido.");
+
         // Um "hoje" só para a página e para a contagem: as duas decidem "atrasada" com a mesma data.
         var hoje = calendario.Hoje;
 
@@ -33,7 +36,7 @@ public sealed class ListarAtividadesManipulador(
         var responsavelId = ator.EhDiretoria ? requisicao.ResponsavelId : ator.Id;
         var filtro = new FiltroDeAtividades(
             requisicao.Status, responsavelId, requisicao.RevisorId, requisicao.ClienteId, requisicao.ProcessoId,
-            requisicao.SomenteAtrasadas, requisicao.Busca, hoje, requisicao.SomenteEmAberto);
+            requisicao.SomenteAtrasadas, requisicao.Busca, hoje, requisicao.Grupo);
 
         var pagina = await atividades.ListarAsync(
             filtro, Paginacao.Normalizar(requisicao.Pagina, AtividadesOpcoes.TamanhoDaPagina),

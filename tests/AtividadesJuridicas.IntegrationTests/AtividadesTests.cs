@@ -687,18 +687,20 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
     {
         var criada = await CriarAsync("Criada");
         var emAndamento = await DirecionadaAsync("Em andamento");
-        await SuspensaAsync("Suspensa");
+        var suspensa = await SuspensaAsync("Suspensa");
         await CanceladaAsync("Cancelada");
         var concluida = await CriarAsync("Concluída");
         await DirecionarAsync(concluida, _diana, (_diana, null));
         await ConcluirAsync(_diana, concluida);
 
-        var pagina = (await ExecutarAsync(_diana, new ListarAtividades(SomenteEmAberto: true))).Valor!;
+        var pagina = (await ExecutarAsync(_diana, new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto))).Valor!;
 
         pagina.Itens.Select(a => a.Id).Should().BeEquivalentTo([criada, emAndamento]);
         pagina.Total.Should().Be(2);
         pagina.NoEscopo.Should().Be(5, "o total do escopo não depende do filtro");
         (await IdsListadosAsync(_diana, new ListarAtividades())).Should().HaveCount(5, "\"Todas\" mantém as encerradas");
+        (await IdsListadosAsync(_diana, new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas)))
+            .Should().BeEquivalentTo([criada, emAndamento, suspensa], "as não encerradas levam a suspensa");
     }
 
     [Fact]
@@ -727,8 +729,8 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         var daEster = await CriarAsync("Da Ester");
         await DirecionarAsync(daEster, _diana, (_ester, "Redigir"));
 
-        (await IdsListadosAsync(_pedro, new ListarAtividades(SomenteEmAberto: true))).Should().Equal(doPedro);
-        (await IdsListadosAsync(_pedro, new ListarAtividades(ResponsavelId: _ester, SomenteEmAberto: true)))
+        (await IdsListadosAsync(_pedro, new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto))).Should().Equal(doPedro);
+        (await IdsListadosAsync(_pedro, new ListarAtividades(ResponsavelId: _ester, Grupo: GrupoDeSituacao.EmAberto)))
             .Should().Equal(doPedro);
     }
 

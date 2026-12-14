@@ -375,7 +375,7 @@ public sealed class AtividadeRepositorioFalso(
             .Where(a => filtro.ClienteId is null || a.ClienteId == filtro.ClienteId)
             .Where(a => filtro.ProcessoId is null || a.ProcessoId == filtro.ProcessoId)
             .Where(a => !filtro.SomenteAtrasadas || a.EstaAtrasada(filtro.Hoje))
-            .Where(a => !filtro.SomenteEmAberto || a.Status.EstaEmAberto())
+            .Where(a => filtro.Grupo is null || SituacoesDaAtividade.Do(filtro.Grupo.Value).Contains(a.Status))
             .Where(a => string.IsNullOrWhiteSpace(filtro.Busca) ||
                         a.Titulo.Contains(filtro.Busca.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(a => a.DataEntrega is null).ThenBy(a => a.DataEntrega)

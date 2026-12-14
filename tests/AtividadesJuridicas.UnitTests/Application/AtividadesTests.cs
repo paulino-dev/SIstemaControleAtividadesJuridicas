@@ -944,11 +944,35 @@ public class AtividadesTests
     }
 
     [Fact]
-    public void ListarAtividades_registra_SomenteEmAberto_no_detalhe()
+    public void ListarAtividades_registra_o_grupo_no_detalhe()
     {
-        IConsultaAuditavel consulta = new ListarAtividades(SomenteEmAberto: true);
+        IConsultaAuditavel consulta = new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas);
 
-        consulta.Detalhe.Should().Contain("\"SomenteEmAberto\":true");
+        consulta.Detalhe.Should().Contain("\"Grupo\":2");
+    }
+
+    [Fact]
+    public async Task Grupo_nao_encerradas_leva_a_suspensa_e_deixa_de_fora_cancelada_e_concluida()
+    {
+        var emAndamento = await NaSituacaoAsync(StatusAtividade.EmAndamento);
+        var suspensa = await NaSituacaoAsync(StatusAtividade.Suspensa);
+        await NaSituacaoAsync(StatusAtividade.Cancelada);
+        await NaSituacaoAsync(StatusAtividade.Concluida);
+
+        var pagina = (await Listar(Diana, new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas))).Valor!;
+
+        pagina.Itens.Select(a => a.Id).Should().BeEquivalentTo([emAndamento, suspensa]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task Grupo_fora_do_enum_e_filtro_invalido(int valor)
+    {
+        var resultado = await Listar(Diana, new ListarAtividades(Grupo: (GrupoDeSituacao)valor));
+
+        resultado.Erro.Should().Be(TipoErro.Validacao);
+        resultado.Mensagem.Should().Be("Filtro inválido.");
     }
 
     [Fact]
@@ -959,7 +983,7 @@ public class AtividadesTests
         await NaSituacaoAsync(StatusAtividade.Cancelada);
         await NaSituacaoAsync(StatusAtividade.Concluida);
 
-        var pagina = (await Listar(Diana, new ListarAtividades(SomenteEmAberto: true))).Valor!;
+        var pagina = (await Listar(Diana, new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto))).Valor!;
 
         pagina.Itens.Select(a => a.Id).Should().Equal(emAndamento);
         pagina.NoEscopo.Should().Be(4);

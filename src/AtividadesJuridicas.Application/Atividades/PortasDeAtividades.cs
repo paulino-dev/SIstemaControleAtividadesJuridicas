@@ -11,7 +11,7 @@ public static class AtividadesOpcoes
 /// <summary><paramref name="Hoje"/>: a data de hoje no fuso do escritório, para decidir o que está atrasado.</summary>
 public sealed record FiltroDeAtividades(
     StatusAtividade? Status, Guid? ResponsavelId, Guid? RevisorId, Guid? ClienteId, Guid? ProcessoId, bool SomenteAtrasadas,
-    string? Busca, DateOnly Hoje, bool SomenteEmAberto);
+    string? Busca, DateOnly Hoje, GrupoDeSituacao? Grupo);
 
 public sealed record AtividadeResumo(
     Guid Id, string Titulo, StatusAtividade Status, DateOnly? DataEntrega, bool Atrasada, string? ClienteNome,

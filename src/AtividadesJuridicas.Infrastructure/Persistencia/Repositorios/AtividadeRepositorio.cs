@@ -25,7 +25,7 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(a => a.ClienteId == clienteId);
         if (filtro.ProcessoId is { } processoId) consulta = consulta.Where(a => a.ProcessoId == processoId);
         if (filtro.SomenteAtrasadas) consulta = SoAtrasadas(consulta, filtro.Hoje);
-        if (filtro.SomenteEmAberto) consulta = SoEmAberto(consulta);
+        if (filtro.Grupo is { } grupo) consulta = DoGrupo(consulta, grupo);
 
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
@@ -91,6 +91,12 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
 
     private static IQueryable<Atividade> SoEmAberto(IQueryable<Atividade> consulta) =>
         consulta.Where(a => SituacoesDaAtividade.EmAberto.Contains(a.Status));
+
+    private static IQueryable<Atividade> DoGrupo(IQueryable<Atividade> consulta, GrupoDeSituacao grupo)
+    {
+        var situacoes = SituacoesDaAtividade.Do(grupo);
+        return consulta.Where(a => situacoes.Contains(a.Status));
+    }
 
     public async Task<IReadOnlyList<AtividadeRealizada>> ListarRealizadasAsync(
         Guid responsavelId, DateTime deUtc, DateTime ateUtc, CancellationToken ct)

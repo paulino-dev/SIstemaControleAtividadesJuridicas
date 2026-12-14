@@ -18,8 +18,29 @@ public static class SituacoesDaAtividade
     /// <summary>Não encerrada: em aberto ou Suspensa (nem Concluída nem Cancelada).</summary>
     public static IReadOnlyList<StatusAtividade> NaoEncerradas { get; } = [.. EmAberto, StatusAtividade.Suspensa];
 
+    /// <summary>As situações do grupo.</summary>
+    public static IReadOnlyList<StatusAtividade> Do(GrupoDeSituacao grupo) => grupo switch
+    {
+        GrupoDeSituacao.EmAberto => EmAberto,
+        GrupoDeSituacao.NaoEncerradas => NaoEncerradas,
+        _ => throw new ArgumentOutOfRangeException(nameof(grupo), grupo, "Grupo de situação desconhecido."),
+    };
+
     public static bool EstaEmAberto(this StatusAtividade status) => EmAberto.Contains(status);
 
     /// <summary>Encerrada: Concluída ou Cancelada.</summary>
     public static bool EstaEncerrada(this StatusAtividade status) => !NaoEncerradas.Contains(status);
+}
+
+/// <summary>
+/// Um conjunto de situações usado como filtro da lista, no lugar de uma situação só. Os valores ficam gravados no
+/// detalhe da auditoria e não mudam.
+/// </summary>
+public enum GrupoDeSituacao
+{
+    /// <summary><see cref="SituacoesDaAtividade.EmAberto"/>.</summary>
+    EmAberto = 1,
+
+    /// <summary><see cref="SituacoesDaAtividade.NaoEncerradas"/>.</summary>
+    NaoEncerradas = 2,
 }
