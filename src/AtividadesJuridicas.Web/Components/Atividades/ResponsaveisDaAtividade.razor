@@ -461,9 +461,7 @@
             if (!resultado.Sucesso)
             {
                 // Validação ou conflito: a mensagem do servidor no topo do quadro, e a marcação fica como está.
-                _mensagem = resultado.Mensagem;
-                _conflito = resultado.Erro == TipoErro.Conflito;
-                _versaoDoErro++;
+                MostrarErro(resultado.Mensagem, conflito: resultado.Erro == TipoErro.Conflito);
                 return;
             }
 
@@ -476,6 +474,15 @@
         {
             if (!fechou) _salvando = false;
         }
+    }
+
+    // A recusa do servidor no topo do quadro: cada mensagem troca a chave do aviso, que se revela de novo mesmo com a
+    // frase repetida.
+    private void MostrarErro(string? mensagem, bool conflito)
+    {
+        _mensagem = mensagem;
+        _conflito = conflito;
+        _versaoDoErro++;
     }
 
     // As validações da Web, nesta ordem; a primeira que falha aparece no seu campo e nada vai ao servidor.

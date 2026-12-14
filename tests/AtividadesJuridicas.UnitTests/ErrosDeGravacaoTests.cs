@@ -17,7 +17,7 @@ public class ErrosDeGravacaoTests
         "Components/Pages/ProcessoFormulario.razor",
         "Components/Pages/AtividadeFormulario.razor",
         "Components/Pages/EventoFormulario.razor",
-        "Components/Pages/AtividadeResponsaveis.razor",
+        "Components/Atividades/ResponsaveisDaAtividade.razor",
         "Components/Atividades/MotivoComResponsaveis.razor",
         "Components/Pages/MinhaSenha.razor",
     ];
