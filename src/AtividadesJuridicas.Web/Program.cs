@@ -65,6 +65,21 @@ builder.Services
         opcoes.ExpireTimeSpan = TimeSpan.FromHours(8);
         opcoes.SlidingExpiration = true;
         opcoes.Events.OnValidatePrincipal = ValidacaoDeSessao.ValidarAsync;
+
+        // Um relatório é baixado por link: sem sessão (ou sem permissão no cookie), 401 sem corpo, nunca a página de login
+        // dentro do arquivo. O resto continua redirecionando.
+        var paraOLogin = opcoes.Events.OnRedirectToLogin;
+        var paraNegado = opcoes.Events.OnRedirectToAccessDenied;
+        opcoes.Events.OnRedirectToLogin = contexto => RedirecionarOuRecusar(contexto, paraOLogin);
+        opcoes.Events.OnRedirectToAccessDenied = contexto => RedirecionarOuRecusar(contexto, paraNegado);
+
+        static Task RedirecionarOuRecusar(
+            RedirectContext<CookieAuthenticationOptions> contexto, Func<RedirectContext<CookieAuthenticationOptions>, Task> padrao)
+        {
+            if (!RelatoriosEndpoints.EhRelatorio(contexto.Request)) return padrao(contexto);
+            RelatoriosEndpoints.ResponderSemPaginaDeStatus(contexto.HttpContext, StatusCodes.Status401Unauthorized);
+            return Task.CompletedTask;
+        }
     });
 
 // Toda rota exige usuário autenticado; o acesso anônimo é exceção declarada.
@@ -129,6 +144,7 @@ app.MapPost("/conta/sair", async (HttpContext contexto, IAntiforgery antiforgery
 }).DisableAntiforgery();
 
 app.MapDocumentos();
+app.MapRelatorios();
 
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
