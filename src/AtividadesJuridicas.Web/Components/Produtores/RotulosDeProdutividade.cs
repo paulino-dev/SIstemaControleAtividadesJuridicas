@@ -44,7 +44,49 @@ public static class RotulosDeProdutividade
     public static bool TentarLer(string? chave, out DateOnly mes) =>
         DateOnly.TryParseExact(chave, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out mes);
 
-    public static string Titulo(string produtorNome) => $"Produtividade — {produtorNome}";
+    /// <summary>
+    /// O mês mais antigo que o endereço aceita: janeiro de 2000, o mesmo piso de ano dos eventos
+    /// (<c>Evento.AnoMinimoDeInicio</c>). Abaixo dele, o seletor teria milhares de meses, e o ano 1 nem cabe na lista.
+    /// </summary>
+    public static readonly DateOnly PrimeiroMesDoEndereco = new(2000, 1, 1);
+
+    /// <summary>
+    /// Lê o mês de um endereço (<c>?mes=AAAA-MM</c>): o que <see cref="TentarLer"/> aceita, com dois algarismos no mês,
+    /// a partir de <see cref="PrimeiroMesDoEndereco"/>. Não olha o mês futuro: isso é com quem usa.
+    /// </summary>
+    public static bool TentarLerDoEndereco(string? chave, out DateOnly mes)
+    {
+        if (chave is { Length: 7 } && TentarLer(chave, out var lido) && lido >= PrimeiroMesDoEndereco)
+        {
+            mes = MesDe(lido);
+            return true;
+        }
+
+        mes = default;
+        return false;
+    }
+
+    /// <summary>
+    /// O mês do endereço da tela do produtor: vale o que <see cref="TentarLerDoEndereco"/> aceita, até o mês de
+    /// <paramref name="hoje"/>. Ausente, estranho, anterior a 2000 ou futuro, vale o mês corrente.
+    /// </summary>
+    public static DateOnly MesDoEndereco(string? chave, DateOnly hoje)
+    {
+        var corrente = MesDe(hoje);
+        return TentarLerDoEndereco(chave, out var mes) && mes <= corrente ? mes : corrente;
+    }
+
+    /// <summary>"Advogados · OAB AL 00001" ou "Produção · sem OAB": o perfil e a OAB do produtor.</summary>
+    public static string Identificacao(string perfilNome, string? numeroOab) =>
+        string.IsNullOrWhiteSpace(numeroOab) ? $"{perfilNome} · sem OAB" : $"{perfilNome} · OAB {numeroOab.Trim()}";
+
+    /// <summary>A linha de contexto do cabeçalho da tela do produtor: a identificação e a situação.</summary>
+    public static string Contexto(string perfilNome, string? numeroOab, bool ativo) =>
+        $"{Identificacao(perfilNome, numeroOab)} · {(ativo ? "Ativo" : "Inativo")}";
+
+    /// <summary>A tela do produtor, com o mês no endereço quando houver.</summary>
+    public static string EnderecoDoProdutor(Guid produtorId, DateOnly? mes) =>
+        mes is { } m ? $"/produtores/{produtorId}?mes={Chave(m)}" : $"/produtores/{produtorId}";
 
     /// <summary>"Complexidade 2": o cabeçalho da coluna de totais.</summary>
     public static string Coluna(int complexidade) =>

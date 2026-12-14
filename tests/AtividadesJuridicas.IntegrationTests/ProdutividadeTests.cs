@@ -180,6 +180,28 @@ public class ProdutividadeTests(BancoFixture banco) : TesteComBanco(banco)
     }
 
     [Fact]
+    public async Task Traz_o_perfil_a_oab_e_a_situacao_do_produtor()
+    {
+        var perfil = await EmEscopoAsync(null, async sp =>
+            await sp.GetRequiredService<AppDbContext>().Perfis.AsNoTracking().SingleAsync(p => p.Tipo == TipoPerfil.Producao));
+        var criada = await ExecutarAsync(_diana, new CriarUsuario("Olga Oab", "olga@x.com", "senha-da-olga", perfil.Id, "AL 12345"));
+        criada.Sucesso.Should().BeTrue(criada.Mensagem);
+
+        var ativa = await ProdutividadeAsync(criada.Valor);
+        (await ExecutarAsync(_diana, new DefinirAtivoUsuario(criada.Valor, false))).Sucesso.Should().BeTrue();
+        var inativa = await ProdutividadeAsync(criada.Valor);
+        var semOab = await ProdutividadeAsync(_pedro);
+
+        ativa.ProdutorNome.Should().Be("Olga Oab");
+        ativa.PerfilNome.Should().Be(perfil.Nome);
+        ativa.NumeroOab.Should().Be("AL 12345");
+        ativa.Ativo.Should().BeTrue();
+        inativa.Ativo.Should().BeFalse();
+        semOab.NumeroOab.Should().BeNull();
+        semOab.Ativo.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task So_a_diretoria_consulta_e_so_quem_e_de_producao_e_produtor()
     {
         await ConcluidaAsync("Parecer", 1, Em(10, 5), null, _pedro);

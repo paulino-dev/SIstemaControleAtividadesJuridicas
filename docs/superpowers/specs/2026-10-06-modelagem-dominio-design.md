@@ -525,9 +525,9 @@ A Diretoria acompanha, por produtor e por mês, as atividades realizadas, separa
 - Uma atividade é realizada por um produtor em um período quando, no momento da consulta, está em `Concluida`, não foi excluída, `ConcluidaEm` cai no período e o produtor é um dos responsáveis.
 - Uma atividade com vários responsáveis conta uma vez para cada um.
 - Os números são calculados a cada consulta, sobre o estado atual. Uma atividade reaberta deixa de contar e volta a contar no mês da nova conclusão; vale a complexidade atual. Por isso os números de um mês passado mudam quando uma atividade dele é reaberta, excluída ou tem a complexidade alterada.
-- A consulta recebe o produtor e um período em UTC de no máximo 92 dias; a tela pede um mês por vez, no fuso do escritório. Ela devolve um grupo por complexidade, sempre os três, cada um com as atividades da conclusão mais antiga para a mais recente, e a data da primeira conclusão do produtor.
+- A consulta recebe o produtor e um período em UTC de no máximo 92 dias; a tela pede um mês por vez, no fuso do escritório. Ela devolve um grupo por complexidade, sempre os três, cada um com as atividades da conclusão mais antiga para a mais recente, e a data da primeira conclusão do produtor. Desde a emenda de 2026-12-14, devolve também o nome, o perfil, a OAB e a situação do produtor.
 - Quem não é da Diretoria recebe `AcessoNegado`. Um identificador que não é de um produtor responde `NaoEncontrado`, sem evento de acesso negado: a Diretoria pode ver qualquer produtor.
-- A tela lista os produtores e abre a produtividade em um painel na própria página, com o seletor de mês indo do mês corrente até o da primeira conclusão do produtor.
+- A tela lista os produtores, e a produtividade de cada um abre em tela própria (`/produtores/{id}`), com o mês no endereço (`?mes=AAAA-MM`) e o seletor de mês indo do mês corrente até o da primeira conclusão do produtor. (Emenda de 2026-12-14: antes, a produtividade abria num painel na própria página da lista. A regra de negócio e a auditoria não mudam.)
 
 ### Andamento
 

@@ -177,6 +177,7 @@ public class RotasDoClienteTests
     [InlineData("perfis")]
     [InlineData("auditoria")]
     [InlineData("produtores")]
+    [InlineData("produtores/0199a3f2-7c1e-7000-8000-000000000001")]
     [InlineData("minha-senha/outra")]
     [InlineData("qualquer-coisa")]
     public void Paginas_internas_e_desconhecidas_nao_sao_permitidas(string caminho) =>
@@ -820,4 +821,47 @@ public class FiltroDeSituacaoTests
         FiltroDeSituacao.OrdemDoSeletor.Select(f => f.Rotulo).Should().Equal(
             "Todas", "Em aberto", "Criada", "Em andamento", "Suspensa", "Cancelada", "Reaberta", "Para correção", "Corrigida",
             "Feita", "Concluída");
+}
+
+/// <summary>A origem de Produtores que a ficha da atividade e as telas de ação levam adiante, e o voltar da ficha.</summary>
+public class OrigemDaAtividadeTests
+{
+    private static readonly Guid Produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
+
+    [Fact]
+    public void Consulta_leva_o_mes_so_com_produtor_valido_e_mes_no_formato()
+    {
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "2026-10")
+            .Should().Be($"?de=produtores&produtor={Produtor}&mes=2026-10");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), null).Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", "lixo", "2026-10").Should().Be("?de=produtores");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "<script>").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "2026-1").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "0001-01").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "1999-12").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta(null, Produtor.ToString(), "2026-10").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Ficha_leva_a_origem()
+    {
+        var atividade = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a1");
+
+        OrigemDaAtividade.Ficha(atividade, "produtores", Produtor.ToString(), "2026-10")
+            .Should().Be($"/atividades/{atividade}?de=produtores&produtor={Produtor}&mes=2026-10");
+        OrigemDaAtividade.Ficha(atividade, null, null, null).Should().Be($"/atividades/{atividade}");
+    }
+
+    [Fact]
+    public void Voltar_da_ficha_vai_a_tela_do_produtor_no_mes()
+    {
+        OrigemDaAtividade.Voltar(null, Produtor.ToString(), "2026-10").Should().Be(("/atividades", "Atividades"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "2026-10")
+            .Should().Be(($"/produtores/{Produtor}?mes=2026-10", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), null).Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "lixo").Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "0001-01").Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", "lixo", "2026-10").Should().Be(("/produtores", "Produtores"));
+        OrigemDaAtividade.Voltar("produtores", null, null).Should().Be(("/produtores", "Produtores"));
+    }
 }
