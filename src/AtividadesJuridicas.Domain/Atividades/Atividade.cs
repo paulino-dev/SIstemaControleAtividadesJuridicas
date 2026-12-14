@@ -26,6 +26,8 @@ public sealed class Atividade : Entidade
     public const string SolicitacaoExigeCliente =
         "Uma atividade criada a partir de uma solicitação precisa ter cliente.";
 
+    public const string DataDeEntregaJaDefinida = "A data de entrega já está definida. Para mudá-la, use Editar.";
+
     private const string SoAlteraResponsaveis =
         "Os responsáveis só podem ser alterados enquanto a atividade está criada, em andamento, em correção ou reaberta.";
     private const string DataObrigatoriaComResponsaveis =
@@ -135,8 +137,13 @@ public sealed class Atividade : Entidade
     /// permanece é preservada (com a conclusão da sua parte). Em atividade criada, o primeiro responsável a
     /// direciona; nos demais status, se todos os que ficaram já concluíram, a atividade avança.
     /// </summary>
+    /// <param name="dataEntrega">
+    /// A data de entrega da atividade que ainda não tem, gravada na mesma operação (só depois de tudo verificado).
+    /// Recusada quando a atividade já tem data: para mudá-la, edita-se a atividade.
+    /// </param>
     public AlteracaoDeResponsaveis DefinirResponsaveis(
-        IReadOnlyCollection<ResponsavelInformado> responsaveis, PessoaDaAtividade? revisor, DateTime agoraUtc, Guid? atorId)
+        IReadOnlyCollection<ResponsavelInformado> responsaveis, PessoaDaAtividade? revisor, DateTime agoraUtc, Guid? atorId,
+        DateOnly? dataEntrega = null)
     {
         ExigirUtc(agoraUtc);
         ArgumentNullException.ThrowIfNull(responsaveis);
@@ -161,15 +168,19 @@ public sealed class Atividade : Entidade
             throw new ExcecaoDeDominio("Usuário de cliente não pode ser responsável por atividade.");
         if (Status != StatusAtividade.Criada && responsaveis.Count == 0)
             throw new ExcecaoDeDominio("A atividade precisa de ao menos um responsável.");
+        if (dataEntrega is not null && DataEntrega is not null)
+            throw new ExcecaoDeDominio(DataDeEntregaJaDefinida);
 
         var revisorId = ResolverRevisor([.. responsaveis.Select(r => r.Pessoa)], revisor);
         if (responsaveis.Count > 0)
         {
             if (revisorId is null)
                 throw new ExcecaoDeDominio("Informe o revisor da atividade.");
-            if (DataEntrega is null)
+            if ((dataEntrega ?? DataEntrega) is null)
                 throw new ExcecaoDeDominio("Informe a data de entrega antes de definir os responsáveis.");
         }
+
+        if (dataEntrega is not null) DataEntrega = dataEntrega;
 
         var ids = responsaveis.Select(r => r.Pessoa.UsuarioId).ToHashSet();
         var removidos = _responsaveis.Where(e => !ids.Contains(e.UsuarioId)).ToList();
