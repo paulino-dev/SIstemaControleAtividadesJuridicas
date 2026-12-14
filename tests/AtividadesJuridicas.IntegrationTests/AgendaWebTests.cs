@@ -247,6 +247,21 @@ public class AgendaWebTests(BancoFixture banco) : IAsyncLifetime
         PeriodoConsultado(consulta).Should().Be((_fuso.InicioDoDiaEmUtc(segunda), _fuso.InicioDoDiaEmUtc(segunda.AddDays(7))));
     }
 
+    // #13: o atalho da tela inicial abre a agenda já filtrada pelo tipo do endereço, e a consulta registra o tipo.
+    [Fact]
+    public async Task Tipo_no_endereco_vem_marcado_e_vai_ao_registro_da_consulta()
+    {
+        var cliente = await _app.ClienteAutenticadoAsync(AplicacaoDeTeste.EmailDoPedro, AplicacaoDeTeste.SenhaDoPedro);
+
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/agenda?visao=semana&data=2026-12-14&tipo=audiencia"));
+
+        html.Should().MatchRegex("<option value=\"Audiencia\" selected[^>]*>Audiência</option>")
+            .And.Contain("<p class=\"aj-subtitulo\">Semana de 14/12 a 20/12/2026 · só audiências</p>");
+        var consulta = (await ConsultasDaAgendaAsync(_pedro)).Should().ContainSingle().Which;
+        using var detalhe = JsonDocument.Parse(consulta.Detalhe!);
+        detalhe.RootElement.GetProperty("Tipo").GetInt32().Should().Be((int)TipoEvento.Audiencia);
+    }
+
     // O Mês consulta as semanas inteiras que cobrem o mês (outubro de 2026: de 28/09 a 01/11), numa consulta só.
     [Fact]
     public async Task Mes_consulta_as_semanas_inteiras_do_mes()

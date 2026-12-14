@@ -200,7 +200,20 @@ public sealed class HasherFalso : IHasherDeSenha
 
 public sealed class RelogioFixo : IRelogio
 {
-    public DateTime AgoraUtc { get; set; } = new(2026, 10, 6, 12, 0, 0, DateTimeKind.Utc);
+    private DateTime _agora = new(2026, 10, 6, 12, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>Quantas vezes o relógio foi lido.</summary>
+    public int Leituras { get; private set; }
+
+    public DateTime AgoraUtc
+    {
+        get
+        {
+            Leituras++;
+            return _agora;
+        }
+        set => _agora = value;
+    }
 }
 
 public sealed class ContextoDeAcessoFixo(UsuarioAutenticado? ator) : IContextoDeAcesso
@@ -587,6 +600,29 @@ public sealed class EventoRepositorioFalso(
                     .Order(StringComparer.CurrentCultureIgnoreCase)]))
             .ToList();
         return Task.FromResult<IReadOnlyList<EventoResumo>>(eventos);
+    }
+
+    public Task<IReadOnlyDictionary<TipoEvento, int>> ContarPorTipoAsync(
+        DateTime deUtc, DateTime ateUtc, Guid? visivelPara, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<TipoEvento, int>>(Itens
+            .Where(e => e.InicioEm >= deUtc && e.InicioEm < ateUtc)
+            .Where(e => visivelPara is not { } v || e.CriadorId == v || e.Participa(v))
+            .GroupBy(e => e.Tipo)
+            .ToDictionary(g => g.Key, g => g.Count()));
+
+    public Task<ProximaAudiencia?> ProximoAsync(TipoEvento tipo, DateTime aPartirDeUtc, Guid? visivelPara, CancellationToken ct)
+    {
+        var evento = Itens
+            .Where(e => e.Tipo == tipo && e.InicioEm >= aPartirDeUtc && e.InicioEm < AgendaOpcoes.PeriodoMaximoUtc)
+            .Where(e => visivelPara is not { } v || e.CriadorId == v || e.Participa(v))
+            .OrderBy(e => e.InicioEm).ThenBy(e => e.Id)
+            .FirstOrDefault();
+        return Task.FromResult(evento is null ? null : new ProximaAudiencia(
+            evento.Id, evento.Titulo, evento.InicioEm, evento.Local,
+            processos.Itens.FirstOrDefault(p => p.Id == evento.ProcessoId)?.Titulo,
+            [.. evento.Participantes
+                .Select(p => usuarios.Itens.FirstOrDefault(u => u.Id == p.UsuarioId)?.Nome ?? string.Empty)
+                .Order(StringComparer.CurrentCultureIgnoreCase)]));
     }
 
     public Task<IReadOnlyList<SobreposicaoDeAgenda>> SobreposicoesAsync(

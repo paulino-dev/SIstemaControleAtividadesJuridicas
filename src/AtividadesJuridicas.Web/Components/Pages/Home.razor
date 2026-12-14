@@ -35,10 +35,24 @@ else if (_ator.EhCliente)
 }
 else
 {
+    @* A equipe vê blocos empilhados, na ordem combinada: notificações (#11), resumo de atividades (#12) e a semana
+       (#13). Cada bloco fica num ErrorBoundary: o erro de um não derruba os outros nem a tela. *@
+    @* O cartão "Minhas atividades" fica até o resumo de atividades (#12) entrar no lugar dele. *@
     <div class="aj-grade">
         <CartaoAtalho Href="/atividades" NomeDoIcone="atividades" Titulo="Minhas atividades" Descricao="Prazos, situações e o que espera por você." />
-        <CartaoAtalho Href="/agenda" NomeDoIcone="agenda" Titulo="Agenda da semana" Descricao="Audiências, reuniões e prazos dos próximos dias." />
     </div>
+
+    <ErrorBoundary @ref="_erroDaSemana">
+        <ChildContent>
+            <AudienciasDaSemana Ator="_ator" AoPerderAcesso="EncerrarAcesso" />
+        </ChildContent>
+        <ErrorContent>
+            <Aviso Tipo="TipoDeAviso.Erro">
+                <ChildContent>Não foi possível carregar as audiências e reuniões da semana.</ChildContent>
+                <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="() => _erroDaSemana?.Recover()">Tentar de novo</button></Acoes>
+            </Aviso>
+        </ErrorContent>
+    </ErrorBoundary>
 }
 
 @code {
@@ -46,6 +60,10 @@ else
     private bool _carregado;
     private (int EmAndamento, int Concluidas)? _totais;
     private string? _erroDosTotais;
+    private ErrorBoundary? _erroDaSemana;
+
+    // Um bloco recebeu "acesso negado": a tela inteira se encerra, não só o bloco.
+    private void EncerrarAcesso() => _ator = null;
 
     // Cada saudação é uma expressão só: o HTML traz o texto inteiro, sem marcador no meio.
     private string? Saudacao => _ator switch
