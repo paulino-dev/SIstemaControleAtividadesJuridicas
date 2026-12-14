@@ -7,12 +7,15 @@ namespace AtividadesJuridicas.Domain.Atividades;
 public enum StatusAtividade
 {
     Criada = 1,
-    Direcionada = 2,
+    /// <summary>Até 2026-12-14 chamada Direcionada; o valor gravado continua 2.</summary>
+    EmAndamento = 2,
     Feita = 3,
     ParaCorrecao = 4,
     Corrigida = 5,
     Concluida = 6,
     Reaberta = 7,
+    Suspensa = 8,
+    Cancelada = 9,
 }
 
 public enum TipoAutor

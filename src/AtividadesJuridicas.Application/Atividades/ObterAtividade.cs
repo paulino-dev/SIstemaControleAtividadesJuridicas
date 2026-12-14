@@ -74,7 +74,7 @@ public sealed class ObterAtividadeManipulador(
             atividade.AreaAtuacaoId, area?.Nome, atividade.TipoAutor, NomeDoUsuario(atividade.AutorId),
             atividade.RevisorId, NomeDoUsuario(atividade.RevisorId), responsaveis, historico,
             Acoes(ator, atividade), atividade.Versao, atividade.Complexidade,
-            ator.EhDiretoria ? atividade.SolicitacaoId : null));
+            ator.EhDiretoria ? atividade.SolicitacaoId : null, atividade.SituacaoDeVolta));
     }
 
     private static AcoesDaAtividade Acoes(UsuarioAutenticado ator, Atividade atividade)
@@ -86,10 +86,14 @@ public sealed class ObterAtividadeManipulador(
             DefinirResponsaveis: ator.EhDiretoria && atividade.PodeAlterarResponsaveis,
             TrocarRevisor: ator.EhDiretoria && atividade.PodeTrocarRevisor,
             ConcluirMinhaParte: parteAberta && atividade.Status is
-                StatusAtividade.Direcionada or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta,
+                StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta,
             AprovarOuDevolver: ator.EhDiretoria && atividade.RevisorId == ator.Id && atividade.Status is
                 StatusAtividade.Feita or StatusAtividade.Corrigida,
             Reabrir: ator.EhDiretoria && atividade.Status == StatusAtividade.Concluida,
-            Excluir: ator.EhDiretoria);
+            Excluir: ator.EhDiretoria,
+            Suspender: ator.EhDiretoria && atividade.Status.EstaEmAberto(),
+            Retomar: ator.EhDiretoria && atividade.Status == StatusAtividade.Suspensa,
+            Cancelar: ator.EhDiretoria && !atividade.Status.EstaEncerrada(),
+            Reativar: ator.EhDiretoria && atividade.Status == StatusAtividade.Cancelada);
     }
 }

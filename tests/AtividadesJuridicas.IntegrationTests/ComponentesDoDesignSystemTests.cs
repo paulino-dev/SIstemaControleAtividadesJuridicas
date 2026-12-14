@@ -461,12 +461,12 @@ public class ComponentesDoDesignSystemTests
         var concluida = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarSemDadosAsync<EtiquetaDeSituacao>(
             new() { ["Status"] = StatusAtividade.Concluida, ["NaTabela"] = true }));
         var atrasada = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarSemDadosAsync<EtiquetaDeSituacao>(
-            new() { ["Status"] = StatusAtividade.Direcionada, ["Atrasada"] = true, ["NaTabela"] = true }));
+            new() { ["Status"] = StatusAtividade.EmAndamento, ["Atrasada"] = true, ["NaTabela"] = true }));
 
         concluida.Should().MatchRegex(
             "<span class=\"aj-etiqueta aj-etiqueta--concluida aj-etiqueta--com-icone\">\\s*<svg[^>]*>\\s*<path d=\"M5 12.5l4.5 4.5L19 7.5\"></path>\\s*</svg>\\s*Concluída</span>");
         atrasada.Should().MatchRegex(
-            "<span class=\"aj-etiqueta aj-etiqueta--direcionada\">Direcionada</span>\\s*<span class=\"aj-etiqueta aj-etiqueta--atrasada\">\\s*<svg[^>]*>\\s*<circle cx=\"12\" cy=\"12\" r=\"9\"></circle>")
+            "<span class=\"aj-etiqueta aj-etiqueta--andamento\">Em andamento</span>\\s*<span class=\"aj-etiqueta aj-etiqueta--atrasada\">\\s*<svg[^>]*>\\s*<circle cx=\"12\" cy=\"12\" r=\"9\"></circle>")
             .And.NotContain("aj-etiqueta--com-ponto");
     }
 
@@ -476,13 +476,13 @@ public class ComponentesDoDesignSystemTests
         var concluida = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarSemDadosAsync<EtiquetaDeSituacao>(
             new() { ["Status"] = StatusAtividade.Concluida }));
         var atrasada = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarSemDadosAsync<EtiquetaDeSituacao>(
-            new() { ["Status"] = StatusAtividade.Direcionada, ["Atrasada"] = true }));
+            new() { ["Status"] = StatusAtividade.EmAndamento, ["Atrasada"] = true }));
         var noPrazo = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarSemDadosAsync<EtiquetaDeSituacao>(
             new() { ["Status"] = StatusAtividade.Criada }));
 
         concluida.Should().Contain("<span class=\"aj-etiqueta aj-etiqueta--concluida\">Concluída</span>").And.NotContain("<svg");
         atrasada.Should().MatchRegex(
-            "<span class=\"aj-etiqueta aj-etiqueta--direcionada\">Direcionada</span>\\s*<span class=\"aj-etiqueta aj-etiqueta--atrasada aj-etiqueta--com-ponto\">Atrasada</span>")
+            "<span class=\"aj-etiqueta aj-etiqueta--andamento\">Em andamento</span>\\s*<span class=\"aj-etiqueta aj-etiqueta--atrasada aj-etiqueta--com-ponto\">Atrasada</span>")
             .And.NotContain("<svg");
         noPrazo.Should().Contain("<span class=\"aj-etiqueta aj-etiqueta--criada\">Criada</span>").And.NotContain("Atrasada");
     }

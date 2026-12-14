@@ -138,7 +138,7 @@ Regras:
 - Usuário inativo não faz login e não pode ser incluído como responsável, revisor ou participante. Continua visível no histórico.
 - O sistema sempre mantém ao menos um usuário ativo com perfil de tipo `Diretoria`. Inativar, excluir ou trocar o perfil do último é recusado.
 - Não há cadastro público. Somente a Diretoria cria, edita, inativa usuários e troca perfis.
-- Antes de inativar um usuário, a tela mostra à Diretoria o que ficará parado com ele: partes de atividade pendentes, atividades não concluídas em que ele é o revisor e eventos ainda não terminados em que participa. É um aviso, não um bloqueio: a inativação segue com uma segunda confirmação.
+- Antes de inativar um usuário, a tela mostra à Diretoria o que ficará parado com ele: partes de atividade pendentes, atividades não encerradas (em aberto ou suspensas; desde 2026-12-14, a cancelada não conta) em que ele é o revisor e eventos ainda não terminados em que participa. É um aviso, não um bloqueio: a inativação segue com uma segunda confirmação.
 - O nome dos usuários ativos da equipe (perfis `Diretoria` e `Producao`) é visível a qualquer usuário interno autenticado, para a escolha de participantes de evento. Os demais dados de usuário são da Diretoria.
 - Usuário de cliente pertence a exatamente um cliente (`ClienteId`); um cliente pode ter vários usuários. Só a Diretoria cria e edita usuário de cliente. O cliente precisa existir e estar ativo na criação e na troca; manter o mesmo cliente na edição não o revalida.
 - O usuário não troca entre o tipo `Cliente` e os tipos internos. Perfil de cliente sem cliente, ou perfil interno com cliente, é recusado pelo domínio.
@@ -388,16 +388,16 @@ Consultas do portal, todas paginadas (20 por página), do documento mais recente
 |---|---|
 | `Titulo` | Obrigatório |
 | `Descricao` | Obrigatório |
-| `DataEntrega` | Obrigatória a partir do status `Direcionada` |
+| `DataEntrega` | Obrigatória sempre que a atividade tem responsáveis (a partir de `EmAndamento`); ao retomar ou reativar, é informada de novo |
 | `Complexidade` | Obrigatória; inteiro de 1 a 3 |
-| `Status` | Enum `StatusAtividade` (ver fluxo) |
+| `Status` | Enum `StatusAtividade` (ver fluxo). Valores gravados: `Criada` 1, `EmAndamento` 2 (até 2026-12-14 chamada `Direcionada`), `Feita` 3, `ParaCorrecao` 4, `Corrigida` 5, `Concluida` 6, `Reaberta` 7, `Suspensa` 8, `Cancelada` 9 |
 | `ConcluidaEm` | Preenchido ao entrar em `Concluida`; limpo ao reabrir |
 | `ClienteId` | Opcional |
 | `ProcessoId` | Opcional |
 | `AreaAtuacaoId` | Com processo: igual à do processo, não editável. Sem processo: opcional, informada |
 | `TipoAutor` | Enum: `Usuario` ou `Sistema` |
 | `AutorId` | Usuário de Diretoria quando `TipoAutor = Usuario`; nulo quando `Sistema` |
-| `RevisorId` | Usuário de Diretoria; obrigatório a partir de `Direcionada` |
+| `RevisorId` | Usuário de Diretoria; obrigatório a partir de `EmAndamento` |
 | `SolicitacaoId` | Opcional; a solicitação do cliente de onde a atividade nasceu. Definido só na criação e nunca alterado; só a Diretoria o recebe (a Produção recebe nulo) |
 
 Regras de vínculo:
@@ -428,19 +428,23 @@ Regras da complexidade:
 | De | Para | Gatilho | Quem |
 |---|---|---|---|
 | — | `Criada` | Criação sem responsável | Diretoria ou sistema |
-| `Criada` | `Direcionada` | Definição de ao menos um responsável, do revisor e da data de entrega | Diretoria |
-| `Direcionada` | `Feita` | Último responsável conclui sua parte | Automático |
+| `Criada` | `EmAndamento` | Definição de ao menos um responsável, do revisor e da data de entrega | Diretoria |
+| `EmAndamento` | `Feita` | Último responsável conclui sua parte | Automático |
 | `Feita`, `Corrigida` | `Concluida` | Aprovação | Revisor |
 | `Feita`, `Corrigida` | `ParaCorrecao` | Devolução com motivo e responsáveis selecionados | Revisor |
 | `ParaCorrecao` | `Corrigida` | Último responsável selecionado conclui novamente | Automático |
 | `Concluida` | `Reaberta` | Reabertura com motivo e responsáveis selecionados | Diretoria |
 | `Reaberta` | `Feita` | Último responsável selecionado conclui | Automático |
+| Situação em aberto | `Suspensa` | Suspender, com motivo | Diretoria |
+| `Suspensa` | A situação de volta | Retomar, com a data de entrega e motivo opcional | Diretoria |
+| Situação não encerrada (em aberto ou `Suspensa`) | `Cancelada` | Cancelar, com motivo | Diretoria |
+| `Cancelada` | A situação de volta | Reativar, com a data de entrega e motivo | Diretoria |
 
 ```mermaid
 stateDiagram-v2
     [*] --> Criada
-    Criada --> Direcionada
-    Direcionada --> Feita
+    Criada --> EmAndamento
+    EmAndamento --> Feita
     Feita --> Concluida
     Feita --> ParaCorrecao
     ParaCorrecao --> Corrigida
@@ -448,22 +452,41 @@ stateDiagram-v2
     Corrigida --> ParaCorrecao
     Concluida --> Reaberta
     Reaberta --> Feita
+    state "Em aberto (Criada, EmAndamento, Feita, ParaCorrecao, Corrigida, Reaberta)" as Aberta
+    Aberta --> Suspensa: suspender
+    Suspensa --> Aberta: retomar (situação de volta)
+    Aberta --> Cancelada: cancelar
+    Suspensa --> Cancelada: cancelar
+    Cancelada --> Aberta: reativar (situação de volta)
 ```
+
+Conjuntos de situações (definidos num lugar só, `SituacoesDaAtividade`; emenda de 2026-12-14, spec
+`2026-12-14-situacoes-da-atividade-design.md`):
+
+- **Em aberto**: `Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida` e `Reaberta`. Pode atrasar; é de onde
+  se suspende e para onde se volta.
+- **Não encerrada**: em aberto e `Suspensa` (nem `Concluida` nem `Cancelada`). É de onde se cancela; vale para trocar o
+  revisor, para as pendências do usuário, para o "Em andamento" do portal e para a situação da solicitação do cliente.
+
+Situação de volta: o `StatusNovo` da linha do histórico de maior `Ordem` cujo `StatusNovo` está em aberto. Só existe
+com a atividade suspensa ou cancelada; a cancelada enquanto suspensa volta direto ao trabalho. Sem linha assim, é
+defeito (`InvalidOperationException`). Retomar e reativar trocam a data de entrega (obrigatória com responsáveis) e
+não mexem nas partes.
 
 Regras do fluxo:
 
 - Qualquer transição fora da tabela é recusada pelo domínio.
-- Toda transição insere uma linha em `AtividadeHistoricoStatus`. Criar a atividade já com responsáveis insere duas: `Criada` e `Direcionada`.
+- Toda transição insere uma linha em `AtividadeHistoricoStatus`. Criar a atividade já com responsáveis insere duas: `Criada` e `EmAndamento`.
 - Na devolução e na reabertura o motivo é obrigatório e é gravado no histórico. A seleção de responsáveis vem com todos marcados por padrão e exige ao menos um; os selecionados têm `ConcluidoEm` limpo, os demais permanecem concluídos.
-- Um responsável só conclui sua parte nos status `Direcionada`, `ParaCorrecao` e `Reaberta`, e só se a parte estiver pendente.
-- "Atrasada" não é status. É uma condição calculada: `DataEntrega` anterior à data atual e status diferente de `Concluida`.
-- Não existe status de cancelamento. Atividade criada por engano é excluída logicamente pela Diretoria.
+- Um responsável só conclui sua parte nos status `EmAndamento`, `ParaCorrecao` e `Reaberta`, e só se a parte estiver pendente.
+- "Atrasada" não é status. É uma condição calculada: `DataEntrega` anterior à data atual em atividade em aberto (nunca `Concluida`, `Suspensa` ou `Cancelada`).
+- A Diretoria suspende (em aberto) e cancela (não encerrada) uma atividade, com motivo, e a retoma ou reativa com a data de entrega. Ela volta à última situação em aberto do histórico. Excluir continua valendo para a atividade criada por engano. Concluída não se cancela: reabre-se antes.
 - Uma transição marcada como "Automático" na tabela é registrada no histórico com o usuário cuja ação a provocou (quem concluiu a última parte). `UsuarioId` nulo fica reservado a transições feitas pelo próprio sistema.
-- Depois de direcionada, a atividade não fica sem responsável: a lista não pode ser esvaziada.
+- Depois de receber responsáveis, a atividade não fica sem responsável: a lista não pode ser esvaziada.
 - Se a Diretoria remove o último responsável pendente e todos os que ficaram já concluíram, a atividade avança como se o último tivesse concluído (`Feita` ou `Corrigida`), e a linha do histórico leva o motivo "Responsável pendente removido."
 - Usuário inativo não entra como responsável, mas quem já era responsável permanece até ser retirado.
 - Usuário de cliente não entra como responsável ("Usuário de cliente não pode ser responsável por atividade.").
-- Edições simultâneas: uma gravação feita sobre uma versão que já mudou é recusada como conflito ("A atividade foi alterada por outra pessoa. Recarregue e tente novamente."). Editar, definir responsáveis, trocar o revisor e excluir enviam a versão que o usuário estava vendo.
+- Edições simultâneas: uma gravação feita sobre uma versão que já mudou é recusada como conflito ("A atividade foi alterada por outra pessoa. Recarregue e tente novamente."). Editar, definir responsáveis, trocar o revisor, excluir, retomar e reativar enviam a versão que o usuário estava vendo.
 
 ### Regra do revisor
 
@@ -478,16 +501,17 @@ Regras do fluxo:
 | Ação | Quem |
 |---|---|
 | Criar, editar, excluir | Diretoria |
-| Incluir e remover responsáveis, editar direcionamentos | Diretoria, nos status `Criada`, `Direcionada`, `ParaCorrecao` e `Reaberta` |
-| Trocar revisor | Diretoria, em qualquer status exceto `Concluida` (inclui `Feita` e `Corrigida`, para a atividade não ficar presa quando o revisor deixa o escritório) |
+| Incluir e remover responsáveis, editar direcionamentos | Diretoria, nos status `Criada`, `EmAndamento`, `ParaCorrecao` e `Reaberta` |
+| Trocar revisor | Diretoria, enquanto a atividade não está encerrada (nem `Concluida` nem `Cancelada`; inclui `Feita` e `Corrigida`, para a atividade não ficar presa quando o revisor deixa o escritório) |
 | Aprovar e devolver | O revisor da atividade |
 | Reabrir | Diretoria |
+| Suspender, retomar, cancelar e reativar | Diretoria |
 | Concluir a própria parte | O responsável |
 | Comentar | Diretoria e responsáveis |
 | Ver a atividade | Diretoria e responsáveis |
 | Ver um direcionamento | Diretoria e o responsável a quem ele se destina |
 
-Um responsável de Produção vê os nomes dos demais responsáveis, mas não os direcionamentos deles. Quem vê a atividade vê também o histórico, com os motivos de devolução e de reabertura.
+Um responsável de Produção vê os nomes dos demais responsáveis, mas não os direcionamentos deles. Quem vê a atividade vê também o histórico, com os motivos de devolução, reabertura, suspensão, retomada, cancelamento e reativação.
 
 - Quem não pode ver uma atividade recebe a mesma resposta de uma atividade inexistente (seção 11), e a tentativa gera o evento de acesso negado, com a atividade.
 - A listagem de quem não é da Diretoria traz só as atividades em que ele é responsável, qualquer que seja o filtro pedido. A Diretoria filtra também por responsável e por revisor, inclusive inativos.
@@ -512,13 +536,13 @@ O cliente acompanha de forma macro as atividades ligadas a ele. `ListarMeuAndame
 - Só o ator de perfil `Cliente` com cliente vinculado a executa; os demais recebem `AcessoNegado`. A consulta não recebe Id de cliente: usa o do ator.
 - Entram as atividades vivas cujo `ClienteId` é o do ator, em qualquer status, desde a criação. Atividade avulsa e atividade excluída não aparecem.
 - Cada linha tem cinco campos e nenhum identificador: título; nome da área de atuação; processo (o número CNJ formatado; na falta dele, o título do processo; vazio sem processo); situação; data de conclusão. Área e processo excluídos logicamente continuam identificados.
-- A situação tem duas faces: `Concluída` quando o status é `Concluida`; `Em andamento` em todos os demais (`Criada`, `Direcionada`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`). A data de conclusão só vai com `Concluída`: uma atividade reaberta volta a `Em andamento` e perde a data.
-- A resposta traz os dois totais do cliente, em andamento e concluídas. Eles contam todas as atividades do cliente e não dependem do filtro de situação.
-- Filtro opcional por situação; um valor fora das duas situações é recusado como validação ("Situação inválida."). Paginada, 20 por página.
-- Ordem: as em andamento primeiro, da criação mais recente para a mais antiga; depois as concluídas, da conclusão mais recente para a mais antiga. O desempate final é pelo identificador, em ordem decrescente, para a paginação não repetir nem pular linhas.
-- A tela volta à última página quando a página pedida deixou de existir, por exemplo porque atividades mudaram enquanto o cliente navegava. O início do cliente usa a mesma consulta, só para os totais.
+- A situação tem três faces: `Concluída` quando o status é `Concluida`; `Cancelada` quando é `Cancelada`; `Em andamento` nas não encerradas (`Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`, `Suspensa`). O `Em andamento` do portal agrupa várias situações internas e não é a situação `EmAndamento` da equipe. A data de conclusão só vai com `Concluída`: uma atividade reaberta volta a `Em andamento` e perde a data; a cancelada não leva data.
+- A resposta traz os três totais do cliente: em andamento, concluídas e canceladas. Eles contam todas as atividades do cliente e não dependem do filtro de situação.
+- Filtro opcional por situação; um valor fora das três situações é recusado como validação ("Situação inválida."). Paginada, 20 por página.
+- Ordem: as em andamento primeiro, da criação mais recente para a mais antiga; depois as concluídas, da conclusão mais recente para a mais antiga; por último as canceladas, da criação mais recente para a mais antiga. O desempate final é pelo identificador, em ordem decrescente, para a paginação não repetir nem pular linhas.
+- A tela volta à última página quando a página pedida deixou de existir, por exemplo porque atividades mudaram enquanto o cliente navegava. O início do cliente usa a mesma consulta, só para dois totais (em andamento e concluídas; a cancelada não entra em nenhum).
 
-Não chegam ao cliente: descrição, data de entrega, condição de atrasada, responsáveis, revisor, direcionamentos, comentários, histórico de status, motivos de devolução e de reabertura e documentos da atividade.
+Não chegam ao cliente: descrição, data de entrega, condição de atrasada, responsáveis, revisor, direcionamentos, comentários, histórico de status, motivos de devolução, reabertura, suspensão, retomada, cancelamento e reativação e documentos da atividade.
 
 Consequência: o título de toda atividade com cliente é lido por esse cliente no portal. O formulário de atividade mostra, quando há cliente selecionado, o lembrete "O título aparece para o cliente no portal.". Não há opção de ocultar uma atividade do cliente.
 
@@ -543,7 +567,7 @@ Contexto próprio (`Solicitacoes`), que nasce para virar atividade: o cliente pe
 - Vincular uma atividade (`VincularAtividade(Atividade, confirmouCancelada)`, que recebe a atividade e não o Id) confere, nesta ordem, que a atividade foi criada a partir desta solicitação e que é do cliente dela ("A atividade precisa ser do cliente da solicitação."); só então vale em `Aguardando`; em `Cancelada`, só com a confirmação da Diretoria ("Cliente cancelou a solicitação, mesmo assim deseja criar a atividade?"); em `EmAtividade`, é recusado ("Esta solicitação já virou atividade."). Desvincular volta a `Aguardando` ou a `Cancelada`, conforme `CanceladaEm`.
 - `CriarAtividadeDaSolicitacao` é da Diretoria e cria, numa só gravação, a atividade (com `SolicitacaoId` e o cliente da solicitação), o vínculo, o comentário com a descrição da solicitação, se pedido, e os documentos marcados, que viram documentos da atividade (seção 7). Confere, nesta ordem: Diretoria, existência, se já virou atividade (`Conflito`), cancelada sem confirmação (`ConfirmacaoNecessaria`, "Cliente cancelou a solicitação, mesmo assim deseja criar a atividade?"), versão da solicitação (`Conflito`, "O cliente alterou a solicitação enquanto você criava a atividade. Confira os dados atualizados."; vale também com a confirmação), documentos marcados (`Validacao`, "Um documento marcado não está mais nesta solicitação.") e o vínculo de cliente, processo e área, que é o mesmo de `SalvarAtividade`. Duas criações simultâneas da mesma solicitação: só uma passa, pela versão e pelo índice único.
 - Excluir a atividade devolve a solicitação: `ExcluirAtividade` chama `DesvincularAtividade` na mesma gravação, se a solicitação ainda aponta para aquela atividade. Uma atividade nova pode ser criada dela.
-- O cliente enxerga a situação em quatro valores: "Aguardando análise", "Cancelada", "Em andamento" e "Concluída". As duas últimas vêm da atividade viva vinculada, pela regra do Andamento; sem atividade viva, vale a da própria solicitação. A Diretoria enxerga "Aguardando", "Cancelada" e "Distribuída" (a situação `EmAtividade`; até 2026-11-17 o rótulo era "Virou atividade").
+- O cliente enxerga a situação em quatro valores: "Aguardando análise", "Cancelada", "Em andamento" e "Concluída". "Concluída" e "Cancelada" vêm da atividade viva vinculada quando ela está concluída ou cancelada; com outra atividade viva, "Em andamento"; sem atividade viva, vale a da própria solicitação. A Diretoria continua vendo "Distribuída" com a atividade cancelada. A Diretoria enxerga "Aguardando", "Cancelada" e "Distribuída" (a situação `EmAtividade`; até 2026-11-17 o rótulo era "Virou atividade").
 - Os documentos são do agregado `Documento`, categoria `DocumentoDaSolicitacao` (seção 7). Até 10 documentos vivos por solicitação, 50 MB por arquivo. A abertura grava a solicitação e os documentos juntos: se um arquivo for recusado ou a gravação falhar, nada fica no banco nem no armazenamento.
 - Quem usa: todos os usuários de um cliente veem as solicitações do cliente, com o nome de quem abriu cada uma; alterar, anexar, remover documento e cancelar são só de quem abriu, e quem não abriu recebe validação ("Só quem abriu a solicitação pode alterá-la."). A Diretoria lista todas, da mais antiga para a mais nova, e lê cada uma. A Produção não alcança nada. Solicitação de outro cliente responde `NaoEncontrado` ao cliente.
 - A edição concorrente é recusada como conflito ("A solicitação foi alterada. Recarregue e tente de novo.").

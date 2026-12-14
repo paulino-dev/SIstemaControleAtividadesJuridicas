@@ -67,6 +67,23 @@ public class AtividadesTests
         new ReabrirAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Relogio, _c.Unidade)
             .ManipularAsync(new ReabrirAtividade(id, motivo, [.. responsaveis.Select(u => u.Id)]), default);
 
+    private Task<Resultado> Suspender(Usuario? ator, Guid id, string motivo = "Cliente pediu para aguardar") =>
+        new SuspenderAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Relogio, _c.Unidade)
+            .ManipularAsync(new SuspenderAtividade(id, motivo), default);
+
+    private Task<Resultado> Retomar(Usuario? ator, Guid id, DateOnly? entrega, string? motivo = null, uint? versao = null) =>
+        new RetomarAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Relogio, _c.Unidade)
+            .ManipularAsync(new RetomarAtividade(id, entrega, motivo, versao), default);
+
+    private Task<Resultado> Cancelar(Usuario? ator, Guid id, string motivo = "O cliente desistiu") =>
+        new CancelarAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Relogio, _c.Unidade)
+            .ManipularAsync(new CancelarAtividade(id, motivo), default);
+
+    private Task<Resultado> Reativar(
+        Usuario? ator, Guid id, DateOnly? entrega, string motivo = "O cliente voltou atrás", uint? versao = null) =>
+        new ReativarAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Relogio, _c.Unidade)
+            .ManipularAsync(new ReativarAtividade(id, entrega, motivo, versao), default);
+
     private Task<Resultado> TrocarRevisor(Usuario? ator, Guid id, Usuario revisor) =>
         new TrocarRevisorDaAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Usuarios, _c.Perfis, _c.Unidade)
             .ManipularAsync(new TrocarRevisorDaAtividade(id, revisor.Id), default);
@@ -212,7 +229,7 @@ public class AtividadesTests
 
         resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
         var atividade = NoRepositorio(id);
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
         atividade.RevisorId.Should().Be(Diana.Id);
         var evento = _c.Auditoria.Eventos.Should().ContainSingle().Subject;
         evento.Evento.Should().Be(EventosDeAtividade.ResponsaveisAlterados);
@@ -291,7 +308,7 @@ public class AtividadesTests
         atividade.Status.Should().Be(StatusAtividade.Concluida);
         atividade.ConcluidaEm.Should().Be(_c.Relogio.AgoraUtc);
         atividade.Historico.Select(h => h.StatusNovo).Should().Equal(
-            StatusAtividade.Criada, StatusAtividade.Direcionada, StatusAtividade.Feita, StatusAtividade.Concluida);
+            StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Feita, StatusAtividade.Concluida);
     }
 
     [Fact]
@@ -326,6 +343,164 @@ public class AtividadesTests
         atividade.Status.Should().Be(StatusAtividade.Reaberta);
         atividade.Historico.Last().UsuarioId.Should().Be(_davi.Id);
         atividade.Historico.Last().Motivo.Should().Be("Cliente pediu ajuste");
+    }
+
+    // ---- Suspender, retomar, cancelar e reativar ----
+
+    /// <summary>Leva uma atividade nova à situação pedida pelos casos de uso, com Pedro e Paula de responsáveis.</summary>
+    private async Task<Guid> NaSituacaoAsync(StatusAtividade situacao)
+    {
+        if (situacao == StatusAtividade.Criada) return await CriadaAsync();
+
+        if (situacao is StatusAtividade.EmAndamento or StatusAtividade.Suspensa or StatusAtividade.Cancelada)
+        {
+            var emAndamento = await DirecionadaAsync();
+            if (situacao == StatusAtividade.Suspensa) (await Suspender(Diana, emAndamento)).Sucesso.Should().BeTrue();
+            if (situacao == StatusAtividade.Cancelada) (await Cancelar(Diana, emAndamento)).Sucesso.Should().BeTrue();
+            return emAndamento;
+        }
+
+        var id = await FeitaAsync();
+        if (situacao is StatusAtividade.ParaCorrecao or StatusAtividade.Corrigida)
+            (await Devolver(Diana, id, "Faltou a procuração", _paula)).Sucesso.Should().BeTrue();
+        if (situacao == StatusAtividade.Corrigida) (await Concluir(_paula, id)).Sucesso.Should().BeTrue();
+        if (situacao is StatusAtividade.Concluida or StatusAtividade.Reaberta)
+            (await Aprovar(Diana, id)).Sucesso.Should().BeTrue();
+        if (situacao == StatusAtividade.Reaberta) (await Reabrir(Diana, id, "Ajuste", _pedro)).Sucesso.Should().BeTrue();
+        NoRepositorio(id).Status.Should().Be(situacao);
+        return id;
+    }
+
+    [Fact]
+    public async Task Suspender_cancelar_retomar_reativar_so_Diretoria()
+    {
+        var id = await DirecionadaAsync();
+        var novaEntrega = new DateOnly(2026, 11, 5);
+
+        (await Suspender(_pedro, id)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await Suspender(null, id)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await Suspender(_davi, id)).Sucesso.Should().BeTrue();
+        NoRepositorio(id).Status.Should().Be(StatusAtividade.Suspensa);
+
+        (await Retomar(_pedro, id, novaEntrega)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await Retomar(_davi, id, novaEntrega)).Sucesso.Should().BeTrue();
+        NoRepositorio(id).Status.Should().Be(StatusAtividade.EmAndamento);
+        NoRepositorio(id).DataEntrega.Should().Be(novaEntrega);
+
+        (await Cancelar(_pedro, id)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await Cancelar(_davi, id)).Sucesso.Should().BeTrue();
+        NoRepositorio(id).Status.Should().Be(StatusAtividade.Cancelada);
+
+        (await Reativar(_pedro, id, Entrega)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await Reativar(_davi, id, Entrega)).Sucesso.Should().BeTrue();
+        var atividade = NoRepositorio(id);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
+        atividade.DataEntrega.Should().Be(Entrega);
+        atividade.Historico.Last().UsuarioId.Should().Be(_davi.Id);
+        atividade.Historico.Last().Motivo.Should().Be("O cliente voltou atrás");
+    }
+
+    [Fact]
+    public async Task Acoes_de_situacao_em_atividade_inexistente()
+    {
+        var id = Guid.CreateVersion7();
+
+        (await Suspender(Diana, id)).Should().Match<Resultado>(r => r.Erro == TipoErro.NaoEncontrado && r.Mensagem == NaoEncontrada);
+        (await Retomar(Diana, id, Entrega)).Should().Match<Resultado>(r => r.Erro == TipoErro.NaoEncontrado && r.Mensagem == NaoEncontrada);
+        (await Cancelar(Diana, id)).Should().Match<Resultado>(r => r.Erro == TipoErro.NaoEncontrado && r.Mensagem == NaoEncontrada);
+        (await Reativar(Diana, id, Entrega)).Should().Match<Resultado>(r => r.Erro == TipoErro.NaoEncontrado && r.Mensagem == NaoEncontrada);
+    }
+
+    [Fact]
+    public async Task Acoes_de_situacao_na_situacao_errada()
+    {
+        var concluida = await NaSituacaoAsync(StatusAtividade.Concluida);
+        var emAndamento = await DirecionadaAsync("Outra atividade");
+
+        (await Suspender(Diana, concluida)).Should().Match<Resultado>(r =>
+            r.Erro == TipoErro.Validacao && r.Mensagem == "Só uma atividade em aberto pode ser suspensa.");
+        (await Cancelar(Diana, concluida)).Should().Match<Resultado>(r =>
+            r.Erro == TipoErro.Validacao && r.Mensagem == "Só uma atividade em aberto ou suspensa pode ser cancelada.");
+        (await Retomar(Diana, emAndamento, Entrega)).Should().Match<Resultado>(r =>
+            r.Erro == TipoErro.Validacao && r.Mensagem == "Só uma atividade suspensa pode ser retomada.");
+        (await Reativar(Diana, emAndamento, Entrega)).Should().Match<Resultado>(r =>
+            r.Erro == TipoErro.Validacao && r.Mensagem == "Só uma atividade cancelada pode ser reativada.");
+        NoRepositorio(concluida).Status.Should().Be(StatusAtividade.Concluida);
+        NoRepositorio(emAndamento).Status.Should().Be(StatusAtividade.EmAndamento);
+    }
+
+    [Fact]
+    public async Task Retomar_e_reativar_com_versao_velha()
+    {
+        const string Alterada = "A atividade foi alterada por outra pessoa. Recarregue e tente novamente.";
+        var suspensa = await NaSituacaoAsync(StatusAtividade.Suspensa);
+        var cancelada = await NaSituacaoAsync(StatusAtividade.Cancelada);
+        var novaEntrega = new DateOnly(2026, 11, 5);
+
+        (await Retomar(Diana, suspensa, novaEntrega, versao: NoRepositorio(suspensa).Versao + 1))
+            .Should().Match<Resultado>(r => r.Erro == TipoErro.Conflito && r.Mensagem == Alterada);
+        (await Reativar(Diana, cancelada, novaEntrega, versao: NoRepositorio(cancelada).Versao + 1))
+            .Should().Match<Resultado>(r => r.Erro == TipoErro.Conflito && r.Mensagem == Alterada);
+
+        NoRepositorio(suspensa).Should().Match<Atividade>(a => a.Status == StatusAtividade.Suspensa && a.DataEntrega == Entrega);
+        NoRepositorio(cancelada).Should().Match<Atividade>(a => a.Status == StatusAtividade.Cancelada && a.DataEntrega == Entrega);
+
+        (await Retomar(Diana, suspensa, novaEntrega, versao: NoRepositorio(suspensa).Versao)).Sucesso.Should().BeTrue();
+        NoRepositorio(suspensa).DataEntrega.Should().Be(novaEntrega);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Criada)]
+    [InlineData(StatusAtividade.EmAndamento)]
+    [InlineData(StatusAtividade.Feita)]
+    [InlineData(StatusAtividade.ParaCorrecao)]
+    [InlineData(StatusAtividade.Corrigida)]
+    [InlineData(StatusAtividade.Concluida)]
+    [InlineData(StatusAtividade.Reaberta)]
+    [InlineData(StatusAtividade.Suspensa)]
+    [InlineData(StatusAtividade.Cancelada)]
+    public async Task Acoes_da_ficha_por_situacao(StatusAtividade situacao)
+    {
+        var id = await NaSituacaoAsync(situacao);
+        var emAberto = situacao is StatusAtividade.Criada or StatusAtividade.EmAndamento or StatusAtividade.Feita
+            or StatusAtividade.ParaCorrecao or StatusAtividade.Corrigida or StatusAtividade.Reaberta;
+
+        var daDiretoria = (await Obter(Diana, id)).Valor!.Acoes;
+        daDiretoria.Suspender.Should().Be(emAberto);
+        daDiretoria.Retomar.Should().Be(situacao == StatusAtividade.Suspensa);
+        daDiretoria.Cancelar.Should().Be(emAberto || situacao == StatusAtividade.Suspensa);
+        daDiretoria.Reativar.Should().Be(situacao == StatusAtividade.Cancelada);
+        daDiretoria.TrocarRevisor.Should().Be(situacao is not (StatusAtividade.Concluida or StatusAtividade.Cancelada));
+
+        if (situacao == StatusAtividade.Criada) return; // Pedro ainda não é responsável e nem vê a atividade.
+        var daProducao = (await Obter(_pedro, id)).Valor!.Acoes;
+        new[] { daProducao.Suspender, daProducao.Retomar, daProducao.Cancelar, daProducao.Reativar }
+            .Should().AllBeEquivalentTo(false);
+        if (situacao is StatusAtividade.Suspensa or StatusAtividade.Cancelada)
+            daProducao.ConcluirMinhaParte.Should().BeFalse("a parte não se conclui com a atividade parada");
+    }
+
+    [Fact]
+    public async Task Ficha_leva_a_situacao_de_volta()
+    {
+        var id = await DirecionadaAsync();
+        (await Obter(Diana, id)).Valor!.SituacaoDeVolta.Should().BeNull();
+
+        (await Suspender(Diana, id)).Sucesso.Should().BeTrue();
+
+        (await Obter(Diana, id)).Valor!.SituacaoDeVolta.Should().Be(StatusAtividade.EmAndamento);
+    }
+
+    [Fact]
+    public async Task Producao_ve_o_motivo_da_suspensao_no_historico()
+    {
+        var id = await DirecionadaAsync();
+        (await Suspender(Diana, id, "Aguardando documentos do cliente")).Sucesso.Should().BeTrue();
+
+        var ultimo = (await Obter(_pedro, id)).Valor!.Historico.Last();
+
+        ultimo.StatusNovo.Should().Be(StatusAtividade.Suspensa);
+        ultimo.Motivo.Should().Be("Aguardando documentos do cliente");
     }
 
     [Fact]
@@ -422,7 +597,7 @@ public class AtividadesTests
         var atual = await manipulador.ManipularAsync(new DefinirResponsaveisDaAtividade(id, pedido, Diana.Id, 0u), default);
 
         atual.Sucesso.Should().BeTrue(atual.Mensagem);
-        NoRepositorio(id).Status.Should().Be(StatusAtividade.Direcionada);
+        NoRepositorio(id).Status.Should().Be(StatusAtividade.EmAndamento);
     }
 
     [Fact]
@@ -594,7 +769,7 @@ public class AtividadesTests
         detalhe.Should().BeEquivalentTo(new
         {
             Id = id, Titulo = "Elaborar contestação", Descricao = "Prazo de 15 dias.", DataEntrega = (DateOnly?)Entrega,
-            Status = StatusAtividade.Direcionada, Atrasada = false, ClienteNome = "Maria Silva",
+            Status = StatusAtividade.EmAndamento, Atrasada = false, ClienteNome = "Maria Silva",
             ProcessoTitulo = "Reclamação trabalhista", AreaNome = "Trabalhista", TipoAutor = TipoAutor.Usuario,
             AutorNome = "Diana Diretora", RevisorNome = "Diana Diretora",
         });
@@ -604,10 +779,11 @@ public class AtividadesTests
             new ResponsavelDetalhe(_pedro.Id, "Pedro", true, "Redigir", null),
         ], opcoes => opcoes.WithStrictOrdering());
         detalhe.Historico.Select(h => (h.StatusNovo, h.UsuarioNome)).Should().Equal(
-            (StatusAtividade.Criada, "Diana Diretora"), (StatusAtividade.Direcionada, "Diana Diretora"));
+            (StatusAtividade.Criada, "Diana Diretora"), (StatusAtividade.EmAndamento, "Diana Diretora"));
         detalhe.Acoes.Should().Be(new AcoesDaAtividade(
             Editar: true, DefinirResponsaveis: true, TrocarRevisor: true, ConcluirMinhaParte: false,
-            AprovarOuDevolver: false, Reabrir: false, Excluir: true));
+            AprovarOuDevolver: false, Reabrir: false, Excluir: true,
+            Suspender: true, Retomar: false, Cancelar: true, Reativar: false));
     }
 
     [Fact]
@@ -624,7 +800,8 @@ public class AtividadesTests
         ], opcoes => opcoes.WithStrictOrdering());
         detalhe.Acoes.Should().Be(new AcoesDaAtividade(
             Editar: false, DefinirResponsaveis: false, TrocarRevisor: false, ConcluirMinhaParte: true,
-            AprovarOuDevolver: false, Reabrir: false, Excluir: false));
+            AprovarOuDevolver: false, Reabrir: false, Excluir: false,
+            Suspender: false, Retomar: false, Cancelar: false, Reativar: false));
     }
 
     [Fact]
@@ -670,14 +847,16 @@ public class AtividadesTests
 
         (await Obter(Diana, id)).Valor!.Acoes.Should().Be(new AcoesDaAtividade(
             Editar: true, DefinirResponsaveis: false, TrocarRevisor: true, ConcluirMinhaParte: false,
-            AprovarOuDevolver: true, Reabrir: false, Excluir: true));
+            AprovarOuDevolver: true, Reabrir: false, Excluir: true,
+            Suspender: true, Retomar: false, Cancelar: true, Reativar: false));
         (await Obter(_davi, id)).Valor!.Acoes.AprovarOuDevolver.Should().BeFalse("Davi é diretor, mas não é o revisor");
         (await Obter(_pedro, id)).Valor!.Acoes.ConcluirMinhaParte.Should().BeFalse("a parte dele já está concluída");
 
         (await Aprovar(Diana, id)).Sucesso.Should().BeTrue();
         (await Obter(_davi, id)).Valor!.Acoes.Should().Be(new AcoesDaAtividade(
             Editar: true, DefinirResponsaveis: false, TrocarRevisor: false, ConcluirMinhaParte: false,
-            AprovarOuDevolver: false, Reabrir: true, Excluir: true));
+            AprovarOuDevolver: false, Reabrir: true, Excluir: true,
+            Suspender: false, Retomar: false, Cancelar: false, Reativar: false));
     }
 
     [Fact]
@@ -765,6 +944,52 @@ public class AtividadesTests
     }
 
     [Fact]
+    public void ListarAtividades_registra_o_grupo_no_detalhe()
+    {
+        IConsultaAuditavel consulta = new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas);
+
+        consulta.Detalhe.Should().Contain("\"Grupo\":2");
+    }
+
+    [Fact]
+    public async Task Grupo_nao_encerradas_leva_a_suspensa_e_deixa_de_fora_cancelada_e_concluida()
+    {
+        var emAndamento = await NaSituacaoAsync(StatusAtividade.EmAndamento);
+        var suspensa = await NaSituacaoAsync(StatusAtividade.Suspensa);
+        await NaSituacaoAsync(StatusAtividade.Cancelada);
+        await NaSituacaoAsync(StatusAtividade.Concluida);
+
+        var pagina = (await Listar(Diana, new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas))).Valor!;
+
+        pagina.Itens.Select(a => a.Id).Should().BeEquivalentTo([emAndamento, suspensa]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task Grupo_fora_do_enum_e_filtro_invalido(int valor)
+    {
+        var resultado = await Listar(Diana, new ListarAtividades(Grupo: (GrupoDeSituacao)valor));
+
+        resultado.Erro.Should().Be(TipoErro.Validacao);
+        resultado.Mensagem.Should().Be("Filtro inválido.");
+    }
+
+    [Fact]
+    public async Task Somente_em_aberto_deixa_de_fora_suspensa_cancelada_e_concluida()
+    {
+        var emAndamento = await NaSituacaoAsync(StatusAtividade.EmAndamento);
+        await NaSituacaoAsync(StatusAtividade.Suspensa);
+        await NaSituacaoAsync(StatusAtividade.Cancelada);
+        await NaSituacaoAsync(StatusAtividade.Concluida);
+
+        var pagina = (await Listar(Diana, new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto))).Valor!;
+
+        pagina.Itens.Select(a => a.Id).Should().Equal(emAndamento);
+        pagina.NoEscopo.Should().Be(4);
+    }
+
+    [Fact]
     public async Task Contadores_da_listagem_sao_do_escopo_de_acesso_e_nao_do_filtro()
     {
         // Hoje é 09/10/2026 (CalendarioFixo). Diana é a revisora de todas.
@@ -781,7 +1006,7 @@ public class AtividadesTests
 
         var daDiretoria = (await Listar(Diana)).Valor!;
         var filtrada = (await Listar(Diana, new ListarAtividades(
-            Status: StatusAtividade.Direcionada, ResponsavelId: _ester.Id, RevisorId: Diana.Id, Busca: "Ester"))).Valor!;
+            Status: StatusAtividade.EmAndamento, ResponsavelId: _ester.Id, RevisorId: Diana.Id, Busca: "Ester"))).Valor!;
         var soAtrasadasDoDavi = (await Listar(Diana, new ListarAtividades(SomenteAtrasadas: true, RevisorId: _davi.Id))).Valor!;
         var doPedro = (await Listar(_pedro, new ListarAtividades(ResponsavelId: _ester.Id))).Valor!;
         var daEsterSo = (await Listar(_ester)).Valor!;

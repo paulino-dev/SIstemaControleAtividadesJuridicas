@@ -11,7 +11,7 @@ public static class AtividadesOpcoes
 /// <summary><paramref name="Hoje"/>: a data de hoje no fuso do escritório, para decidir o que está atrasado.</summary>
 public sealed record FiltroDeAtividades(
     StatusAtividade? Status, Guid? ResponsavelId, Guid? RevisorId, Guid? ClienteId, Guid? ProcessoId, bool SomenteAtrasadas,
-    string? Busca, DateOnly Hoje);
+    string? Busca, DateOnly Hoje, GrupoDeSituacao? Grupo);
 
 public sealed record AtividadeResumo(
     Guid Id, string Titulo, StatusAtividade Status, DateOnly? DataEntrega, bool Atrasada, string? ClienteNome,
@@ -38,18 +38,19 @@ public sealed record HistoricoDetalhe(
 /// <summary>O que o usuário pode fazer com a atividade agora.</summary>
 public sealed record AcoesDaAtividade(
     bool Editar, bool DefinirResponsaveis, bool TrocarRevisor, bool ConcluirMinhaParte, bool AprovarOuDevolver,
-    bool Reabrir, bool Excluir);
+    bool Reabrir, bool Excluir, bool Suspender, bool Retomar, bool Cancelar, bool Reativar);
 
 /// <summary>
 /// <paramref name="Versao"/>: a versão da linha, que os formulários devolvem como versão esperada.
 /// <paramref name="SolicitacaoId"/>: a solicitação do cliente de onde a atividade nasceu; só a Diretoria a recebe.
+/// <paramref name="SituacaoDeVolta"/>: na suspensa ou cancelada, a situação a que ela volta ao ser retomada ou reativada.
 /// </summary>
 public sealed record AtividadeDetalhe(
     Guid Id, string Titulo, string Descricao, DateOnly? DataEntrega, StatusAtividade Status, bool Atrasada,
     DateTime? ConcluidaEm, Guid? ClienteId, string? ClienteNome, Guid? ProcessoId, string? ProcessoTitulo,
     Guid? AreaAtuacaoId, string? AreaNome, TipoAutor TipoAutor, string? AutorNome, Guid? RevisorId, string? RevisorNome,
     IReadOnlyList<ResponsavelDetalhe> Responsaveis, IReadOnlyList<HistoricoDetalhe> Historico, AcoesDaAtividade Acoes,
-    uint Versao, int Complexidade, Guid? SolicitacaoId = null);
+    uint Versao, int Complexidade, Guid? SolicitacaoId = null, StatusAtividade? SituacaoDeVolta = null);
 
 /// <summary>O cliente que a atividade tem agora, lido do banco sem rastreamento.</summary>
 public sealed record ClienteAtualDaAtividade(Guid? ClienteId);
@@ -81,13 +82,21 @@ public sealed record ProdutividadeDoProdutor(
     public int Total => Grupos.Sum(g => g.Total);
 }
 
-/// <summary>A situação que o cliente enxerga: os sete status internos se resumem a duas.</summary>
-public enum SituacaoDoAndamento { EmAndamento = 1, Concluida = 2 }
+/// <summary>
+/// A situação que o cliente enxerga: os nove status internos se resumem a três. <see cref="EmAndamento"/> agrupa as
+/// não encerradas (Criada, EmAndamento, Feita, ParaCorrecao, Corrigida, Reaberta e Suspensa); não é a situação
+/// <see cref="StatusAtividade.EmAndamento"/> da equipe.
+/// </summary>
+public enum SituacaoDoAndamento { EmAndamento = 1, Concluida = 2, Cancelada = 3 }
 
 public static class Andamento
 {
-    public static SituacaoDoAndamento SituacaoDe(StatusAtividade status) =>
-        status == StatusAtividade.Concluida ? SituacaoDoAndamento.Concluida : SituacaoDoAndamento.EmAndamento;
+    public static SituacaoDoAndamento SituacaoDe(StatusAtividade status) => status switch
+    {
+        StatusAtividade.Concluida => SituacaoDoAndamento.Concluida,
+        StatusAtividade.Cancelada => SituacaoDoAndamento.Cancelada,
+        _ => SituacaoDoAndamento.EmAndamento,
+    };
 }
 
 /// <summary>
@@ -98,8 +107,12 @@ public static class Andamento
 public sealed record AtividadeDoAndamento(
     string Titulo, string? AreaNome, string? Processo, SituacaoDoAndamento Situacao, DateTime? ConcluidaEm);
 
-/// <summary><paramref name="EmAndamento"/> e <paramref name="Concluidas"/>: todas as atividades do cliente, qualquer que seja o filtro.</summary>
-public sealed record AndamentoDoCliente(Pagina<AtividadeDoAndamento> Atividades, int EmAndamento, int Concluidas);
+/// <summary>
+/// <paramref name="EmAndamento"/>, <paramref name="Concluidas"/> e <paramref name="Canceladas"/>: todas as atividades do
+/// cliente, qualquer que seja o filtro.
+/// </summary>
+public sealed record AndamentoDoCliente(
+    Pagina<AtividadeDoAndamento> Atividades, int EmAndamento, int Concluidas, int Canceladas);
 
 public interface IAtividadeRepositorio
 {
@@ -120,7 +133,7 @@ public interface IAtividadeRepositorio
 
     /// <summary>
     /// Quantas atividades vivas há no escopo (todas, ou só aquelas em que <paramref name="responsavelId"/> é responsável)
-    /// e quantas delas estão atrasadas: não concluídas, com entrega antes de <paramref name="hoje"/>. Nenhum outro filtro.
+    /// e quantas delas estão atrasadas: em aberto, com entrega antes de <paramref name="hoje"/>. Nenhum outro filtro.
     /// </summary>
     Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct);
 

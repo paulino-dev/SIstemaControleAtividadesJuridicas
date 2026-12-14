@@ -100,4 +100,20 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         html.Should().Contain("Seu acesso foi encerrado. Entre novamente.")
             .And.NotContain("aj-cartao--atalho").And.NotContain("aj-totais").And.NotContain("Acesso negado.");
     }
+
+    [Fact]
+    public async Task Inicio_do_cliente_nao_conta_a_cancelada()
+    {
+        var despachante = new DespachanteCombinado()
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(Cliente)
+            .Responde<ListarMeuAndamento, Resultado<AndamentoDoCliente>>(Resultado<AndamentoDoCliente>.Ok(
+                new AndamentoDoCliente(new Pagina<AtividadeDoAndamento>([], 4, 1, 20), 2, 1, 1)));
+
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
+
+        html.Should().MatchRegex(@"<span class=""aj-ajuda"">Em andamento</span>\s*<b>2</b>")
+            .And.MatchRegex(@"<span class=""aj-ajuda"">Concluídas</span>\s*<b>1</b>")
+            .And.NotContain("Cancelad");
+        Regex.Matches(html, "class=\"aj-painel aj-total\"").Should().HaveCount(2);
+    }
 }

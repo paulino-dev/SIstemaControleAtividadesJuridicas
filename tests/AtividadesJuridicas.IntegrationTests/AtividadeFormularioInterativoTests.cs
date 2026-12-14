@@ -32,7 +32,7 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
     private static AtividadeDetalhe Minuta(uint versao) => new(
         AtividadeId, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), StatusAtividade.Criada, false,
         null, null, null, null, null, Area, "Trabalhista", TipoAutor.Usuario, "Diana Diretora", null, null, [], [],
-        new AcoesDaAtividade(true, true, true, false, false, false, true), versao, 2);
+        new AcoesDaAtividade(true, true, true, false, false, false, true, false, false, false, false), versao, 2);
 
     // A Diretoria e as respostas de que o formulário precisa: as áreas, a busca e a leitura do processo e o salvar.
     private DespachanteCombinado Respostas() => Despachante

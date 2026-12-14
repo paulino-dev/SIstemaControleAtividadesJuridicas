@@ -27,7 +27,9 @@ public sealed class Atividade : Entidade
         "Uma atividade criada a partir de uma solicitação precisa ter cliente.";
 
     private const string SoAlteraResponsaveis =
-        "Os responsáveis só podem ser alterados enquanto a atividade está criada, direcionada, em correção ou reaberta.";
+        "Os responsáveis só podem ser alterados enquanto a atividade está criada, em andamento, em correção ou reaberta.";
+    private const string DataObrigatoriaComResponsaveis =
+        "A data de entrega é obrigatória depois que a atividade recebe responsáveis.";
     private const string SoAguardandoRevisao =
         "A atividade só pode ser aprovada ou devolvida quando está feita ou corrigida.";
 
@@ -39,7 +41,7 @@ public sealed class Atividade : Entidade
     public string Titulo { get; private set; } = null!;
     public string Descricao { get; private set; } = null!;
 
-    /// <summary>Obrigatória a partir de Direcionada.</summary>
+    /// <summary>Obrigatória sempre que a atividade tem responsáveis (a partir de Em andamento).</summary>
     public DateOnly? DataEntrega { get; private set; }
 
     /// <summary>Nível de dificuldade: de <see cref="ComplexidadeMinima"/> a <see cref="ComplexidadeMaxima"/>.</summary>
@@ -75,12 +77,12 @@ public sealed class Atividade : Entidade
     public IReadOnlyCollection<AtividadeHistoricoStatus> Historico => _historico;
 
     public bool PodeAlterarResponsaveis => Status is
-        StatusAtividade.Criada or StatusAtividade.Direcionada or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
+        StatusAtividade.Criada or StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
 
-    public bool PodeTrocarRevisor => Status != StatusAtividade.Concluida;
+    public bool PodeTrocarRevisor => !Status.EstaEncerrada();
 
     private bool AguardaPartes => Status is
-        StatusAtividade.Direcionada or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
+        StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
 
     private bool AguardaRevisao => Status is StatusAtividade.Feita or StatusAtividade.Corrigida;
 
@@ -94,7 +96,7 @@ public sealed class Atividade : Entidade
         ExigirUtc(agoraUtc);
         if (solicitacaoId == Guid.Empty)
             throw new ArgumentException("Solicitação inválida.", nameof(solicitacaoId));
-        Validar(dados, StatusAtividade.Criada);
+        Validar(dados, temResponsaveis: false);
         ArgumentNullException.ThrowIfNull(vinculo);
         if (solicitacaoId is not null && vinculo.ClienteId is null)
             throw new ExcecaoDeDominio(SolicitacaoExigeCliente);
@@ -121,7 +123,7 @@ public sealed class Atividade : Entidade
     /// </summary>
     public void Alterar(DadosDaAtividade dados, VinculoDaAtividade vinculo)
     {
-        Validar(dados, Status);
+        Validar(dados, _responsaveis.Count > 0);
         ArgumentNullException.ThrowIfNull(vinculo);
         if (SolicitacaoId is not null && vinculo.ClienteId != ClienteId)
             throw new ExcecaoDeDominio(ClienteDaSolicitacaoTravado);
@@ -166,7 +168,7 @@ public sealed class Atividade : Entidade
             if (revisorId is null)
                 throw new ExcecaoDeDominio("Informe o revisor da atividade.");
             if (DataEntrega is null)
-                throw new ExcecaoDeDominio("Informe a data de entrega antes de direcionar a atividade.");
+                throw new ExcecaoDeDominio("Informe a data de entrega antes de definir os responsáveis.");
         }
 
         var ids = responsaveis.Select(r => r.Pessoa.UsuarioId).ToHashSet();
@@ -196,7 +198,7 @@ public sealed class Atividade : Entidade
         if (alteracao.Houve) VersaoDasPartes++;
 
         if (Status == StatusAtividade.Criada && _responsaveis.Count > 0)
-            Transicionar(StatusAtividade.Direcionada, atorId, agoraUtc, null);
+            Transicionar(StatusAtividade.EmAndamento, atorId, agoraUtc, null);
         else
             AvancarSeTodosConcluiram(
                 atorId, agoraUtc,
@@ -217,7 +219,7 @@ public sealed class Atividade : Entidade
             || !responsaveisAtuais.Select(p => p.UsuarioId).ToHashSet().SetEquals(_responsaveis.Select(e => e.UsuarioId)))
             throw new ArgumentException("A lista informada não é a dos responsáveis atuais.", nameof(responsaveisAtuais));
         if (!PodeTrocarRevisor)
-            throw new ExcecaoDeDominio("O revisor não pode ser trocado depois que a atividade foi concluída.");
+            throw new ExcecaoDeDominio("O revisor não pode ser trocado em atividade concluída ou cancelada.");
 
         RevisorId = ResolverRevisor(responsaveisAtuais, revisor);
     }
@@ -229,7 +231,7 @@ public sealed class Atividade : Entidade
         var usuarioId = quem.UsuarioId;
         if (!AguardaPartes)
             throw new ExcecaoDeDominio(
-                "A parte só pode ser concluída enquanto a atividade está direcionada, em correção ou reaberta.");
+                "A parte só pode ser concluída enquanto a atividade está em andamento, em correção ou reaberta.");
 
         var parte = _responsaveis.FirstOrDefault(e => e.UsuarioId == usuarioId)
             ?? throw new ExcecaoDeDominio("Você não é responsável por esta atividade.");
@@ -270,6 +272,67 @@ public sealed class Atividade : Entidade
     }
 
     /// <summary>
+    /// A situação para onde a atividade suspensa ou cancelada volta: a última em aberto do histórico (a linha de maior
+    /// Ordem cujo status novo está em aberto). Nula nas outras situações. Suspensa e Cancelada nunca são volta, então a
+    /// cancelada enquanto suspensa volta direto ao trabalho.
+    /// </summary>
+    public StatusAtividade? SituacaoDeVolta =>
+        Status is not (StatusAtividade.Suspensa or StatusAtividade.Cancelada)
+            ? null
+            : _historico.Where(h => h.StatusNovo.EstaEmAberto()).MaxBy(h => h.Ordem)?.StatusNovo
+              ?? throw new InvalidOperationException("O histórico da atividade não tem nenhuma situação em aberto.");
+
+    public void Suspender(string motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (!Status.EstaEmAberto())
+            throw new ExcecaoDeDominio("Só uma atividade em aberto pode ser suspensa.");
+
+        Transicionar(StatusAtividade.Suspensa, atorId, agoraUtc, MotivoValido(motivo));
+    }
+
+    /// <summary>Volta à <see cref="SituacaoDeVolta"/> com a data de entrega informada; o motivo é opcional.</summary>
+    public void Retomar(DateOnly? dataEntrega, string? motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (Status != StatusAtividade.Suspensa)
+            throw new ExcecaoDeDominio("Só uma atividade suspensa pode ser retomada.");
+
+        var motivoValido = string.IsNullOrWhiteSpace(motivo) ? null : MotivoValido(motivo);
+        Voltar(dataEntrega, motivoValido, agoraUtc, atorId);
+    }
+
+    public void Cancelar(string motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (Status.EstaEncerrada())
+            throw new ExcecaoDeDominio("Só uma atividade em aberto ou suspensa pode ser cancelada.");
+
+        Transicionar(StatusAtividade.Cancelada, atorId, agoraUtc, MotivoValido(motivo));
+    }
+
+    /// <summary>Volta à <see cref="SituacaoDeVolta"/> com a data de entrega informada e o motivo.</summary>
+    public void Reativar(DateOnly? dataEntrega, string motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (Status != StatusAtividade.Cancelada)
+            throw new ExcecaoDeDominio("Só uma atividade cancelada pode ser reativada.");
+
+        Voltar(dataEntrega, MotivoValido(motivo), agoraUtc, atorId);
+    }
+
+    // Retomar e reativar: confere a data antes de mudar qualquer coisa; as partes ficam como estão.
+    private void Voltar(DateOnly? dataEntrega, string? motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        var volta = SituacaoDeVolta!.Value;
+        if (_responsaveis.Count > 0 && dataEntrega is null)
+            throw new ExcecaoDeDominio(DataObrigatoriaComResponsaveis);
+
+        DataEntrega = dataEntrega;
+        Transicionar(volta, atorId, agoraUtc, motivo);
+    }
+
+    /// <summary>
     /// A área de uma atividade com processo é a do processo: quando ela muda, a atividade a acompanha.
     /// Vale em qualquer status e não gera histórico nem mexe nas partes.
     /// </summary>
@@ -283,8 +346,8 @@ public sealed class Atividade : Entidade
         AreaAtuacaoId = areaAtuacaoId;
     }
 
-    /// <summary>"Atrasada" não é status: é a data de entrega anterior a hoje em atividade não concluída.</summary>
-    public bool EstaAtrasada(DateOnly hoje) => Status != StatusAtividade.Concluida && DataEntrega < hoje;
+    /// <summary>"Atrasada" não é status: é a data de entrega anterior a hoje em atividade em aberto.</summary>
+    public bool EstaAtrasada(DateOnly hoje) => Status.EstaEmAberto() && DataEntrega < hoje;
 
     public bool EhResponsavel(Guid usuarioId) => _responsaveis.Any(e => e.UsuarioId == usuarioId);
 
@@ -374,7 +437,7 @@ public sealed class Atividade : Entidade
         AreaAtuacaoId = vinculo.AreaAtuacaoId;
     }
 
-    private static void Validar(DadosDaAtividade dados, StatusAtividade status)
+    private static void Validar(DadosDaAtividade dados, bool temResponsaveis)
     {
         ArgumentNullException.ThrowIfNull(dados);
         if (string.IsNullOrWhiteSpace(dados.Titulo))
@@ -387,8 +450,8 @@ public sealed class Atividade : Entidade
             throw new ExcecaoDeDominio($"A descrição da atividade deve ter até {TamanhoMaximoDescricao} caracteres.");
         if (dados.Complexidade is < ComplexidadeMinima or > ComplexidadeMaxima)
             throw new ExcecaoDeDominio(ComplexidadeInvalida);
-        if (status != StatusAtividade.Criada && dados.DataEntrega is null)
-            throw new ExcecaoDeDominio("A data de entrega é obrigatória depois que a atividade é direcionada.");
+        if (temResponsaveis && dados.DataEntrega is null)
+            throw new ExcecaoDeDominio(DataObrigatoriaComResponsaveis);
     }
 
     private static string MotivoValido(string? motivo)

@@ -179,14 +179,16 @@ textarea.aj-campo{padding:9px var(--espaco-12);resize:vertical}
 .aj-etiqueta::before{content:"";width:6px;height:6px;border-radius:var(--raio-pilula);background:currentColor}
 .aj-etiqueta svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .aj-etiqueta--criada{background:var(--situacao-criada-fundo);color:var(--situacao-criada-texto)}
-.aj-etiqueta--direcionada{background:var(--situacao-direcionada-fundo);color:var(--situacao-direcionada-texto)}
 .aj-etiqueta--feita{background:var(--situacao-feita-fundo);color:var(--situacao-feita-texto)}
 .aj-etiqueta--correcao{background:var(--situacao-correcao-fundo);color:var(--situacao-correcao-texto)}
 .aj-etiqueta--corrigida{background:var(--situacao-corrigida-fundo);color:var(--situacao-corrigida-texto)}
 .aj-etiqueta--concluida{background:var(--situacao-concluida-fundo);color:var(--sobre-verde)}
 .aj-etiqueta--reaberta{background:var(--situacao-reaberta-fundo);color:var(--situacao-reaberta-texto)}
+.aj-etiqueta--suspensa{background:var(--situacao-suspensa-fundo);color:var(--situacao-suspensa-texto)}
+.aj-etiqueta--cancelada{background:var(--situacao-cancelada-fundo);color:var(--situacao-cancelada-texto)}
 .aj-etiqueta--atrasada{background:var(--situacao-atrasada-fundo);color:var(--sobre-verde)}
-/* Portal do cliente: o cliente só vê "Em andamento" ou "Concluída". */
+/* Em andamento: na equipe, a situação que até 2026-12-14 se chamava Direcionada; no portal do cliente, tudo o que não
+   está concluído nem cancelado. */
 .aj-etiqueta--andamento{background:var(--situacao-direcionada-fundo);color:var(--situacao-direcionada-texto)}
 .aj-etiqueta--atrasada::before{display:none}
 .aj-chips{display:flex;gap:var(--espaco-8);overflow-x:auto;scrollbar-width:none}
@@ -1016,12 +1018,14 @@ textarea.aj-campo{padding:9px var(--espaco-12);resize:vertical}
 .aj-historico__item{display:flex;gap:var(--espaco-14)}
 .aj-historico__marca{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;padding-top:var(--espaco-6)}
 .aj-historico__ponto{flex:0 0 auto;width:10px;height:10px;border:2px solid currentColor;border-radius:var(--raio-pilula);background:var(--superficie);color:var(--tinta-icone)}
-.aj-historico__ponto--direcionada{color:var(--situacao-direcionada-texto)}
+.aj-historico__ponto--andamento{color:var(--situacao-direcionada-texto)}
 .aj-historico__ponto--feita{color:var(--situacao-feita-texto)}
 .aj-historico__ponto--correcao{color:var(--situacao-correcao-texto)}
 .aj-historico__ponto--corrigida{color:var(--situacao-corrigida-texto)}
 .aj-historico__ponto--concluida{color:var(--verde)}
 .aj-historico__ponto--reaberta{color:var(--situacao-reaberta-texto)}
+.aj-historico__ponto--suspensa{color:var(--situacao-suspensa-texto)}
+.aj-historico__ponto--cancelada{color:var(--situacao-cancelada-texto)}
 .aj-historico__ponto--atual{border:0;background:currentColor}
 .aj-historico__linha{flex:1 1 auto;width:2px;margin-top:var(--espaco-4);background:var(--borda)}
 .aj-historico__item:last-child .aj-historico__linha{display:none}
@@ -1583,3 +1587,34 @@ a.aj-evento{text-decoration:none}
   .aj-app:has(.aj-fab) .aj-app__conteudo{scroll-padding-bottom:168px}
   .aj-app:has(.aj-barra-superior--voltar) .aj-app__conteudo,.aj-app:has(.aj-acoes--fixa) .aj-app__conteudo{scroll-padding-bottom:112px}
 }
+
+/* ---------- Diálogo (modal) ---------- */
+/* A ação simples (confirmar, pedir um motivo, escolher uma data, mudar a situação) abre sobre a tela atual, num
+   <dialog> aberto com showModal(): o resto da página fica inerte, o foco fica preso na caixa e o fundo (::backdrop) vela
+   a tela. Desktop e tablet: caixa centrada, com o rodapé de botões à direita. Mobile: ocupa a tela, com os botões no
+   rodapé em duas colunas, como a barra de ações fixa. */
+.aj-dialogo{box-sizing:border-box;flex-direction:column;width:min(560px,calc(100% - 2*var(--espaco-24)));max-width:none;max-height:calc(100% - 2*var(--espaco-24));margin:auto;padding:0;border:1px solid var(--borda);border-radius:var(--raio-18);background:var(--superficie);color:var(--tinta);box-shadow:var(--sombra-flutuante);font:400 15px/1.5 var(--font-sans)}
+.aj-dialogo[open]{display:flex}
+.aj-dialogo::backdrop{background:var(--veu)}
+.aj-dialogo__cabeca{display:flex;align-items:center;justify-content:space-between;gap:var(--espaco-12);padding:var(--espaco-14) var(--espaco-14) 0 var(--espaco-24)}
+.aj-dialogo__titulo{margin:0;font:700 17px/1.35 var(--font-sans);overflow-wrap:anywhere}
+.aj-dialogo__corpo{display:flex;flex-direction:column;gap:var(--espaco-14);min-height:0;overflow:auto;padding:var(--espaco-12) var(--espaco-24) var(--espaco-18)}
+/* O formulário dentro do corpo não tem caixa: os campos dele seguem o espaçamento do corpo. */
+.aj-dialogo__corpo>form{display:contents}
+.aj-dialogo__rodape{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--espaco-8);padding:var(--espaco-14) var(--espaco-24);border-top:1px solid var(--borda-suave)}
+@media (max-width:760.98px){
+  .aj-dialogo{width:100%;height:100%;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none}
+  .aj-dialogo__cabeca{padding:var(--espaco-10) var(--espaco-8) 0 var(--espaco-16)}
+  .aj-dialogo__corpo{flex:1 1 auto;padding:var(--espaco-10) var(--espaco-16) var(--espaco-16)}
+  .aj-dialogo__rodape{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--espaco-10);padding:var(--espaco-12) var(--espaco-16) var(--espaco-24);border-top-color:var(--borda)}
+  .aj-dialogo__rodape>:only-child{grid-column:1/-1}
+}
+[data-visao="mobile"] .aj-dialogo{width:100%;height:100%;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none}
+[data-visao="mobile"] .aj-dialogo__cabeca{padding:var(--espaco-10) var(--espaco-8) 0 var(--espaco-16)}
+[data-visao="mobile"] .aj-dialogo__corpo{flex:1 1 auto;padding:var(--espaco-10) var(--espaco-16) var(--espaco-16)}
+[data-visao="mobile"] .aj-dialogo__rodape{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--espaco-10);padding:var(--espaco-12) var(--espaco-16) var(--espaco-24);border-top-color:var(--borda)}
+[data-visao="mobile"] .aj-dialogo__rodape>:only-child{grid-column:1/-1}
+[data-visao="desktop"] .aj-dialogo,[data-visao="tablet"] .aj-dialogo{width:min(560px,calc(100% - 2*var(--espaco-24)));height:auto;max-height:calc(100% - 2*var(--espaco-24));margin:auto;border:1px solid var(--borda);border-radius:var(--raio-18);box-shadow:var(--sombra-flutuante)}
+[data-visao="desktop"] .aj-dialogo__cabeca,[data-visao="tablet"] .aj-dialogo__cabeca{padding:var(--espaco-14) var(--espaco-14) 0 var(--espaco-24)}
+[data-visao="desktop"] .aj-dialogo__corpo,[data-visao="tablet"] .aj-dialogo__corpo{flex:0 1 auto;padding:var(--espaco-12) var(--espaco-24) var(--espaco-18)}
+[data-visao="desktop"] .aj-dialogo__rodape,[data-visao="tablet"] .aj-dialogo__rodape{display:flex;gap:var(--espaco-8);padding:var(--espaco-14) var(--espaco-24);border-top-color:var(--borda-suave)}

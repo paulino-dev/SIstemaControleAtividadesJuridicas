@@ -399,6 +399,7 @@ public sealed class AtividadeRepositorioFalso(
             .Where(a => filtro.ClienteId is null || a.ClienteId == filtro.ClienteId)
             .Where(a => filtro.ProcessoId is null || a.ProcessoId == filtro.ProcessoId)
             .Where(a => !filtro.SomenteAtrasadas || a.EstaAtrasada(filtro.Hoje))
+            .Where(a => filtro.Grupo is null || SituacoesDaAtividade.Do(filtro.Grupo.Value).Contains(a.Status))
             .Where(a => string.IsNullOrWhiteSpace(filtro.Busca) ||
                         a.Titulo.Contains(filtro.Busca.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(a => a.DataEntrega is null).ThenBy(a => a.DataEntrega)
@@ -417,7 +418,7 @@ public sealed class AtividadeRepositorioFalso(
             todos.Count, pagina, tamanho));
     }
 
-    // Mesma regra da consulta real: o escopo é só o responsável (nenhum outro filtro), e atrasada é a não concluída
+    // Mesma regra da consulta real: o escopo é só o responsável (nenhum outro filtro), e atrasada é a em aberto
     // com entrega antes de hoje. A excluída já saiu de Itens (Remover).
     public Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct)
     {
@@ -451,12 +452,15 @@ public sealed class AtividadeRepositorioFalso(
         ConsultasDeAndamento++;
         var doCliente = Itens.Where(a => a.ClienteId == clienteId).ToList();
         var concluidas = doCliente.Count(a => a.Status == StatusAtividade.Concluida);
-        var emAndamento = doCliente.Count - concluidas;
+        var canceladas = doCliente.Count(a => a.Status == StatusAtividade.Cancelada);
+        var emAndamento = doCliente.Count - concluidas - canceladas;
 
+        // Mesma ordem da consulta real: em andamento, concluídas (da conclusão mais recente) e canceladas.
         var filtradas = doCliente.Where(a => situacao is null || Andamento.SituacaoDe(a.Status) == situacao).ToList();
-        var ordenadas = Enumerable.Reverse(filtradas).Where(a => a.Status != StatusAtividade.Concluida)
-            .Concat(Enumerable.Reverse(filtradas).Where(a => a.Status == StatusAtividade.Concluida)
-                .OrderByDescending(a => a.ConcluidaEm))
+        var recentesPrimeiro = Enumerable.Reverse(filtradas).ToList();
+        var ordenadas = recentesPrimeiro.Where(a => Andamento.SituacaoDe(a.Status) == SituacaoDoAndamento.EmAndamento)
+            .Concat(recentesPrimeiro.Where(a => a.Status == StatusAtividade.Concluida).OrderByDescending(a => a.ConcluidaEm))
+            .Concat(recentesPrimeiro.Where(a => a.Status == StatusAtividade.Cancelada))
             .ToList();
 
         var linhas = ordenadas.Skip((pagina - 1) * tamanho).Take(tamanho).Select(a =>
@@ -470,7 +474,7 @@ public sealed class AtividadeRepositorioFalso(
         }).ToList();
 
         return Task.FromResult(new AndamentoDoCliente(
-            new Pagina<AtividadeDoAndamento>(linhas, filtradas.Count, pagina, tamanho), emAndamento, concluidas));
+            new Pagina<AtividadeDoAndamento>(linhas, filtradas.Count, pagina, tamanho), emAndamento, concluidas, canceladas));
     }
 
     public void Adicionar(Atividade atividade) => Itens.Add(atividade);

@@ -392,6 +392,37 @@ public class SolicitacoesPersistenciaTests(BancoFixture banco) : TesteComBanco(b
     }
 
     [Fact]
+    public async Task Solicitacao_do_cliente_acompanha_a_atividade()
+    {
+        var solicitacao = await AbrirAsync(_maria, _carla, "Vai ser cancelada pelo escritório.");
+        var atividade = await AtividadeDaAsync(solicitacao, "Atividade cancelada");
+        await MudarAsync(solicitacao, _admin, s => s.VincularAtividade(atividade, confirmouCancelada: false));
+
+        async Task ConferirAsync(SituacaoParaOCliente esperada)
+        {
+            (await DoClienteAsync(_maria)).Itens.Should().ContainSingle().Which.Situacao.Should().Be(esperada);
+            (await DoClienteAsync(_maria, esperada)).Itens.Select(s => s.Id).Should().Equal(solicitacao);
+            var ficha = await ExecutarAsync(_carla, new ObterMinhaSolicitacao(solicitacao));
+            ficha.Sucesso.Should().BeTrue(ficha.Mensagem);
+            ficha.Valor!.Situacao.Should().Be(esperada);
+            ficha.Valor.AtividadeTitulo.Should().Be("Atividade cancelada");
+            ficha.Valor.AtividadeConcluidaEm.Should().BeNull();
+            (await DaDiretoriaAsync()).Itens.Should().ContainSingle()
+                .Which.Situacao.Should().Be(SituacaoDaSolicitacao.EmAtividade, "a Diretoria continua vendo Distribuída");
+        }
+
+        (await ExecutarAsync(_admin, new CancelarAtividade(atividade.Id, "O cliente desistiu"))).Sucesso.Should().BeTrue();
+        await ConferirAsync(SituacaoParaOCliente.Cancelada);
+        (await DoClienteAsync(_maria, SituacaoParaOCliente.EmAndamento)).Itens.Should().BeEmpty();
+
+        var reativada = await ExecutarAsync(_admin, new ReativarAtividade(
+            atividade.Id, new DateOnly(2090, 6, 15), "O cliente voltou atrás", null));
+        reativada.Sucesso.Should().BeTrue(reativada.Mensagem);
+        await ConferirAsync(SituacaoParaOCliente.EmAndamento);
+        (await DoClienteAsync(_maria, SituacaoParaOCliente.Cancelada)).Itens.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Listar_da_diretoria_vai_da_mais_antiga_para_a_mais_nova_e_filtra()
     {
         var primeira = await AbrirAsync(_maria, _carla, "Primeira da Maria.", UrgenciaDaSolicitacao.Baixa);
