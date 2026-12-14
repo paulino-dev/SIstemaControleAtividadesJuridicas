@@ -608,6 +608,35 @@ public class CalendarioDeAtividadesInterativoTests : TelaInterativa
         tela.FindAll($"a[href='/atividades/{atividade.Id}?de=calendario&visao=semana&data=2026-12-10']").Should().NotBeEmpty();
     }
 
+    // ---- Lista | Calendário ----
+
+    private const string ListaOuCalendario = "[role=group][aria-label='Como ver as atividades']";
+
+    [Fact]
+    public void No_calendario_Lista_volta_a_lista_e_o_filtro_fica()
+    {
+        var tela = Calendario("/atividades/calendario?visao=mes&data=2026-12-10");
+        var grupos = tela.FindAll(ListaOuCalendario);
+        grupos.Should().HaveCount(2);
+        grupos.Select(g => g.QuerySelector("button[aria-pressed=true]")!.TextContent).Should().Equal("Calendário", "Calendário");
+        // Na barra do mobile, antes das visões.
+        tela.Find("header.aj-barra-superior").QuerySelector(ListaOuCalendario)!.NextElementSibling!
+            .GetAttribute("aria-label").Should().Be("Visualização");
+        CampoArea(tela, FormDoDesktop).Change(Trabalhista.Id.ToString());
+        tela.Find(FormDoDesktop).Submit();
+
+        // O botão da página atual não navega.
+        tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Calendário").Click();
+        Endereco.Should().EndWith("/atividades/calendario?visao=mes&data=2026-12-10");
+
+        tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Lista").Click();
+
+        Endereco.Should().EndWith("/atividades");
+        Guardado.Filtro.Should().NotBeNull();
+        Guardado.Filtro!.AreaAtuacaoId.Should().Be(Trabalhista.Id);
+        Guardado.Endereco.Should().Be("/atividades/calendario?visao=mes&data=2026-12-10");
+    }
+
     [Fact]
     public void Falha_das_pessoas_ou_das_areas_avisa_e_consulta_mesmo_assim()
     {

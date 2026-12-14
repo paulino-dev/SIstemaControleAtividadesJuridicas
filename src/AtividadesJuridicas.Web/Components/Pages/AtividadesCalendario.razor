@@ -16,9 +16,11 @@
             <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone aj-barra-superior__acao" aria-label="Filtrar calendário" aria-expanded="@Expandido" aria-controls="@IdDoPainel" @onclick="AlternarFiltros"><Icone Nome="filtros" /></button>
         }
     </AcaoDoMobile>
+    <Complemento>@if (Pronto) { <ListaOuCalendario NoCalendario="true" /> }</Complemento>
     <LinhaDoMobile>
         @if (Pronto)
         {
+            <ListaOuCalendario NoCalendario="true" />
             <div class="aj-segmentado aj-segmentado--recuado aj-segmentado--claro" role="group" aria-label="Visualização">@Visoes</div>
             <div class="aj-barra-superior__periodo">
                 <strong>@PeriodoNoMobile</strong>

@@ -6,7 +6,9 @@ using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Identidade;
+using AtividadesJuridicas.Web.Components.Atividades;
 using AtividadesJuridicas.Web.Components.Pages;
+using AtividadesJuridicas.Web.Infra;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -55,6 +57,73 @@ public class AtividadesInterativosTests : TelaInterativa
     }
 
     private ListarAtividades UltimaConsulta => Despachante.Recebidas.OfType<ListarAtividades>().Last();
+
+    // ---- Lista | Calendário (#6) ----
+
+    private const string ListaOuCalendario = "[role=group][aria-label='Como ver as atividades']";
+
+    private IRenderedComponent<ComBarraSuperior<Atividades>> ListaComBarra()
+    {
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
+            .Responde<ListarUsuarios, Resultado<IReadOnlyList<UsuarioResumo>>>(Resultado<IReadOnlyList<UsuarioResumo>>.Ok([Diana, Pedro]))
+            .Responde<ListarAtividades, Resultado<PaginaDeAtividades>>(Resultado<PaginaDeAtividades>.Ok(Pagina()));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/atividades");
+        return Desenhar<ComBarraSuperior<Atividades>>();
+    }
+
+    [Fact]
+    public void Lista_mostra_o_controle_com_Lista_pressionada()
+    {
+        var tela = ListaComBarra();
+
+        var grupos = tela.FindAll(ListaOuCalendario);
+        grupos.Should().HaveCount(2);
+        foreach (var grupo in grupos)
+        {
+            grupo.ClassName.Should().Be("aj-segmentado aj-segmentado--recuado");
+            grupo.QuerySelectorAll("button").Select(b => (b.TextContent, b.GetAttribute("aria-pressed")))
+                .Should().Equal(("Lista", "true"), ("Calendário", "false"));
+        }
+        // Um no cabeçalho e outro na barra do mobile, antes da busca.
+        tela.Find("header.aj-cabecalho").QuerySelectorAll(ListaOuCalendario).Should().ContainSingle();
+        tela.Find("header.aj-barra-superior").QuerySelector(ListaOuCalendario)!.NextElementSibling!.ClassName
+            .Should().Be("aj-barra-superior__busca");
+    }
+
+    [Fact]
+    public void Calendario_leva_ao_ultimo_periodo_guardado()
+    {
+        var tela = ListaComBarra();
+        Services.GetRequiredService<CalendarioDeAtividadesGuardado>()
+            .Guardar(PeriodoDoCalendario.Ler("semana", "2026-12-10", new DateOnly(2026, 12, 14)));
+
+        tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Calendário").Click();
+
+        Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/atividades/calendario?visao=semana&data=2026-12-10");
+    }
+
+    [Fact]
+    public void Calendario_sem_guardado_vai_a_rota()
+    {
+        var tela = ListaComBarra();
+
+        tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Calendário").Click();
+
+        Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/atividades/calendario");
+    }
+
+    [Fact]
+    public void Lista_pressionada_nao_navega()
+    {
+        var tela = ListaComBarra();
+        var navegacao = Services.GetRequiredService<NavigationManager>();
+        navegacao.NavigateTo("/atividades?situacao=feita");
+
+        tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Lista").Click();
+
+        navegacao.Uri.Should().EndWith("/atividades?situacao=feita");
+    }
 
     private static IElement Chip(IRenderedComponent<Atividades> tela, string rotulo) =>
         tela.FindAll(".aj-chips button").Single(b => b.TextContent == rotulo);
