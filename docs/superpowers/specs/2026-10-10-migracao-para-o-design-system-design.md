@@ -33,6 +33,8 @@ Hoje as páginas Razor usam a marcação antiga (`h1`, `table`, `.filtros`, `.fi
 | Backend | Só os contadores que o canvas mostra e as listagens não devolvem |
 | Entrega | Uma spec, sete fases (9A a 9G), um plano por fase, um worktree por fase |
 
+Emenda de 2026-12-14: a linha "Ficha e formulário" vale para a ficha e para cadastros amplos e específicos. A ação simples (confirmar, pedir um motivo, escolher uma data, mudar a situação) abre um modal sobre a tela atual, pelo componente Diálogo (`aj-dialogo`). É o princípio 1 da [Constituição da aplicação](../../principios-da-aplicacao.md), declarado pelo usuário em 14/12/2026. As telas de motivo que já existem (devolver, reabrir) seguem como estão até serem mexidas.
+
 Alternativas descartadas para as três visões:
 
 - **Uma estrutura só, remodelada por CSS.** Não chega à fidelidade: os cartões do canvas têm conteúdo e ordem diferentes das linhas da tabela.
