@@ -493,15 +493,48 @@ public class CalendarioDeAtividadesInterativoTests : TelaInterativa
         AreaEscolhida(CampoArea(tela, FormDoDesktop)).Should().Be("Trabalhista");
     }
 
+    // A página lê sempre o endereço: o período guardado só vale para quem gera o link ("Lista | Calendário"). Assim o
+    // Voltar do navegador até o endereço sem período mostra o mês de hoje, e não o último período visto.
     [Fact]
-    public void Sem_periodo_no_endereco_restaura_o_periodo_guardado()
+    public void Sem_periodo_no_endereco_abre_o_mes_de_hoje_mesmo_com_periodo_guardado()
     {
         Guardado.Guardar(PeriodoDoCalendario.Ler("semana", "2026-12-10", Hoje()));
 
         var tela = Calendario("/atividades/calendario");
+        var periodo = PeriodoDoCalendario.Ler(null, null, Hoje());
 
-        Consultas.Should().ContainSingle().Which.De.Should().Be(new DateOnly(2026, 12, 7));
-        tela.FindAll(".aj-semana").Should().ContainSingle();
+        Consultas.Should().ContainSingle().Which.De.Should().Be(periodo.InicioDaConsulta);
+        tela.FindAll(".aj-mes").Should().ContainSingle();
+
+        Botao(tela, Desktop, "Próximo período").Click();
+        Navegacao.NavigateTo("/atividades/calendario");   // o Voltar do navegador
+
+        Consultas[^1].De.Should().Be(periodo.InicioDaConsulta);
+    }
+
+    // No desktop a área e a caixa ficam na barra, fora do painel: abrir e fechar as pessoas não as desfaz.
+    [Fact]
+    public void Botao_Pessoas_do_desktop_mantem_a_area_e_a_caixa_da_barra()
+    {
+        var tela = Calendario("/atividades/calendario?data=2026-12-10");
+        CampoArea(tela, FormDoDesktop).Change(Trabalhista.Id.ToString());
+        CaixaDeEncerradas(tela, FormDoDesktop).Change(true);
+
+        tela.Find(BotaoPessoas).Click();
+        CaixaDaPessoa(tela, "Jonas Silva").Change(true);
+        CaixaDaPessoa(tela, "Diana Diretora").KeyDown(new KeyboardEventArgs { Key = "Escape" });   // fecha: as pessoas voltam
+        tela.Find(BotaoPessoas).Click();
+
+        AreaEscolhida(CampoArea(tela, FormDoDesktop)).Should().Be("Trabalhista");
+        CaixaDeEncerradas(tela, FormDoDesktop).HasAttribute("checked").Should().BeTrue();
+        CaixaDaPessoa(tela, "Jonas Silva").HasAttribute("checked").Should().BeFalse();
+
+        CaixaDaPessoa(tela, "Pedro Produção").Change(true);
+        tela.Find(Painel).Submit();
+
+        Consultas[^1].AreaAtuacaoId.Should().Be(Trabalhista.Id);
+        Consultas[^1].IncluirEncerradasESuspensas.Should().BeTrue();
+        Consultas[^1].PessoaIds.Should().BeEquivalentTo([Diana.Id, Pedro.Id]);
     }
 
     [Fact]
@@ -629,12 +662,12 @@ public class CalendarioDeAtividadesInterativoTests : TelaInterativa
         tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Calendário").Click();
         Endereco.Should().EndWith("/atividades/calendario?visao=mes&data=2026-12-10");
 
+        Guardado.Endereco.Should().Be("/atividades/calendario?visao=mes&data=2026-12-10");
         tela.Find(ListaOuCalendario).QuerySelectorAll("button").Single(b => b.TextContent == "Lista").Click();
 
         Endereco.Should().EndWith("/atividades");
         Guardado.Filtro.Should().NotBeNull();
         Guardado.Filtro!.AreaAtuacaoId.Should().Be(Trabalhista.Id);
-        Guardado.Endereco.Should().Be("/atividades/calendario?visao=mes&data=2026-12-10");
     }
 
     [Fact]

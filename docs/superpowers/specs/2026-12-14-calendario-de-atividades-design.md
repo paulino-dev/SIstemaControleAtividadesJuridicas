@@ -1,7 +1,7 @@
 # Calendário de atividades, com filtro por área e por pessoas
 
 Data: 2026-12-14
-Estado: revisada (Fable 5.2, "aprovada com ajustes"); ajustes e respostas do dono do produto incorporados
+Estado: implementada (branch `issue-6-calendario`); revisada antes (Fable 5.2, "aprovada com ajustes"), com os ajustes e as respostas do dono do produto incorporados
 Origem: issue #6 ("Agenda: ver as atividades em calendário, com filtro por área e pessoa"), do épico #5. Pedido do
 Jonas e conversa com a Raissa em 17 e 18/11/2026 (`docs/melhorias-clientes/2026-11-17-a-18/README.md`, item 2).
 
@@ -434,8 +434,9 @@ endereço do calendário.
 - Com `de=calendario`, a parte inválida é descartada e o resto fica, como `PeriodoDaAgenda.ConsultaDeOrigem`:
   - visão que não é `mes` nem `semana` sai;
   - data inválida sai;
-  - `de=calendario` sozinho volta ao calendário sem período, que restaura o último período guardado ou cai no mês de
-    hoje.
+  - `de=calendario` sozinho volta ao calendário sem período, que abre no mês de hoje. O calendário lê sempre o período
+    do endereço, para o Voltar do navegador mostrar o que o endereço diz; o período guardado vale só para o botão
+    "Calendário" do controle "Lista | Calendário" (decisão da revisão de código, 2026-12-14).
 
 **Ficha com origem calendário.**
 

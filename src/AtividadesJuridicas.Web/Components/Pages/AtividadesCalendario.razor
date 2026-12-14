@@ -65,7 +65,7 @@ else
                 <label class="aj-opcao aj-opcao--solta" title="@RotulosDoCalendario.DicaDasEncerradas"><input type="checkbox" class="aj-opcao__caixa" @bind="_incluirEncerradas" />@RotulosDoCalendario.MostrarEncerradas<span class="aj-so-leitor"> (@RotulosDoCalendario.DicaDasEncerradas)</span></label>
                 @if (_ator.EhDiretoria)
                 {
-                    <button type="button" class="aj-botao aj-botao--secundario aj-botao--com-icone" aria-expanded="@Expandido" aria-controls="@IdDoPainel" @onclick="AlternarFiltros"><Icone Nome="filtros" />Pessoas</button>
+                    <button type="button" class="aj-botao aj-botao--secundario aj-botao--com-icone" aria-expanded="@Expandido" aria-controls="@IdDoPainel" @onclick="AlternarPessoas"><Icone Nome="filtros" />Pessoas</button>
                 }
                 <button type="submit" class="aj-botao aj-botao--secundario aj-botao--com-icone-pequeno"><Icone Nome="filtrar" />Filtrar</button>
             </form>
@@ -207,14 +207,14 @@ else
 
     /// <summary>
     /// O período mora no endereço: a cada troca de ?visao ou ?data a página relê o período e só consulta se o intervalo
-    /// ou o filtro mudou. Sem período no endereço, vale o último guardado (a volta pela ficha com <c>?de=calendario</c>).
+    /// ou o filtro mudou.
     /// </summary>
     protected override async Task OnParametersSetAsync()
     {
         _hoje = Hoje();
-        var periodo = VisaoDoEndereco is null && DataDoEndereco is null && Guardado.Periodo is { } guardado
-            ? guardado
-            : PeriodoDoCalendario.Ler(VisaoDoEndereco, DataDoEndereco, _hoje);
+        // Sempre o do endereço, inclusive sem período (o mês de hoje): o Voltar do navegador mostra o que o endereço diz.
+        // O período guardado vale para quem gera o link do calendário ("Lista | Calendário").
+        var periodo = PeriodoDoCalendario.Ler(VisaoDoEndereco, DataDoEndereco, _hoje);
         var trocou = _periodo is null || periodo != _periodo;
         // O recado de outra tela vale para o período em que se chegou: trocar de período o tira da tela.
         if (_periodo is not null && trocou) _recado = null;
@@ -417,11 +417,26 @@ else
         VoltarAoAplicado();
     }
 
-    // Esc no painel: fecha como o botão.
+    // O "Pessoas" do desktop: lá a área e a caixa ficam na barra, fora do painel, e abrir ou fechar descarta só as pessoas
+    // que se marcaram e não se aplicaram.
+    private void AlternarPessoas()
+    {
+        _filtrosAbertos = !_filtrosAbertos;
+        VoltarAsPessoas();
+    }
+
+    // Esc no painel: fecha descartando as pessoas não aplicadas. A área e a caixa ficam como estão (no desktop elas
+    // estão à vista na barra); no tablet e no mobile, reabrir o painel pelo botão as volta ao aplicado.
     private void FecharFiltros()
     {
         _filtrosAbertos = false;
-        VoltarAoAplicado();
+        VoltarAsPessoas();
+    }
+
+    private void VoltarAsPessoas()
+    {
+        _pessoas = _aplicado.Pessoas;
+        _erroDasPessoas = null;
     }
 
     private void VoltarAoAplicado()
