@@ -96,9 +96,10 @@ else
             var eu = _ator.Id;
             <fieldset class="aj-conjunto" aria-invalid="@(_erroDasPessoas is null ? null : "true")" aria-describedby="@(_erroDasPessoas is null ? null : "erro-das-pessoas")">
                 <legend class="@(_erroDasPessoas is null ? "aj-rotulo" : "aj-rotulo aj-rotulo--erro")">Pessoas</legend>
-                <div class="aj-linha-filtros">
-                    <button type="button" class="aj-botao aj-botao--fantasma" aria-pressed="@(_pessoas.EhMinhas(eu) ? "true" : "false")" @onclick="MarcarMinhas">Minhas</button>
-                    <button type="button" class="aj-botao aj-botao--fantasma" aria-pressed="@(_pessoas.Todas ? "true" : "false")" @onclick="MarcarTodas">Todas</button>
+                @* Atalhos em chips: o aria-pressed deles tem estilo no design system (o do botão fantasma não tem). *@
+                <div class="aj-chips" role="group" aria-label="Atalhos de pessoas">
+                    <button type="button" class="aj-chip" aria-pressed="@(_pessoas.EhMinhas(eu) ? "true" : "false")" @onclick="MarcarMinhas">Minhas</button>
+                    <button type="button" class="aj-chip" aria-pressed="@(_pessoas.Todas ? "true" : "false")" @onclick="MarcarTodas">Todas</button>
                 </div>
                 <div class="aj-opcoes">
                     @foreach (var usuario in _usuarios)

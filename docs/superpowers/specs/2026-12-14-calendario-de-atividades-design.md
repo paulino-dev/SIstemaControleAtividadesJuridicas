@@ -498,7 +498,7 @@ O botão "Pessoas" abre o painel `PainelDeFiltros` logo abaixo da barra.
 
 **O grupo "Pessoas"** (só a Diretoria) é um `fieldset class="aj-conjunto"` com `legend` "Pessoas". Contém, em ordem:
 
-1. dois botões de atalho, "Minhas" e "Todas" (`aj-botao aj-botao--fantasma`), com `aria-pressed` mostrando o estado
+1. dois botões de atalho, "Minhas" e "Todas" (`aj-chip` num `aj-chips`, cujo `aria-pressed` tem estilo no design system; o botão fantasma não tem), com `aria-pressed` mostrando o estado
    em edição;
 2. um `div class="aj-opcoes"` com uma caixa `aj-opcao` por usuário da equipe, sem clientes. Os inativos aparecem com
    " (inativo)", e a ordem é alfabética. As pessoas vêm de `ListarUsuarios`;
