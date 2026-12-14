@@ -171,6 +171,8 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         var ficha = Ficha();
 
         ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Responsáveis salvos.");
+        // O recado da navegação não toma o foco: ele fica no título da página.
+        ficha.Find("p.aj-aviso--sucesso").HasAttribute("tabindex").Should().BeFalse();
         Services.GetRequiredService<Recados>().Retirar().Should().BeNull();
     }
 
@@ -1029,6 +1031,8 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         ficha.Find("#alterar-responsaveis").Click();
 
         ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--atencao").TextContent.Should().Be("Esta atividade não permite mais essa ação."));
+        // O aviso se revela (foco e rolagem até ele): com a página rolada até o quadro, ele ficaria fora da vista.
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(ficha.Find("p.aj-aviso--atencao"));
         ficha.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
         ficha.Find("#alterar-responsaveis").TextContent.Should().Be("Trocar revisor");
         ficha.FindAll(".aj-etiqueta--suspensa").Should().NotBeEmpty();

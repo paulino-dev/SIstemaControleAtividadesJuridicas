@@ -44,7 +44,7 @@ else
 
     @if (_recado is { } recado)
     {
-        <Aviso Tipo="@recado.Tipo">@recado.Texto</Aviso>
+        <Aviso @key="recado" Tipo="@recado.Tipo" Revelar="@_revelarRecado">@recado.Texto</Aviso>
     }
     @if (_mensagem is not null)
     {
@@ -163,6 +163,9 @@ else
     private int? _totalDeDocumentos;
     private string _aba = "detalhes";
     private Recado? _recado;
+    // O recado que nasce na própria ficha (a ação que não cabe mais) se revela: a página pode estar rolada até o quadro de
+    // responsáveis. O recado que vem de outra tela não toma o foco, que fica no título.
+    private bool _revelarRecado;
     private Guid? _idCarregado;
 
     private enum Confirmacao { Nenhuma, Concluir, Aprovar, Excluir }
@@ -205,6 +208,7 @@ else
         if (primeira)
         {
             _recado = Recados.Retirar();
+            _revelarRecado = false;
             _abrirResponsaveis = _recado?.AbrirResponsaveis == true;
         }
         else
@@ -304,8 +308,11 @@ else
     // A releitura ao abrir a edição: a ficha passa a mostrar a atividade como ela está agora.
     private void AdotarRelida(AtividadeDetalhe relida) => _detalhe = relida;
 
-    private void AvisarQueNaoPermiteMais() =>
+    private void AvisarQueNaoPermiteMais()
+    {
         _recado = new Recado("Esta atividade não permite mais essa ação.", TipoDeAviso.Atencao);
+        _revelarRecado = true;
+    }
 
     // Gravou e a edição fechou: a ficha relê (com os botões travados) e o resultado aparece no topo (o aviso leva o foco
     // a si).
