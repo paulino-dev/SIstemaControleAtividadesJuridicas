@@ -356,7 +356,8 @@ para o " (inativo)" e não precisa de consulta nova.
   produtor concluiu a parte dele; a data de entrega pode ter sido repactuada."
 - **Emitido por:** o nome do diretor que baixou.
 - **Nome do arquivo:** `NomeDeArquivo.Limpo("produtividade " + nome + " " + aaaa-MM)`, por exemplo
-  `produtividade-rafael-tanaka-2026-11.pdf`.
+  `produtividade-rafael-tanaka-2026-11.pdf`. O nome do produtor é cortado antes do mês: um nome muito longo não leva o
+  mês embora no limite de 80 caracteres.
 - **Endereço:** `/relatorios/produtividade/{produtorId}?mes=2026-11&formato=pdf` (ou `excel`).
 
 ## 8. Fuso do escritório na Application
