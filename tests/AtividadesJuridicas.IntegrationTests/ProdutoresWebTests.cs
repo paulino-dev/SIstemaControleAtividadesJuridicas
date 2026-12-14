@@ -104,10 +104,38 @@ public class RotulosDeProdutividadeTests
         RotulosDeProdutividade.TentarLer(null, out _).Should().BeFalse();
     }
 
-    [Fact]
-    public void Titulo_do_painel_leva_o_nome_do_produtor()
+    [Theory]
+    [InlineData("2026-10", 2026, 10)]
+    [InlineData("2026-12", 2026, 12)]
+    [InlineData("2000-01", 2000, 1)]
+    [InlineData(null, 2026, 12)]
+    [InlineData("", 2026, 12)]
+    [InlineData("lixo", 2026, 12)]
+    [InlineData("2026-1", 2026, 12)]
+    [InlineData("2026-13", 2026, 12)]
+    [InlineData("2027-01", 2026, 12)]
+    [InlineData("9999-12", 2026, 12)]
+    public void Mes_do_endereco_aceita_mes_valido_ate_o_corrente(string? chave, int ano, int mes)
     {
-        RotulosDeProdutividade.Titulo("Pedro Produção").Should().Be("Produtividade — Pedro Produção");
+        RotulosDeProdutividade.MesDoEndereco(chave, new DateOnly(2026, 12, 14)).Should().Be(new DateOnly(ano, mes, 1));
+    }
+
+    [Fact]
+    public void Identificacao_e_contexto()
+    {
+        RotulosDeProdutividade.Contexto("Produção", null, true).Should().Be("Produção · sem OAB · Ativo");
+        RotulosDeProdutividade.Contexto("Advogados", "AL 00001", false).Should().Be("Advogados · OAB AL 00001 · Inativo");
+        RotulosDeProdutividade.Identificacao("Produção", "  ").Should().Be("Produção · sem OAB");
+        RotulosDeProdutividade.Identificacao("Advogados", "AL 00001").Should().Be("Advogados · OAB AL 00001");
+    }
+
+    [Fact]
+    public void Endereco_do_produtor()
+    {
+        var id = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
+
+        RotulosDeProdutividade.EnderecoDoProdutor(id, null).Should().Be($"/produtores/{id}");
+        RotulosDeProdutividade.EnderecoDoProdutor(id, new DateOnly(2026, 10, 1)).Should().Be($"/produtores/{id}?mes=2026-10");
     }
 }
 
