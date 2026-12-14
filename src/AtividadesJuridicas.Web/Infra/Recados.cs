@@ -14,10 +14,13 @@ public sealed class Recados
     /// <summary>
     /// Deixa o recado para a próxima tela. <paramref name="sobreposicoes"/>: os conflitos de agenda do evento salvo, que
     /// a agenda e a ficha do evento mostram numa redação por visão (<c>AvisoDeEventoSalvo</c>).
+    /// <paramref name="abrirResponsaveis"/>: a ficha da atividade que acabou de ser criada abre a escolha dos responsáveis
+    /// (uma vez só: recarregar a página não reabre, porque o recado já foi retirado).
     /// </summary>
     public void Deixar(
-        string texto, TipoDeAviso tipo = TipoDeAviso.Sucesso, IReadOnlyList<SobreposicaoDeAgenda>? sobreposicoes = null) =>
-        _pendente = new Recado(texto, tipo, sobreposicoes);
+        string texto, TipoDeAviso tipo = TipoDeAviso.Sucesso, IReadOnlyList<SobreposicaoDeAgenda>? sobreposicoes = null,
+        bool abrirResponsaveis = false) =>
+        _pendente = new Recado(texto, tipo, sobreposicoes, abrirResponsaveis);
 
     /// <summary>O recado deixado, uma vez só; nulo quando não há.</summary>
     public Recado? Retirar()
@@ -28,4 +31,5 @@ public sealed class Recados
     }
 }
 
-public sealed record Recado(string Texto, TipoDeAviso Tipo, IReadOnlyList<SobreposicaoDeAgenda>? Sobreposicoes = null);
+public sealed record Recado(
+    string Texto, TipoDeAviso Tipo, IReadOnlyList<SobreposicaoDeAgenda>? Sobreposicoes = null, bool AbrirResponsaveis = false);

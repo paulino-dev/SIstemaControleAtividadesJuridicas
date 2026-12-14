@@ -51,6 +51,12 @@ public class AtividadesTests
             .ManipularAsync(new DefinirResponsaveisDaAtividade(
                 id, [.. responsaveis.Select(r => new ResponsavelEntrada(r.Usuario.Id, r.Direcionamento))], revisor), default);
 
+    private Task<Resultado> DefinirComData(
+        Usuario? ator, Guid id, Guid? revisor, DateOnly entrega, uint? versao, params (Usuario Usuario, string? Direcionamento)[] responsaveis) =>
+        new DefinirResponsaveisDaAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Usuarios, _c.Perfis, _c.Relogio, _c.Unidade, _c.Auditoria)
+            .ManipularAsync(new DefinirResponsaveisDaAtividade(
+                id, [.. responsaveis.Select(r => new ResponsavelEntrada(r.Usuario.Id, r.Direcionamento))], revisor, versao, entrega), default);
+
     private Task<Resultado> Concluir(Usuario? ator, Guid id) =>
         new ConcluirMinhaParteManipulador(_c.Como(ator), _c.Atividades, _c.Relogio, _c.Unidade, _c.Auditoria)
             .ManipularAsync(new ConcluirMinhaParte(id), default);
@@ -219,6 +225,29 @@ public class AtividadesTests
     }
 
     // ---- Direcionar ----
+
+    [Fact]
+    public async Task Definir_responsaveis_grava_a_data_de_entrega_informada()
+    {
+        var id = (await Salvar(Diana, semEntrega: true)).Valor;
+        var novaEntrega = new DateOnly(2026, 11, 3);
+
+        var resultado = await DefinirComData(Diana, id, Diana.Id, novaEntrega, null, (_pedro, null));
+
+        resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
+        NoRepositorio(id).Should().Match<Atividade>(a => a.DataEntrega == novaEntrega && a.Status == StatusAtividade.EmAndamento);
+    }
+
+    [Fact]
+    public async Task Versao_diferente_recusa_antes_de_olhar_a_data()
+    {
+        var id = (await Salvar(Diana, semEntrega: true)).Valor;
+
+        var resultado = await DefinirComData(Diana, id, Diana.Id, new DateOnly(2026, 11, 3), NoRepositorio(id).Versao + 1, (_pedro, null));
+
+        resultado.Erro.Should().Be(TipoErro.Conflito);
+        NoRepositorio(id).DataEntrega.Should().BeNull();
+    }
 
     [Fact]
     public async Task Definir_responsaveis_direciona_e_anota_o_evento()
