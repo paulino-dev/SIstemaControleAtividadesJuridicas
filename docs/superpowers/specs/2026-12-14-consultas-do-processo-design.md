@@ -1,7 +1,8 @@
 # Consultas e atualizações do processo
 
 Data: 2026-12-14
-Estado: desenho aprovado pelo dono do produto; revisado (Fable 5.2, "aprovada com ajustes") e ajustado
+Estado: implementado (branch da issue #9); desenho aprovado pelo dono do produto, revisado (Fable 5.2, "aprovada com
+ajustes") e ajustado; desvios da implementação na seção 11
 Origem: issue #9 (épico #5, "Melhorias de dezembro"); pedido de Jonas em 17/11/2026, item 5 de
 `docs/melhorias-clientes/2026-11-17-a-18/README.md`
 Emenda: `2026-10-06-modelagem-dominio-design.md` (seções 3, 5, 6, 10 e 13; texto na seção 10 deste documento)
@@ -537,3 +538,17 @@ processual, não a leitura auditada que esta seção registra:
 
 **Seção 13, fora do escopo**: na lista do portal do cliente, depois de "processos e agenda para o cliente",
 acrescentar "consultas processuais".
+
+## 11. Desvios decididos na implementação
+
+- **Correções simultâneas.** Duas correções da mesma versão podem esbarrar primeiro no índice único
+  `(ConsultaId, Numero)` das versões, antes do controle por `xmin`. O caso de uso trata as duas recusas como
+  `Conflito`, com a mesma mensagem.
+- **Conflito com a consulta fora das 10 mais recentes.** Se a releitura do conflito não traz a consulta (ela saiu das
+  10 mais recentes), o painel passa a mostrar todas, para a versão vigente aparecer acima do formulário.
+- **Ficha.** A ficha do processo passou a usar `aj-lado-a-lado--painel-primeiro`, como a da atividade: Dados e
+  Situação vêm primeiro na marcação e o CSS os leva para a direita no desktop.
+- **Design system.** Peças novas em `componentes.css`, ainda fora do `bundle.css` do artifact: o balão da consulta
+  sem avatar, as versões recuadas e o formulário (`aj-consulta`, `aj-consulta__formulario`, `aj-consulta__atual`,
+  `aj-consulta__correcao`, `aj-consulta__anteriores`, `aj-consulta__versoes`) e o chip desabilitado
+  (`.aj-chip:disabled`).
