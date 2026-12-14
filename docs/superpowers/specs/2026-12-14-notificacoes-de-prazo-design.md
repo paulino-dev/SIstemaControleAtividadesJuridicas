@@ -1,10 +1,12 @@
 # Notificações de prazo das atividades
 
 Data: 2026-12-14
-Estado: spec para revisão (nada implementado)
-Issue: #11, do épico #5 "Melhorias de dezembro"
-Emenda: `2026-10-06-modelagem-dominio-design.md` (a seção de fora do escopo citava "notificações por e-mail ou
-mensagem"; o lembrete dentro do sistema passa a existir, o e-mail continua fora)
+Estado: revisada ("aprovada com ajustes"); ajustes e decisões do dono do produto de 14/12 aplicados
+Origem: issue #11 ("Notificações de prazo das atividades"), do épico #5; pedido do Jonas em 17/11/2026
+(`docs/melhorias-clientes/2026-11-17-a-18/README.md`, item 7)
+Depende de: issue #7 (`2026-12-14-situacoes-da-atividade-design.md`), que precisa estar na `main` antes desta
+Emenda: `2026-10-06-modelagem-dominio-design.md` (fora do escopo) e `2026-10-10-migracao-para-o-design-system-design.md`
+(seção 7.1 e o menu). O texto das emendas está na seção 11 e é aplicado durante a implementação.
 
 ## 1. Objetivo
 
@@ -14,280 +16,360 @@ O pedido do cliente (Jonas, 17/11/2026, 14:13, com o print da tela inicial):
 > Basicamente lembretes das atividades, um dia antes, no dia do vencimento e todos os dias após o prazo da atividade.
 
 Cada pessoa da equipe passa a ver, na tela inicial e por um item do menu lateral com contador, os lembretes de prazo
-das atividades em que ela tem algo a fazer: na véspera do prazo, no dia do prazo e em todos os dias depois dele,
-enquanto a atividade não sair da mão dela. O lembrete que ela já abriu deixa de contar como novo naquele dia; se a
-atividade continuar atrasada, ele volta como novo no dia seguinte.
+das atividades em que ela tem algo a fazer: no último dia útil antes do prazo, no dia do prazo e em todos os dias depois
+dele, enquanto a atividade estiver com ela. O lembrete deixa de ser novo quando ela abre a ficha da atividade; se a
+atividade continuar com lembrete no dia seguinte, ele volta como novo.
 
 ### Critérios de sucesso
 
 - Ninguém recebe lembrete de atividade que não pode ver (a Produção só das atividades em que é responsável).
 - Um prazo nunca chega ao dia do vencimento sem ter gerado o lembrete de véspera, a quem tem algo a fazer, no último
   dia útil antes dele.
-- Uma atividade atrasada aparece como novo todo dia, até ser resolvida.
-- O contador do menu mostra só os lembretes ainda não vistos no dia.
-- Nenhuma atividade com prazo perto ou vencido fica sem lembrete para alguém ativo.
+- Uma atividade vencida aparece como nova todo dia, até sair da mão de quem a recebe.
+- O contador do menu é igual ao número de lembretes novos da lista.
+- Toda atividade em aberto e com data de entrega, com prazo perto ou vencido, gera lembrete para ao menos um usuário
+  ativo.
 
 ### Fora do escopo
 
 E-mail, mensagem ou qualquer aviso fora do sistema; lembretes para clientes do portal; lembretes de eventos da agenda
-(inclusive os de tipo "Prazo"); aviso em tempo real (o contador se atualiza ao trocar de tela, não sozinho);
-rotina em segundo plano; histórico de lembretes de dias passados; configurar a antecedência do lembrete; cadastro de
-feriados pela tela.
+(inclusive os de tipo "Prazo"); aviso em tempo real (o contador se atualiza ao trocar de tela); rotina em segundo
+plano; histórico de lembretes de dias passados; configurar a antecedência do lembrete; tela de cadastro de feriados.
 
 ## 2. Decisões
 
-As seis primeiras foram tomadas pelo dono do produto, sobre as opções do brainstorming.
+| Tema | Decisão | Quem decidiu |
+|---|---|---|
+| Novo e visto | Abrir a ficha da atividade, por qualquer caminho, marca o lembrete do dia como visto. Abrir a lista ou o Início não marca. Há também "Marcar todos como vistos" | Dono do produto |
+| Volta como novo | No dia seguinte, se o lembrete continuar valendo; e na hora, se a atividade mudar de situação (devolvida para correção, reaberta) ou de prazo depois de vista | Dono do produto |
+| Vencidas | Voltam como novas todo dia, sem limite | Dono do produto |
+| Quem recebe | Quem tem algo a fazer: os responsáveis com a parte pendente e, quando a atividade aguarda revisão, o revisor (se for Diretoria ativa) | Dono do produto |
+| Diretoria | Os lembretes dela, pela regra acima, mais as atividades Criadas com data de entrega e as que não têm ninguém ativo para agir | Dono do produto |
+| Criada sem data de entrega | Não gera lembrete | Dono do produto |
+| Véspera depois de fim de semana ou feriado | O lembrete de "um dia antes" sai no último dia útil antes do prazo | Dono do produto |
+| Feriados | Nacionais e móveis no código, mais uma lista configurável de dias sem expediente (estaduais, municipais, 24/12, 31/12, recesso). Sem tela | Dono do produto |
+| Canal | Só dentro do sistema | Dono do produto |
+| Tela inicial | Notificações no topo, depois os quadros da #12, depois o quadro da semana da #13 | Dono do produto |
+| "Marcar todos" no Início | Só aparece quando todos os novos estão à vista no quadro; senão, só "Ver todas (N)" | Dono do produto |
+| Como os lembretes existem | Calculados na hora, a partir das atividades e da data de hoje no fuso do escritório. Só o "visto" é gravado | Brainstorming |
 
-| Tema | Decisão |
-|---|---|
-| "Novo" e "visto" | O lembrete é marcado como visto ao ser aberto. Se a atividade continuar com lembrete no dia seguinte, ele volta como novo |
-| Quem recebe | Quem tem algo a fazer: os responsáveis que ainda não concluíram a sua parte e, quando a atividade aguarda revisão, o revisor |
-| Diretoria | Os lembretes dela, pela regra acima, e mais os das atividades ainda não distribuídas (situação Criada) com prazo perto ou vencido |
-| Véspera de prazo depois de fim de semana ou feriado | O lembrete de "um dia antes" sai no dia útil anterior ao prazo, considerando os feriados do calendário do escritório |
-| Canal | Só dentro do sistema, sem e-mail |
-| Tela inicial | Notificações no topo; depois os quadros-resumo da #12; depois o quadro da semana da #13. Os dois cartões de atalho de hoje saem |
-| Como os lembretes existem | Calculados na hora, a partir das atividades e da data de hoje no fuso do escritório. Não há rotina que os grave |
-| O que fica gravado | Só o "visto": quem viu, qual atividade, em que dia e com que data de entrega |
+### Abordagens consideradas
 
-Alternativas descartadas:
-
-- **Lembrete sempre aceso, sem "visto":** o número no menu ficaria aceso o tempo todo para quem tem atrasadas, e
-  perderia o sentido.
-- **Rotina diária que grava as notificações:** exige um serviço em segundo plano, que hoje não existe no sistema. Se
-  o servidor estiver desligado à meia-noite, os lembretes do dia não saem, a menos que a rotina recupere os dias
-  perdidos. Também guardaria um histórico que ninguém pediu. A única vantagem seria preparar um e-mail futuro, que
-  está fora do escopo.
+- **Lembrete sempre aceso, sem "visto".** Descartada: o contador ficaria aceso o tempo todo para quem tem atrasadas.
+- **Rotina diária que grava as notificações.** Descartada: exige um serviço em segundo plano que o sistema não tem;
+  com o servidor desligado à meia-noite, os lembretes do dia não saem sem recuperação dos dias perdidos; e guarda um
+  histórico que ninguém pediu.
+- **Calculados na hora, com "visto" gravado (escolhida).** Uma consulta sobre as atividades e uma tabela pequena.
 
 ## 3. A regra dos lembretes
 
-### 3.1 Datas
+### 3.1 Conjuntos e regras de prazo reaproveitados
+
+Esta issue não cria lista própria de situações. Usa as regras que ficam no domínio, cada uma num lugar só:
+
+| Regra | De onde vem | Uso aqui |
+|---|---|---|
+| "Em aberto" (`Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`) | #7 | Só atividade em aberto gera lembrete. Suspensa, Cancelada e Concluída não geram |
+| "Atrasada" (em aberto e `DataEntrega < hoje`) | #7 | O tipo `Vencida` |
+| "Prazo hoje" (em aberto e `DataEntrega == hoje`) | #12 | O tipo `VenceHoje`. Entre #11 e #12, a que entrar primeiro na `main` cria a regra no domínio, no padrão da #12 (método em memória e expressão traduzível pelo EF, ao lado de "atrasada"); a outra a reaproveita |
+| "Aguarda partes" (`EmAndamento`, `ParaCorrecao`, `Reaberta`) | Esta issue expõe | Quem recebe como responsável |
+| "Aguarda revisão" (`Feita`, `Corrigida`) | Esta issue expõe | Quem recebe como revisor |
+
+**Aguarda partes e aguarda revisão.** Hoje são propriedades privadas de `Atividade` e estão repetidas em
+`ContadorDePendencias` (partes) e em `ObterAtividade` (as duas, nas ações). Esta issue as expõe no domínio, no mesmo
+padrão dos conjuntos da #7 (lista estática que o EF traduz em `IN` e método sobre `StatusAtividade`), e os três
+lugares passam a usá-las. Não nasce uma quarta cópia.
+
+### 3.2 Datas e tipos
 
 - **Hoje:** `ICalendarioDoEscritorio.Hoje`, a data no fuso do escritório.
-- **Dia útil:** de segunda a sexta, exceto os feriados da seção 3.4.
-- **Próximo dia útil depois de hoje (`limite`):** o primeiro dia útil estritamente depois de hoje.
-- **Tipo do lembrete** de uma atividade com `DataEntrega` (`prazo`):
+- **Dia útil:** segunda a sexta, exceto os feriados e os dias sem expediente da seção 3.5.
+- **Limite:** o primeiro dia útil estritamente depois de hoje (`DiasUteis.ProximoDiaUtil(hoje)`).
 
-| Tipo | Quando | Texto |
+| Tipo | Quando (atividade em aberto, com `DataEntrega` = `prazo`) | Texto |
 |---|---|---|
-| `Vencida` | `prazo < hoje` | "Venceu há N dias" (N = dias corridos; "Venceu ontem" quando N = 1) |
-| `VenceHoje` | `prazo == hoje` | "Vence hoje" |
-| `Vespera` | `hoje < prazo <= limite` | "Vence amanhã" quando `prazo == hoje + 1`; senão "Vence na segunda-feira, 21/12" (o dia da semana e a data) |
+| `Vencida` | Atrasada: `prazo < hoje` | "Venceu ontem" (1 dia); "Venceu há N dias" (N em dias corridos) |
+| `VenceHoje` | Prazo hoje: `prazo == hoje` | "Vence hoje" |
+| `Vespera` | `hoje < prazo <= limite` | "Vence amanhã" quando `prazo == hoje + 1`; senão "Vence" + o dia da semana com o artigo certo + a data: "Vence no domingo, 20/12", "Vence na segunda-feira, 21/12" |
 | (nenhum) | `prazo > limite`, ou sem data de entrega | — |
 
-`hoje < prazo <= limite` equivale a "não há dia útil entre hoje e o prazo", ou seja, hoje já é o último dia útil
-antes do prazo, ou um dia não útil depois dele. Exemplos:
+`hoje < prazo <= limite` quer dizer "não há dia útil entre hoje e o prazo". Exemplos, sem feriado:
 
-- O prazo é na segunda e não há feriado. Na sexta, no sábado e no domingo, o lembrete é `Vespera` ("Vence na
-  segunda-feira, …"). Na segunda, `VenceHoje`. Da terça em diante, `Vencida`.
-- O prazo cai num sábado. Na sexta, `Vespera` ("Vence amanhã"). No sábado, `VenceHoje`. No domingo, `Vencida`. O
-  prazo em si não muda por cair em dia não útil.
-- O prazo é na quinta e a quarta é feriado. Na terça e na quarta, `Vespera`.
+- **Prazo na segunda:** sexta, sábado e domingo mostram `Vespera`; segunda mostra `VenceHoje`; da terça em diante,
+  `Vencida`.
+- **Prazo no sábado:** sexta mostra `Vespera` ("Vence amanhã"); sábado mostra `VenceHoje`; domingo já é `Vencida`. O
+  prazo não muda por cair em dia não útil.
+- **Prazo na quinta, com a quarta sem expediente:** terça e quarta mostram `Vespera`.
 
-O lembrete `Vencida` existe em todos os dias corridos, inclusive nos não úteis. Quem entra no sábado vê a atividade
-atrasada como nova.
+`Vencida` vale em todos os dias corridos, inclusive nos não úteis.
 
-### 3.2 Quem recebe
+### 3.3 Quem recebe
 
-Uma atividade gera no máximo um lembrete por pessoa por dia. Os papéis abaixo dizem a razão, mostrada no lembrete.
+Uma atividade gera no máximo um lembrete por pessoa por dia. A razão aparece no lembrete.
 
-| Situação da atividade | Quem recebe | Razão mostrada |
+| Situação da atividade | Quem recebe | Razão |
 |---|---|---|
-| Criada (ainda sem responsáveis) | Todos os usuários ativos de Diretoria | "Ainda não distribuída" |
-| Direcionada ("Em andamento", depois da #7), Para correção, Reaberta | Cada responsável com a parte pendente | "Sua parte está pendente" |
-| Feita, Corrigida | O revisor | "Aguarda a sua revisão" |
-| Concluída, e as novas Suspensa e Cancelada da #7 | Ninguém | — |
+| `Criada`, com data de entrega | Todos os usuários ativos de Diretoria | "Ainda não distribuída" |
+| Aguarda partes (`EmAndamento`, `ParaCorrecao`, `Reaberta`) | Cada responsável ativo com a parte pendente | "Sua parte está pendente" |
+| Aguarda revisão (`Feita`, `Corrigida`) | O revisor, se for usuário ativo de perfil Diretoria | "Aguarda a sua revisão" |
+| Aguarda partes, e nenhum responsável pendente está ativo | Todos os usuários ativos de Diretoria | "Sem ninguém ativo para agir" |
+| Aguarda revisão, e o revisor está inativo ou deixou de ser Diretoria | Todos os usuários ativos de Diretoria | "Sem ninguém ativo para agir" |
+| Fora de "em aberto" (`Concluida`, `Suspensa`, `Cancelada`) | Ninguém | — |
 
-- **Lista fechada de situações:** as situações que geram lembrete estão numa lista explícita. Uma situação nova nasce
-  sem lembrete, e é assim que Suspensa e Cancelada (#7) ficam de fora sem mudança aqui. Quem implementar por último,
-  entre esta issue e a #7, confere a lista com o nome final das situações.
-- **Responsável que já concluiu a parte:** não recebe, mesmo que a atividade continue atrasada esperando os outros.
-- **Revisor que também é responsável com parte pendente:** recebe um lembrete só. A razão é a da situação: pendente
-  em Direcionada, Para correção e Reaberta; revisão em Feita e Corrigida.
-- **Ninguém ativo para agir (decisão minha):**
-  - O caso: a atividade está em Direcionada, Para correção ou Reaberta e todos os responsáveis pendentes estão
-    inativos; ou está em Feita ou Corrigida e o revisor está inativo.
-  - O que acontece: o lembrete vai para todos os diretores ativos, com a razão "Sem ninguém ativo para agir". É a
-    mesma lógica das não distribuídas, para cumprir o último critério de sucesso.
-  - Por quê: o usuário inativo não entra no sistema, então o lembrete dele nunca seria visto.
-- **Lembretes da Diretoria:** só os das linhas acima. Não há lembrete de todas as atividades do escritório, porque essa
-  visão é a dos quadros-resumo da #12.
-- **Clientes do portal:** nunca recebem lembretes. O item do menu e o quadro não aparecem para eles.
+- **Responsável que já concluiu a parte:** não recebe, mesmo com a atividade vencida esperando os outros.
+- **Um responsável pendente ativo e outro inativo:** o ativo recebe; não há repasse à Diretoria.
+- **A mesma pessoa por dois caminhos** (diretor que é responsável pendente e também recebe pelo repasse, por exemplo):
+  recebe um lembrete só. A razão é a do papel direto (parte pendente ou revisão), que vem antes do repasse.
+- **Revisor rebaixado:** se o revisor perdeu o perfil Diretoria ou foi inativado, ele não recebe, e vale o repasse.
+- **Diretoria não recebe lembrete de todas as atividades do escritório.** Essa visão é a dos quadros da #12.
+- **Clientes do portal nunca recebem.** O item do menu, o contador e o quadro não aparecem para eles.
 
-### 3.3 Visto e novo
+### 3.4 Visto e novo
 
-- **Chave do "visto":** usuário, atividade, dia (hoje) e a data de entrega do momento em que foi visto.
-  - Trocar o prazo no mesmo dia gera um lembrete novo, porque a data de entrega muda.
-  - No dia seguinte, o mesmo lembrete volta como novo, porque o dia muda.
+- **Chave do "visto":** usuário, dia, atividade, data de entrega e a ordem da última mudança de situação da atividade
+  (`AtividadeHistoricoStatus.Ordem` da linha mais recente).
+  - No dia seguinte, o lembrete volta como novo, porque o dia muda.
+  - Prazo trocado depois de visto: volta como novo na hora, porque a data de entrega muda.
+  - Devolvida para correção, reaberta, ou qualquer outra mudança de situação depois de vista: volta como nova na hora,
+    porque a ordem muda. Isso cobre o caso de quem viu, concluiu a parte e recebeu a atividade de volta no mesmo dia.
 - **O que marca como visto:**
-  - Abrir a ficha da atividade, por qualquer caminho (pelo lembrete, pela lista de atividades, por um link), marca
-    como visto o lembrete daquele dia de quem abriu, se houver. Quem abriu a atividade já a viu.
-  - O botão "Marcar todos como vistos", na página de notificações e no quadro da tela inicial, marca os lembretes
-    mostrados naquele momento.
-- **Abrir a página ou a tela inicial não marca nada.** Senão, o quadro no topo do Início apagaria o contador a cada
-  entrada no sistema.
-- **O lembrete visto continua na lista** até a atividade sair da mão da pessoa. Ele só deixa de ter a marca "Novo" e
-  deixa de contar no contador.
+  - Abrir a ficha da atividade, por qualquer caminho, marca o lembrete de hoje de quem abriu, se houver. Só na fase
+    interativa da ficha (seção 6.5).
+  - "Marcar todos como vistos", na página e no quadro do Início, marca os lembretes mostrados naquele momento.
+- **Abrir a página de notificações ou o Início não marca nada.**
+- **O lembrete visto continua na lista** enquanto valer, sem a marca "Novo" e fora do contador.
 
-### 3.4 Feriados
+### 3.5 Dias úteis, feriados e dias sem expediente
 
-Não existe hoje um calendário de feriados no sistema. O dono do produto respondeu "considerando feriados do calendário
-do escritório"; esta spec cria esse calendário, fixo no código:
+Classe `DiasUteis`, em `Domain/Comum`, instância imutável que recebe a lista de dias sem expediente e expõe
+`EhDiaUtil(DateOnly)` e `ProximoDiaUtil(DateOnly)`. É registrada como singleton a partir da configuração. Ela não entra
+em `ICalendarioDoEscritorio`, que a #8 e a #9 também estendem (`ParaLocal`, `InicioDoDiaEmUtc`); assim os três
+trabalhos não disputam a mesma interface.
 
-- **Nacionais fixos:** 1º/1, 21/4, 1º/5, 7/9, 12/10, 2/11, 15/11, 20/11 e 25/12.
-- **Móveis, calculados a partir da Páscoa:** segunda e terça de Carnaval, Sexta-feira Santa e Corpus Christi. Os
-  três últimos são ponto facultativo nacional, mas o expediente forense para neles.
-- **Estaduais e municipais:** ficam de fora por enquanto (ver a seção 8).
+**No código, todo ano:**
 
-O cálculo fica numa classe pura do domínio (`DiasUteis`, em `Domain/Comum`), com `EhDiaUtil(DateOnly)` e
-`ProximoDiaUtil(DateOnly)`. Ela não entra na interface `ICalendarioDoEscritorio`, que a #8 e a #9 também estendem
-(`ParaLocal` e `InicioDoDiaEmUtc`); assim os três trabalhos não brigam pelo mesmo arquivo. Se mais tarde os feriados
-passarem a ser cadastrados, a classe vira uma porta.
+- **Feriados nacionais fixos:** 1º/1, 21/4, 1º/5, 7/9, 12/10, 2/11, 15/11, 20/11 e 25/12.
+- **Sexta-feira Santa:** feriado. Calculada a partir da Páscoa.
+- **Carnaval (segunda e terça) e Corpus Christi:** ponto facultativo nacional, em que o expediente forense para.
+  Calculados a partir da Páscoa e tratados como dias sem expediente.
+
+**Na configuração**, `Escritorio:DiasSemExpediente`, ao lado de `Escritorio:FusoHorario`: uma lista de textos, cada um
+num destes formatos:
+
+| Formato | Significado | Exemplo |
+|---|---|---|
+| `MM-DD` | O mesmo dia todo ano | `12-24`, `12-31` |
+| `AAAA-MM-DD` | Um dia | `2027-01-25` (feriado municipal de um ano) |
+| `AAAA-MM-DD/AAAA-MM-DD` | Os dias do intervalo, com as duas pontas | `2026-12-20/2027-01-06` (recesso) |
+
+- **Entrada inválida** (formato errado, data impossível, intervalo invertido): a aplicação não sobe, com uma mensagem
+  que cita a entrada. Um erro de digitação nunca vira dia útil em silêncio.
+- **Lista vazia ou ausente:** valem só os do código.
+- **O que vai na configuração** (feriados estaduais e municipais, 24/12, 31/12, recesso): é decisão do escritório. O
+  `appsettings.json` traz a chave com a lista vazia; os formatos ficam documentados nesta seção.
 
 ## 4. Dados
 
-Tabela nova `lembretes_vistos`. Não é `Entidade`: não tem `Id` próprio, carimbos nem exclusão lógica, e por isso o
-interceptor de auditoria não a registra, como acontece com `RegistroAcesso`. Marcar um lembrete como visto não é um
-fato que a auditoria precise guardar.
+Tabela nova `lembretes_vistos`. Não é `Entidade`: não tem `Id`, carimbos nem exclusão lógica, e por isso o interceptor
+de auditoria não a registra, como `RegistroAcesso`. Marcar como visto não é fato que a auditoria precise guardar.
 
 | Coluna | Tipo | Regra |
 |---|---|---|
-| `usuario_id` | uuid | Obrigatório, FK para `usuarios` |
-| `atividade_id` | uuid | Obrigatório, FK para `atividades` |
+| `usuario_id` | uuid | Obrigatório; FK para `usuarios`, `ON DELETE RESTRICT` |
 | `dia` | date | Obrigatório; o "hoje" do escritório quando foi visto |
-| `data_entrega` | date | Obrigatório; a data de entrega da atividade quando foi vista |
+| `atividade_id` | uuid | Obrigatório; FK para `atividades`, `ON DELETE RESTRICT` |
+| `data_entrega` | date | Obrigatório; a data de entrega quando foi visto |
+| `ordem_situacao` | integer | Obrigatório; a ordem da última mudança de situação quando foi visto |
 | `visto_em` | timestamptz | Obrigatório |
 
-- **Chave primária:** (`usuario_id`, `atividade_id`, `dia`, `data_entrega`).
-- **Gravação idempotente:** se a linha já existe, nada acontece (`ON CONFLICT DO NOTHING`, ou o equivalente pelo EF).
-  Duas abas marcando ao mesmo tempo não dão erro.
-- **Limpeza:** na mesma gravação, as linhas do próprio usuário com `dia` anterior a hoje são apagadas. Elas não servem
-  mais para nada, e assim a tabela fica com no máximo um dia de linhas por pessoa.
+- **Chave primária:** (`usuario_id`, `dia`, `atividade_id`, `data_entrega`, `ordem_situacao`). Ela também serve à
+  consulta, que filtra por usuário e dia.
+- **Gravação:** SQL direto com `ExecuteSqlAsync`, como `AcessoInicialDePerfil`: `INSERT … ON CONFLICT DO NOTHING`. Duas
+  abas marcando ao mesmo tempo não dão erro.
+- **Limpeza:** na mesma gravação, as linhas do próprio usuário com `dia` anterior a hoje são apagadas.
 
 ## 5. Casos de uso
 
-Nenhum é aberto ao cliente: todos recusam o ator de perfil Cliente com `AcessoNegado`. Nenhum implementa
-`IConsultaAuditavel`.
+Todos recusam quem não é da equipe (`EhInterno` falso) com `AcessoNegado`. Nenhum implementa `IConsultaAuditavel`:
+mostram só atividades que o ator já pode ver, e o contador roda a cada troca de tela (mesmo tratamento do contador de
+pendências do usuário). Abrir a ficha continua auditado como hoje.
 
-- **Por que as consultas não são auditadas:** mostram só atividades que o ator já pode ver, e rodam a cada troca de
-  tela (o contador). É o mesmo tratamento do contador de pendências do usuário. Abrir a ficha continua auditado como
-  hoje.
+| Requisição | Retorno | O que faz |
+|---|---|---|
+| `ListarMeusLembretes()` | `Resultado<LembretesDoDia>` | `Dia` (o hoje usado), `Total`, `Novos` e os lembretes: atividade (id, título), nome do cliente, data de entrega, ordem da situação, tipo, dias de atraso, razão e se é novo |
+| `ContarMeusLembretesNovos()` | `Resultado<int>` | Só o número de novos, sem títulos. Usa a mesma consulta da lista, só contada: os dois números nunca divergem |
+| `MarcarLembretesVistos(Dia, Lembretes)` | `Resultado` | `Lembretes`: pares (atividade, data de entrega) da lista mostrada. Se `Dia` não é o hoje do escritório, nada é marcado (a lista era de outro dia). Cada par só é marcado se confere com um lembrete atual do ator, com a ordem da situação lida agora; o resto é ignorado, sem erro e sem auditoria |
+| `MarcarLembreteDaAtividadeVisto(AtividadeId)` | `Resultado` | Usado pela ficha: marca o lembrete de hoje do ator para essa atividade, se houver; senão não faz nada |
 
-| Requisição | O que faz |
-|---|---|
-| `ListarMeusLembretes()` | Os lembretes de hoje do ator, cada um com: atividade (id, título), nome do cliente, data de entrega, tipo (`Vencida`, `VenceHoje`, `Vespera`), dias de atraso, razão e se é novo. Também devolve o total e o total de novos |
-| `ContarMeusLembretesNovos()` | Só o número de lembretes novos, para o contador do menu. É uma consulta mais leve, que não traz os títulos |
-| `MarcarLembretesVistos(IReadOnlyList<Guid> AtividadeIds)` | Marca como vistos os lembretes de hoje do ator para essas atividades, com a data de entrega atual de cada uma. Ignora, sem erro, as atividades que não estão nos lembretes dele hoje (prazo mudou, atividade concluída ou excluída) |
+**Ordem da lista:** vencidas (da mais atrasada para a menos), depois as de hoje, depois as de véspera (pela data de
+entrega); dentro de cada grupo, pelo título.
 
-**Ordem da lista:**
-
-1. As vencidas, da mais atrasada para a menos atrasada.
-2. As que vencem hoje.
-3. As de véspera, pela data de entrega.
-4. Dentro de cada grupo, pelo título.
-
-**Porta da Infrastructure:** `ILembretesDePrazo`. Ela faz a consulta e a gravação. A consulta busca as atividades
-vivas das situações da seção 3.2 com `data_entrega <= limite`, junta os responsáveis pendentes, o revisor e a
-atividade de cada usuário, e marca os vistos pela tabela da seção 4.
-
-- **O que fica na Application:** calcular `hoje` e `limite` (pelo calendário e por `DiasUteis`) e passar os dois à
-  porta, como `ListarAtividades` faz com `hoje`.
-- **Índice:** `atividades.data_entrega` já tem índice.
+**Porta:** `ILembretesDePrazo`, na Infrastructure, faz a consulta e as gravações. A Application calcula `hoje` e
+`limite` e os passa à porta, como `ListarAtividades` faz com `hoje`. A consulta usa as regras da seção 3.1 traduzidas
+pelo EF; `atividades.data_entrega` e `atividades.status` já têm índice.
 
 ## 6. Telas
 
-### 6.1 Menu
+### 6.1 Serviço do contador (Web)
 
-- **Menu lateral (desktop, e o menu completo do "Mais" no tablet e no mobile):**
-  - item novo "Notificações", com o ícone novo "sino", no grupo "Dia a dia", logo depois de "Início". Ele leva a
-    `/notificacoes`;
-  - com lembretes novos, o item mostra um contador em pílula ("3"; acima de 99, "99+");
-  - o leitor de tela ouve "Notificações, 3 novas".
-- **Trilho do tablet e barra inferior do mobile:**
-  - não ganham item novo, porque já estão cheios;
-  - o contador aparece sobre o ícone do "Início", que é onde fica o quadro de notificações;
-  - o leitor de tela ouve "Início, 3 notificações novas".
-- **Rotas:** `notificacoes` entra nas listas de destinos do menu da equipe (`MenuDaProducao` e `MenuDaDiretoria`) e
-  fica fora dos trilhos e das barras, de modo que o "Mais" acende nessa tela, como já acontece com as demais telas
-  que só estão no menu.
-- **Atualização do contador:**
-  - quando o layout carrega e a cada troca de tela;
-  - logo depois de qualquer marcação de visto. Um serviço com escopo do circuito, na Web, guarda o número e avisa o
-    layout quando ele muda; a página de notificações, o quadro do Início e a ficha da atividade chamam esse serviço
-    depois de marcar;
-  - não há atualização em tempo real.
-- **Pré-renderização:** o contador pode ir junto do ator no estado persistido, como o layout já faz com o ator. A
-  decisão fica com o construtor, desde que o número não pisque de errado para certo na primeira renderização
-  interativa.
-- **Conflito de arquivo:** a #6 vai pôr `@onclick` nos links "Atividades" do `MainLayout.razor` (no menu, no trilho e
-  na barra inferior). As duas mudanças são vizinhas mas independentes; quem entrar por último resolve o merge sem
-  mudar o comportamento da outra.
+Um serviço com escopo do circuito (`ContadorDeLembretes`, em `Web/Infra`) é o único que consulta
+`ContarMeusLembretesNovos`. O layout assina o aviso de mudança e só mostra o número que o serviço guarda.
 
-### 6.2 Página `/notificacoes`
+- **Só consulta com ator interno conhecido.** Para o cliente do portal e enquanto o ator não é conhecido, não manda
+  nada; a navegação do cliente não gera consulta nem evento de acesso negado.
+- **Quando consulta:** ao montar o layout, quando o caminho muda (só a consulta do endereço mudar não conta), e quando
+  uma tela avisa que marcou algo.
+- **Vale a resposta do pedido mais recente.** Uma resposta atrasada de um pedido anterior é descartada.
+- **Falha ou `AcessoNegado`:** o contador some (não mostra "0") e não há nova tentativa até a próxima troca de
+  caminho. Com `AcessoNegado`, o serviço para de consultar.
+- **Pré-renderização:** o serviço não consulta na pré-renderização; o contador aparece na primeira renderização
+  interativa. Assim não há número que pisca.
 
-- **Cabeçalho:** título "Notificações" e o subtítulo com a contagem ("5 lembretes, 2 novos").
-- **Lista em três grupos com título:** "Vencidas", "Vencem hoje" e "Próximos prazos". O grupo vazio não aparece.
-- **Cada lembrete:**
-  - o título da atividade, que é o link para `/atividades/{id}`;
-  - na segunda linha, o cliente (se houver), a data de entrega e a razão;
-  - o texto do tipo ("Venceu há 3 dias"), com a cor de atrasada do design system quando vencida;
-  - a marca "Novo" quando não foi visto.
-- **Ação da tela:** "Marcar todos como vistos", que aparece só quando há novos.
+### 6.2 Menu
+
+- **Menu lateral** (desktop, e o menu completo do "Mais" no tablet e no mobile): item novo "Notificações", com o ícone
+  "sino", no grupo "Dia a dia", logo depois de "Início", levando a `/notificacoes`. Com novos, o item leva a pílula de
+  contador ("3"; acima de 99, "99+").
+- **Trilho do tablet e barra inferior do mobile:** sem item novo. O selo de contador fica sobre o ícone do "Início",
+  onde está o quadro de notificações.
+- **Leitor de tela:** o número da pílula e do selo leva `aria-hidden="true"`; ao lado, um texto `aj-so-leitor` diz
+  ", 3 notificações novas". O nome acessível fica "Notificações, 3 notificações novas" e "Início, 3 notificações novas".
+- **Rotas:** `notificacoes` entra em `MenuDaProducao` e `MenuDaDiretoria` e fica fora de `TrilhoDaEquipe` e de
+  `BarraDaEquipe`; o "Mais" acende nessa tela, como nas outras que só estão no menu. `RotasDoCliente` é lista de
+  permissão: o cliente em `/notificacoes` cai em "não encontrada" sem mudança.
+
+### 6.3 Página `/notificacoes`
+
+- **Cabeçalho:** "Notificações", com o subtítulo "5 lembretes · 2 novos" (ou "Nenhum lembrete").
+- **Três grupos**, cada um com um `h2`: "Vencidas", "Vencem hoje", "Próximos prazos". O grupo vazio não aparece.
+- **Desktop:** uma tabela por grupo, com as colunas Atividade (o título é o link para `/atividades/{id}`), Cliente,
+  Entrega, Prazo (o texto do tipo; em vencida, com a classe de data atrasada) e Razão. A marca "Novo" vai na célula
+  do título.
+- **Tablet e mobile:** cartões no padrão das listas, com o título, a marca "Novo", o texto do tipo e, na linha de
+  baixo, cliente, data e razão.
+- **"Marcar todos como vistos":** botão secundário no cabeçalho, só quando há novos. Depois de marcar, aparece um
+  `Aviso` de sucesso com `role="status"` ("Os lembretes foram marcados como vistos."), o botão some e o foco vai ao
+  título da página (`h1`).
 - **Vazio:** "Nenhum prazo vencido, para hoje ou para o próximo dia útil."
-- **Erro na consulta:** o aviso de erro no lugar da lista, como nas outras listas. Um erro não é "nenhum lembrete".
-- **Tamanho:** sem paginação. A lista é de uma pessoa, e só tem prazos vencidos, de hoje e da véspera.
-- **Layout:** a página segue o padrão das listas atuais: tabela no desktop, cartões no tablet e no mobile.
+- **Carregando e erro:** "Carregando…"; erro num `Aviso` no lugar da lista. Erro não é "nenhum lembrete".
+- **Sem paginação:** a lista é de uma pessoa e só tem vencidos, de hoje e da véspera.
 
-### 6.3 Tela inicial da equipe
+### 6.4 Tela inicial da equipe
 
-A ordem, de cima para baixo:
+Esta issue não tira nenhum cartão. O quadro fica num componente próprio, `Components/Inicio/QuadroDeNotificacoes.razor`,
+que faz a própria consulta e cuida dos próprios estados. A `Home.razor` só o inclui no topo, para quem não é cliente.
+A #12 tira "Minhas atividades" e a #13 tira "Agenda da semana". Se esta issue entrar antes delas, o quadro fica acima
+dos dois cartões.
 
-1. **Quadro "Notificações":**
-   - os até 5 primeiros lembretes, na ordem da seção 5, no mesmo formato da página, só que compacto;
-   - no rodapé, "Ver todas (N)", que leva a `/notificacoes`, e "Marcar todos como vistos" quando há novos;
-   - o vazio tem o mesmo texto da página.
-2. **Quadros-resumo da #12.**
-3. **Quadro da semana da #13** (audiências e reuniões).
+- **Título:** `h2` "Notificações", com "Ver todas (N)" à direita, levando a `/notificacoes`.
+- **Conteúdo:** os até 5 primeiros lembretes, na ordem da seção 5, numa lista compacta (título com link, marca "Novo",
+  texto do tipo, cliente). O mesmo formato em todas as visões.
+- **"Marcar todos como vistos":** só quando há novos e todos os novos estão entre os 5 mostrados. Depois de marcar,
+  `Aviso` com `role="status"` e o foco no `h2` do quadro.
+- **Vazio:** o mesmo texto da página, sem "Ver todas".
+- **Erro:** `Aviso` de erro dentro do quadro. Os outros blocos do Início (quadros da #12, quadro da semana da #13)
+  continuam.
+- **Depois de marcar**, o quadro avisa o serviço do contador.
 
-- **Os dois cartões de atalho de hoje** ("Minhas atividades" e "Agenda da semana") saem.
-- **Quem entra primeiro faz o esqueleto:** das três issues (#11, #12 e #13), a primeira a ser integrada monta a tela
-  inicial em seções empilhadas, e as outras encaixam a sua seção no lugar combinado acima. Se esta for a primeira,
-  ela tira os dois cartões; se não, ela só insere o quadro no topo.
-- **Tela inicial do cliente:** não muda.
+### 6.5 Ficha da atividade
 
-### 6.4 Ficha da atividade
+Ao carregar com sucesso, na fase interativa (não na pré-renderização), a ficha manda
+`MarcarLembreteDaAtividadeVisto(id)` e avisa o serviço do contador. Uma falha nessa marcação não aparece para o
+usuário e não atrapalha a ficha.
 
-Ao carregar com sucesso, a ficha manda `MarcarLembretesVistos([id])` e avisa o contador. Uma falha nessa marcação não
-atrapalha a ficha: o lembrete continua novo, e nada aparece para o usuário.
+## 7. Design system
 
-## 7. Testes
+`tokens.css` e `componentes.css` são cópias do artifact do design system e não se editam à mão; o `app.css` não aceita
+regra nova (`AppCssTests`). As peças novas entram primeiro no artifact e depois são copiadas. **O artifact está
+inacessível até quarta (16/12):** a implementação faz o domínio, os dados, os casos de uso, o serviço e as telas com
+as classes já previstas, e a parte visual espera pela cópia do design system. Nada provisório entra no `app.css`.
 
-- **Unidade, `DiasUteis`:**
-  - os feriados fixos;
-  - os móveis de alguns anos conhecidos (Páscoa de 2026: 5/4; de 2027: 28/3);
-  - o próximo dia útil a partir de sexta, de sábado, de véspera de feriado e de feriado emendado no fim de semana.
-- **Unidade, regra do tipo do lembrete (seção 3.1):** cada linha da tabela e os três exemplos.
-- **Integração (banco real, como os testes atuais de repositório):**
-  - **quem recebe**, cada linha da tabela da seção 3.2: responsável com parte concluída não recebe; revisor só em Feita
-    ou Corrigida; Criada vai para todos os diretores ativos; ninguém ativo para agir vai para a Diretoria; revisor que
-    também é responsável recebe um lembrete só; Produção nunca vê atividade em que não é responsável; atividade
-    excluída e concluída não geram lembrete;
-  - **visto:** marcar e depois listar; o mesmo lembrete volta como novo no dia seguinte, com o relógio de teste
-    avançado; trocar o prazo no mesmo dia gera um novo; marcar duas vezes não dá erro; a limpeza apaga os dias
-    anteriores só do próprio usuário;
-  - **cliente:** as três requisições recusadas com `AcessoNegado`.
-- **Web e interativos (no padrão dos `*WebTests` e `*InterativoTests`):**
-  - o item do menu com contador, e o contador no Início do trilho e da barra inferior;
-  - a página com os três grupos e o vazio;
-  - "Marcar todos como vistos" zera o contador sem recarregar;
-  - abrir a ficha baixa o contador;
-  - a tela inicial com o quadro no topo e sem os cartões antigos;
-  - a tela inicial do cliente sem nada disso.
+**Peças novas (pré-requisito, entram primeiro no artifact):**
 
-## 8. Pontos para a revisão da spec
+| Peça | Onde | Observação |
+|---|---|---|
+| Ícone `sino` | `Icone.razor` e grupo Ícones do design system | Traço da grade de 24px, como os demais |
+| Pílula de contador | Dentro de `.aj-menu__item` | Alinhada à direita do item; contraste sobre o verde do menu, normal e ativo |
+| Selo sobre o ícone | `.aj-trilho__item` e `.aj-nav-inferior__item` | O trilho não tem `<span>` em volta do ícone: a marcação muda (o ícone ganha um invólucro, como na barra inferior), e o design system define esse invólucro |
+| Marca "Novo" | Linha de tabela, cartão e quadro | Pequena, ao lado do título; não depende só da cor |
+| Quadro compacto do Início | `QuadroDeNotificacoes` | Painel com cabeçalho (título e link) e lista compacta de lembretes |
 
-- **Feriados estaduais e municipais:** dependem da cidade do escritório, que o sistema não guarda. Opções: (a) ficam
-  de fora, como está nesta spec; (b) uma lista fixa no código para a cidade e o estado do escritório; (c) um cadastro
-  de feriados pela Diretoria, que seria uma tela nova. A recomendação é (a) agora e (c) se o cliente sentir falta.
-- **Recesso forense (20/12 a 20/1):** não entra. O prazo da atividade é interno do escritório, não o prazo processual.
-- **Leitura de "marcar como visto ao abrir":** esta spec entende que é ao abrir a atividade, não ao abrir a lista
-  (seção 3.3). Se a intenção era abrir a lista, o quadro no topo do Início zeraria o contador a cada entrada.
+**Reaproveitadas:** `aj-painel` (e `aj-painel__cabecalho`), `aj-linhas`, `aj-tabela` com `aj-tabela__data--atrasada`,
+`aj-cartao` com `aj-cartao__data--atrasada`, `aj-so-leitor`, `aj-botao--secundario`, `Aviso`, `CabecalhoDePagina`.
+
+## 8. Testes
+
+**Domínio (unitários)**
+
+- `DiasUteis`: os feriados fixos; Sexta-feira Santa, Carnaval e Corpus Christi de anos conhecidos (Páscoa de 2026:
+  5/4; de 2027: 28/3); o próximo dia útil a partir de sexta, sábado, véspera de feriado e feriado emendado ao fim de
+  semana; os três formatos da configuração; entradas inválidas recusadas com a entrada na mensagem.
+- Tipo do lembrete: cada linha da tabela da seção 3.2 e os três exemplos; os textos "Venceu ontem", "Venceu há N
+  dias", "Vence hoje", "Vence amanhã" (inclusive de sexta para sábado), "Vence no sábado, 19/12" (de quinta, com a sexta
+  sem expediente), "Vence no domingo, 20/12" e "Vence na segunda-feira, 21/12".
+- "Aguarda partes" e "aguarda revisão": um teste que percorre todos os valores de `StatusAtividade` e confere a
+  pertinência a cada conjunto (inclusive Suspensa e Cancelada, fora de tudo).
+
+**Integração (PostgreSQL real)**
+
+- Quem recebe, linha por linha da seção 3.3: Criada com e sem data; responsável com parte concluída não recebe; um
+  responsável pendente ativo e outro inativo; todos os pendentes inativos repassa à Diretoria; revisor só em Feita e
+  Corrigida; revisor inativo e revisor rebaixado repassam; a mesma pessoa por dois caminhos recebe um só; Produção
+  nunca vê atividade em que não é responsável; excluída, concluída, suspensa e cancelada não geram.
+- Virada do dia no fuso: com o relógio de teste em UTC, 23h30 e 00h30 do escritório dão "hoje" diferentes, e os
+  tipos mudam de acordo.
+- Visto: marcar e listar; volta como novo no dia seguinte; prazo trocado volta como novo; devolvida para correção no
+  mesmo dia volta como nova; marcar duas vezes não dá erro; a limpeza apaga só os dias anteriores do próprio usuário;
+  `MarcarLembretesVistos` com atividade alheia, com data de entrega que não confere ou com `Dia` de outro dia ignora
+  sem erro e sem registro de auditoria.
+- A contagem é igual ao `Novos` da lista, em cenários com novos e vistos misturados.
+- Ordem da lista: vencidas da mais atrasada para a menos, depois hoje, depois véspera; título dentro do grupo.
+- Cliente do portal: as quatro requisições recusadas com `AcessoNegado`.
+
+**Web e interativos (no padrão dos `*WebTests` e `*InterativoTests`)**
+
+- Menu: item "Notificações" com a pílula; "99+" acima de 99; selo no "Início" do trilho e da barra inferior; nome
+  acessível com o texto do leitor; sem contador quando a consulta falha.
+- O "Mais" acende em `/notificacoes`; o cliente em `/notificacoes` cai em "não encontrada".
+- A navegação do cliente não gera consulta do contador nem evento de acesso negado.
+- Página: os três grupos com `h2`, uma tabela por grupo no desktop, vazio, erro; "Marcar todos" zera o contador sem
+  recarregar, mostra o aviso e leva o foco ao `h1`.
+- Início: o quadro no topo, com no máximo 5; "Ver todas (N)"; "Marcar todos" só quando todos os novos estão à vista;
+  foco no `h2` depois de marcar; erro no quadro não derruba os outros blocos; o Início do cliente sem o quadro.
+- Ficha: abrir a ficha baixa o contador; a pré-renderização não marca.
+
+## 9. Consequências registradas
+
+- **Reaberta e Para correção sem prazo novo nascem vencidas.** Se a data de entrega antiga já passou, o lembrete sai
+  como `Vencida` no mesmo instante. A #7 já avisa isso ao retomar e reativar.
+- **Os números da #12 e da #11 divergem por definição.** O quadro "Prazo vencido" da #12 conta as atividades vencidas
+  do escopo; o contador da #11 conta lembretes novos de uma pessoa (sem os vistos e sem as que estão com outra
+  pessoa).
+- **Vencidas não têm teto.** Uma atividade esquecida gera lembrete todo dia. A saída prevista é Suspender ou Cancelar
+  (#7), que tiram a atividade de "em aberto".
+- **Feriados da configuração valem para o escritório inteiro.** Não há feriado por pessoa ou por área.
+
+## 10. Relação com outras issues do épico
+
+- **#7 (situações).** Pré-requisito: `EmAndamento` e o conjunto "em aberto", e "atrasada" com a regra nova.
+- **#12 (quadros do Início).** Compartilha "prazo hoje" (seção 3.1) e a tela inicial. Cada uma põe o seu bloco num
+  componente; a `Home` só os inclui, na ordem notificações, quadros, semana.
+- **#13 (quadro da semana).** Compartilha a tela inicial, no mesmo arranjo.
+- **#6 (agenda de atividades).** Põe `@onclick` nos links "Atividades" do `MainLayout.razor` (menu, trilho e barra
+  inferior), onde esta issue põe o item novo e os selos. Quem entrar por último resolve o merge sem mudar o
+  comportamento da outra.
+- **#7 e #10 em `AtividadeFicha.razor`.** A #7 põe as ações de suspender e cancelar, a #10 muda o quadro de
+  responsáveis, e esta issue acrescenta a marcação do visto na carga da ficha. Mudanças vizinhas, conflito de merge
+  provável.
+- **#8 e #9.** Estendem `ICalendarioDoEscritorio`; esta issue não mexe nele.
+
+## 11. Emendas às specs anteriores
+
+- **`2026-10-06-modelagem-dominio-design.md`, fora do escopo:** onde diz "notificações por e-mail ou mensagem",
+  acrescentar: "Os lembretes de prazo dentro do sistema existem desde a issue #11
+  (`2026-12-14-notificacoes-de-prazo-design.md`); o aviso por e-mail ou mensagem continua fora."
+- **`2026-10-10-migracao-para-o-design-system-design.md`, seção 7.1, linha do Início:** acrescentar "Emenda de
+  2026-12-14 (#11): a tela inicial da equipe ganha no topo o quadro de notificações (`Inicio/QuadroDeNotificacoes`)."
+- **A mesma spec, seção 4.3 (layout):** acrescentar "Emenda de 2026-12-14 (#11): o menu da equipe ganha
+  'Notificações', depois de 'Início', com a pílula de contador; no trilho e na barra inferior, o contador vai num selo
+  sobre o ícone do 'Início', e o ícone do trilho passa a ter invólucro, como o da barra inferior."
