@@ -94,9 +94,13 @@ começar; as seções citadas abaixo têm os textos exatos.
 
 ---
 
-### Tarefa 1: fuso do escritório na Application (o commit da #9)
+### Tarefa 1: fuso do escritório na Application (o commit da #9) — JÁ NA `main`
 
-**Arquivos:** os do commit `d8179d8`:
+A #9 entrou na `main` antes desta entrega: `ConversaoDeFuso`, os dois membros novos de `ICalendarioDoEscritorio` e o
+`CalendarioFixo` já existem. Só o Passo 2 pode faltar: confira se `CalendarioDoEscritorioTests` já cobre o `Kind`
+`Unspecified`. Se não cobrir, acrescente o teste e faça commit. Os Passos 1, 3 e 5 não se aplicam.
+
+**Arquivos (referência):** os do commit `d8179d8`:
 - `Application/Comum/ConversaoDeFuso.cs`;
 - `Application/Comum/Portas.cs`;
 - `Infrastructure/Comum/CalendarioDoEscritorio.cs`;
@@ -169,8 +173,9 @@ começar; as seções citadas abaixo têm os textos exatos.
   - `TextosDeProdutividade.Mes(DateOnly mes) : string` ("novembro/2026", com cultura pt-BR fixa).
 
 - [ ] **Passo 1: os testes.**
-  - `Status_tem_os_nomes_de_hoje`: os sete valores com os textos atuais de `RotulosDeAtividade.Status`.
-  - `StatusNoPlural_tem_os_nomes_de_hoje`: os sete plurais.
+  - `Status_tem_os_nomes_de_hoje`: os nove valores (com "Em andamento", "Suspensa" e "Cancelada", da #7) e os textos
+    atuais de `RotulosDeAtividade.Status`.
+  - `StatusNoPlural_tem_os_nomes_de_hoje`: os nove plurais.
   - `Textos_de_produtividade_nao_dependem_da_cultura_da_thread`: com a cultura `ar-SA`, `Mes(2026-10-01)` é
     "outubro/2026" e `Coluna(2)` é "Complexidade 2".
 - [ ] **Passo 2:** `dotnet build -m:1`. Esperado: falha (as classes não existem).
@@ -440,7 +445,8 @@ memória.
 ```csharp
 public static class MontadorDoRelatorioDeProdutividade
 {
-    public static Relatorio Montar(ProdutividadeDoProdutor produtividade, bool produtorAtivo, DateOnly mes,
+    // produtividade.Ativo (campo do redesenho) decide o " (inativo)"; o record tem PerfilNome, NumeroOab e Ativo.
+    public static Relatorio Montar(ProdutividadeDoProdutor produtividade, DateOnly mes,
         ICalendarioDoEscritorio calendario, DateTime emitidoEmUtc, string? emitidoPor);
     public static int? DiasDeAtraso(DateOnly? entrega, DateTime? parteConcluidaEmUtc, ICalendarioDoEscritorio calendario);
 }
@@ -511,7 +517,7 @@ extraia esse agrupamento para um método estático usado pelos dois.
 
 - [ ] **Passo 1: os testes em `ProdutividadeTests` (unitários).**
   - `Exportar_producao_recebe_acesso_negado_mesmo_com_mes_e_formato_invalidos`.
-  - `Exportar_valida_mes_ausente_malformado_e_futuro`: `null`, "2026-13", "11/2026" e o mês seguinte ao de `Hoje`,
+  - `Exportar_valida_mes_ausente_malformado_anterior_a_2000_e_futuro`: `null`, "2026-13", "11/2026", "2026-1", "1999-12" e o mês seguinte ao de `Hoje`,
     com as mensagens exatas.
   - `Exportar_valida_formato`: `null`, "xlsx" e "doc" dão "Formato inválido. Use pdf ou excel."; "PDF" é aceito.
   - `Exportar_produtor_inexistente_ou_de_diretoria_nao_e_encontrado`.
@@ -575,31 +581,41 @@ Comportamento:
 
 **Arquivos:**
 - Modificar `src/AtividadesJuridicas.Web/Components/Produtores/PainelDeProdutividade.razor`.
-- Modificar `src/AtividadesJuridicas.Web/Components/Produtores/RotulosDeProdutividade.cs`: o endereço.
-- Teste: modificar `tests/AtividadesJuridicas.IntegrationTests/ProdutoresWebTests.cs`.
+- Modificar `src/AtividadesJuridicas.Web/Components/Produtores/RotulosDeProdutividade.cs`: o endereço (o `Titulo`
+  não existe mais desde o redesenho).
+- Teste: modificar `tests/AtividadesJuridicas.IntegrationTests/ProdutoresWebTests.cs` (página por HTTP) e
+  `tests/AtividadesJuridicas.IntegrationTests/ProdutorFichaInterativaTests.cs` (bUnit, com o `DespachanteCombinado`
+  respondendo a `ObterMeuAcesso` e a `ObterProdutividadeDoProdutor`).
 
 **Interfaces:**
-- Consome: Tarefa 10 (rota).
+- Consome: Tarefa 10 (rota). O painel não consulta: recebe `Produtividade`, `Mes` e `Carregando` da
+  `ProdutorFicha`. `ProdutorNome` e `OnAcessoEncerrado` não existem mais.
 - Produz:
   `RotulosDeProdutividade.EnderecoDeExportacao(Guid produtorId, DateOnly mes, FormatoDeRelatorio formato) : string`,
   por exemplo `/relatorios/produtividade/{id}?mes=2026-11&formato=pdf` (o formato em minúsculas: `pdf` ou `excel`).
+  O mês é escrito por `Chave(mes)`.
 
-A marcação fica dentro de `aj-painel__cabecalho`, depois do `<h2>`, só quando `_produtividade is not null`:
+A marcação fica **dentro** do contêiner `aj-painel__botoes aj-painel__botoes--centralizados` do cabeçalho, **depois**
+do `<div class="aj-desktop-tablet">` do Mês, fora dele. Só aparece quando `Produtividade is not null && !Carregando`:
 ```razor
 <div class="aj-painel__botoes" role="group" aria-label="Exportar relatório">
     <a href="@…Pdf" download data-enhance-nav="false" aria-label="Exportar em PDF" class="aj-botao aj-botao--secundario aj-botao--compacto aj-botao--com-icone"><Icone Nome="baixar" />PDF</a>
     <a href="@…Excel" download data-enhance-nav="false" aria-label="Exportar em Excel" class="aj-botao aj-botao--secundario aj-botao--compacto aj-botao--com-icone"><Icone Nome="baixar" />Excel</a>
 </div>
 ```
-O seletor de mês do desktop continua no cabeçalho. Ponha um comentário Razor explicando o `download`, como em
-`DocumentosParaBaixar.razor`.
+O seletor de Mês continua como o redesenho deixou: no cabeçalho no desktop e no tablet, e num campo acima do painel
+no celular. Ponha um comentário Razor explicando o `download`, como em `DocumentosParaBaixar.razor`.
 
-- [ ] **Passo 1: os testes em `ProdutoresWebTests`.**
-  - `Painel_com_numeros_oferece_pdf_e_excel_do_mes_exibido`: o HTML do `PainelAsync` contém o grupo com
-    `aria-label="Exportar relatório"` e os dois links com `/relatorios/produtividade/{_pedro}?mes={Hoje:yyyy-MM}&formato=pdf`
-    (e `excel`), `download` e `data-enhance-nav="false"`.
-  - `Painel_com_falha_na_consulta_nao_oferece_exportar`: com um `DespachanteCombinado` que responde falha a
-    `ObterProdutividadeDoProdutor`, o HTML não contém "/relatorios/".
+- [ ] **Passo 1: os testes.**
+  - `ProdutoresWebTests.Painel_com_numeros_oferece_pdf_e_excel_do_mes_exibido`: o HTML de
+    `/produtores/{_pedro}?mes={mês anterior}` contém o grupo com `aria-label="Exportar relatório"` dentro do
+    contêiner centralizado, depois do Mês, e os dois links com
+    `/relatorios/produtividade/{_pedro}?mes={mês anterior}&formato=pdf` (e `excel`), `download` e
+    `data-enhance-nav="false"`. O teste atual `Tela_do_produtor_mostra_o_cabecalho_e_o_painel` continua passando.
+  - `ProdutorFichaInterativaTests.Falha_na_consulta_nao_oferece_exportar`: com `Responder(Falha(...))`, o markup não
+    contém "/relatorios/". Depois de `Responder(Ok(...))` e "Tentar de novo", contém.
+  - `ProdutorFichaInterativaTests.Troca_de_mes_leva_o_mes_novo_nos_links`: depois de `#mes-desktop` mudar para o mês
+    anterior, os links trazem `mes={MesAnterior}`.
   - `RotulosDeProdutividadeTests.Endereco_de_exportacao`: o texto exato para os dois formatos.
 - [ ] **Passo 2:** `dotnet build -m:1`, depois `dotnet test --no-build --filter "FullyQualifiedName~Produtores|FullyQualifiedName~RotulosDeProdutividade"`.
   Esperado: os testes novos falham.
@@ -620,7 +636,7 @@ O seletor de mês do desktop continua no cabeçalho. Ponha um comentário Razor 
   `dotnet test --no-build --logger "trx;LogFileName=suite.trx" --results-directory <scratchpad>\trx`.
   Esperado: tudo passa. Uma falha em massa por `TaskCanceledException` em menos de 2 minutos é o Testcontainers:
   espere e rode de novo.
-- [ ] **Passo 2:** Escrever as emendas da spec §14, com remissão à spec nova. O "Estado" da spec nova passa a ser
+- [ ] **Passo 2:** Escrever as emendas da spec §14, a partir do texto já emendado pelo redesenho, com remissão à spec nova. O "Estado" da spec nova passa a ser
   "implementada".
 - [ ] **Passo 3:** Commit `docs: emendas da exportação da produtividade`.
 
@@ -628,8 +644,8 @@ O seletor de mês do desktop continua no cabeçalho. Ponha um comentário Razor 
 
 Nenhum arquivo do repositório muda, salvo achado. Tudo fica no scratchpad. Nomes e portas próprios:
 - rede `relatorio8-rede`;
-- banco `relatorio8-banco` (postgres:17-alpine, sem porta publicada);
-- aplicação `relatorio8-app` em `127.0.0.1:5198`.
+- banco `relatorio8-banco` (postgres:17-alpine, em `127.0.0.1:5599`, a porta reservada a esta frente);
+- aplicação `relatorio8-app` em `127.0.0.1:5197` (a #10 usa 5194/5596).
 
 Não use o compose `atividades-testes` nem a porta 5133.
 

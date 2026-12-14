@@ -1,7 +1,8 @@
 # Exportação do relatório de produtividade e base comum de relatórios
 
 Data: 2026-12-14
-Estado: aprovada com ajustes na revisão de 14/12 (ajustes aplicados nesta versão); aguardando o plano
+Estado: aprovada com ajustes na revisão de 14/12 (ajustes aplicados); ajustada ao redesenho da tela Produtores
+(`2026-12-14-redesenho-da-tela-produtores-design.md`, seção 9, já na `main` em `4e77f93`); em implementação
 Origem: issue #8 (épico #5, "Melhorias de dezembro"); pedido do Jonas em 17/11/2026, item 4 de
 `docs/melhorias-clientes/2026-11-17-a-18/README.md`
 Emenda (detalhe na seção 14): `2026-10-08-complexidade-e-produtividade-design.md` (seções 5, 6 e 9) e
@@ -278,7 +279,7 @@ Ordem das verificações:
 | # | Situação | Resposta |
 |---|---|---|
 | 1 | Quem baixa não é da Diretoria | `AcessoNegado`, "Acesso negado." |
-| 2 | `Mes` ausente ou fora do formato `aaaa-MM` | `Validacao`, "Mês inválido." |
+| 2 | `Mes` ausente, fora do formato `aaaa-MM` (sete caracteres) ou anterior a janeiro de 2000 (o piso de `RotulosDeProdutividade.TentarLerDoEndereco`) | `Validacao`, "Mês inválido." |
 | 3 | Mês posterior ao mês corrente (fuso do escritório) | `Validacao`, "O mês não pode ser posterior ao mês corrente." |
 | 4 | `Formato` ausente ou diferente de `pdf` e `excel` (sem diferenciar maiúsculas) | `Validacao`, "Formato inválido. Use pdf ou excel." |
 | 5 | Produtor inexistente, ou usuário que não é de perfil `Producao` | `NaoEncontrado`, "Produtor não encontrado." |
@@ -290,7 +291,8 @@ Ordem das verificações:
 - **Atividade realizada.** A regra é a da consulta atual, sem mudança: concluída, não excluída, `ConcluidaEm` no
   intervalo e produtor entre os responsáveis.
 - **Mesma resposta que o painel.** A verificação de acesso e a do produtor (passos 1 e 5) são extraídas de
-  `ObterProdutividadeDoProdutor` para um ponto único, usado pelos dois.
+  `ObterProdutividadeDoProdutor` (já alterado pelo redesenho, que devolve perfil, OAB e situação do produtor) para
+  um ponto único, usado pelos dois. A montagem dos grupos por complexidade também.
 - **Montagem.** O `Relatorio` é montado por uma classe pura, `MontadorDoRelatorioDeProdutividade`, testável sem
   repositório. O caso de uso só busca os dados, chama o montador e chama a porta.
 - **Auditoria.** A requisição é `IConsultaAuditavel`:
@@ -308,10 +310,14 @@ testes:
 | `ProcessoNumero` | Número CNJ formatado do processo, quando tem |
 | `ProcessoTitulo` | Título do processo. Processo excluído logicamente continua identificado |
 | `AreaNome` | Nome da área da atividade (`AreaAtuacaoId`). Área excluída logicamente continua identificada |
-| `DataEntrega` | `DataEntrega` vigente da atividade. É obrigatória desde o direcionamento (hoje "Direcionada"; "Em andamento" depois da #7), mas o tipo continua anulável |
+| `DataEntrega` | `DataEntrega` vigente da atividade. É obrigatória a partir de "Em andamento" (antes chamada "Direcionada"), mas o tipo continua anulável |
 | `ParteConcluidaEm` | `ConcluidoEm` da parte do produtor (`AtividadeResponsavel` dele) nesta atividade. Numa atividade concluída toda parte está concluída; o tipo continua anulável |
 
-O painel na tela continua mostrando só o que mostra hoje. Os campos novos ficam à disposição do redesenho da tela.
+O painel na tela continua mostrando só o que mostra hoje. Os campos novos ficam à disposição de uma mudança futura da
+tela.
+
+`ProdutividadeDoProdutor` já traz, desde o redesenho, `PerfilNome`, `NumeroOab` e `Ativo`. O montador usa `Ativo`
+para o " (inativo)" e não precisa de consulta nova.
 
 ### 7.3 Atraso
 
@@ -355,9 +361,7 @@ O painel na tela continua mostrando só o que mostra hoje. Os campos novos ficam
 
 ## 8. Fuso do escritório na Application
 
-A #9 já fez esta parte, no commit `d8179d8` (branch `worktree-agent-a29c3dab19e572b31`). Esta entrega a reaproveita
-**igual**: o mesmo commit trazido por `cherry-pick`, ou, se não der, o mesmo conteúdo. Assim quem entrar na `main`
-depois não tem conflito.
+A #9 fez esta parte, e ela já está na `main`. Esta entrega só a usa; o que segue descreve o que existe.
 
 - **A porta.** `ICalendarioDoEscritorio` ganha `ParaLocal(DateTime utc)` e `InicioDoDiaEmUtc(DateOnly dia)`.
 - **A função comum** fica na Application, em `Comum/ConversaoDeFuso`, e é usada:
@@ -376,7 +380,7 @@ depois não tem conflito.
   - horário ambíguo vale a primeira ocorrência.
 
   O relatório não precisa dela.
-- **Testes.** A porta tem teste próprio, sem PostgreSQL. O `CalendarioDoEscritorioTests` da #9 vem junto.
+- **Testes.** A porta tem teste próprio, sem PostgreSQL (`CalendarioDoEscritorioTests`, da #9).
 
 ## 9. Textos compartilhados e a convenção de rótulos
 
@@ -395,9 +399,8 @@ Nesta entrega:
 
 A #14 move do mesmo jeito os rótulos de processo, polo, urgência, solicitação, face do portal e tipo de evento.
 
-**Coordenação com a #7:** a #7 renomeia `Direcionada` para `EmAndamento` ("Em andamento") e cria Suspensa e
-Cancelada em `RotulosDeAtividade`. Quem entrar na `main` depois leva os textos novos para `TextosDeSituacao`. O
-conflito é mecânico.
+**A #7 já está na `main`:** os textos que mudam de lugar são os nove de hoje, inclusive "Em andamento", "Suspensa" e
+"Cancelada" e os plurais deles.
 
 ## 10. Licenças
 
@@ -412,9 +415,13 @@ Novo arquivo `docs/licencas-de-terceiros.md`, com a lista das dependências de t
 
 ## 11. Na tela
 
-- **Onde fica.** As ações de exportar ficam **no `aj-painel__cabecalho` do painel de produtividade, ao lado do
-  título**, em todas as visões (desktop, tablet e celular). São do painel, não da página: vão com ele aonde o
-  redesenho da tela Produtores o levar.
+- **Onde fica.**
+  - A produtividade agora é a tela do produtor, `/produtores/{id}?mes=` (`ProdutorFicha.razor`), com o
+    `PainelDeProdutividade`. A lista fica em `/produtores`.
+  - As ações de exportar ficam no cabeçalho do painel, **dentro** do contêiner
+    `aj-painel__botoes aj-painel__botoes--centralizados`, **depois do Mês**.
+  - Ficam fora do `aj-desktop-tablet`, à vista nas três visões. No celular, o grupo aparece sozinho no contêiner,
+    porque lá o Mês fica acima do painel.
 - **Como são.** Um grupo `aj-painel__botoes` com `role="group"` e `aria-label="Exportar relatório"`, com dois links:
 
 | Texto visível | `aria-label` | Classes |
@@ -428,11 +435,20 @@ Novo arquivo `docs/licencas-de-terceiros.md`, com a lista das dependências de t
   - Cada link leva `download` e `data-enhance-nav="false"`, como os downloads de documentos
     (`DocumentosParaBaixar.razor`, `DocumentosDaFicha.razor`). O `download` impede que o roteador do Blazor
     intercepte o clique.
-  - O endereço leva o produtor e o mês exibido.
-- **Quando aparece.** Só quando o painel mostra números (consulta concluída com sucesso). Enquanto carrega, depois
-  de uma falha, ou depois de trocar o mês e antes da resposta, os links não aparecem. Assim o arquivo nunca é de um
-  mês diferente do que está na tela.
-- **Seletor de Mês.** O do desktop fica no cabeçalho e o do tablet e celular na linha de filtros, como hoje.
+  - O endereço leva o produtor e o `Mes` em exibição.
+    - O mês vem do endereço da página (`?mes=`), já validado pela tela (`RotulosDeProdutividade.MesDoEndereco`: piso
+      em janeiro de 2000 e teto no mês corrente).
+    - É escrito pelo mesmo `RotulosDeProdutividade.Chave`.
+    - O endereço é montado por `RotulosDeProdutividade.EnderecoDeExportacao(produtorId, mes, formato)`.
+- **Quando aparece.** Só quando o painel recebe `Produtividade` não nula e `Carregando` falso.
+  - Enquanto carrega, depois de uma falha, ou depois de trocar o mês e antes da resposta, os links não aparecem.
+    Assim o arquivo nunca é de um mês diferente do que está na tela.
+  - O painel não consulta: recebe `Produtividade`, `Mes` e `Carregando` da página.
+- **Seletor de Mês.** No desktop e no tablet, fica no cabeçalho do painel. No celular, fica num campo próprio acima do
+  painel, emitido pelo painel. Não há mais linha de filtros com o produtor.
+- **Sem modal.** Pelo princípio da aplicação (`docs/principios-da-aplicacao.md`), uma escolha simples vai num modal.
+  Aqui não há escolha a fazer: o formato é o próprio link e o período é o mês da tela. Por isso o download sai
+  direto do clique, sem modal.
 - **Erro no download.** O navegador mostra a falha. Os casos são raros: sessão expirada, acesso retirado no meio,
   produtor que deixou de ser de Produção. Não há aviso próprio na tela.
 - **Conferência visual.** Nas três larguras, no ambiente descartável: o cabeçalho não pode transbordar no celular.
@@ -519,7 +535,7 @@ colapsados) e pelo número de páginas, **nunca pelos bytes**.
 
 ## 14. Emendas em outras specs
 
-Ao fim da implementação:
+Ao fim da implementação. As emendas partem do texto já emendado pelo redesenho (seção 10 da spec dele):
 
 - **`2026-10-08-complexidade-e-produtividade-design.md`:**
   - seção 9 (fora do escopo): "exportação" sai, com remissão a esta spec;
@@ -543,10 +559,10 @@ Ao fim da implementação:
 - **#9, consultas do processo.** Fez a porta de fuso. Esta entrega reaproveita o mesmo commit (seção 8).
 - **#7, situações da atividade.** Não muda a produtividade, que só conta Concluída. A coordenação dos textos está na
   seção 9.
-- **Redesenho da tela Produtores** (outra frente). Provavelmente a lista ocupa a largura toda e a produtividade ganha
-  rota própria, `/produtores/{id}`.
-  - As ações de exportar são do cabeçalho do painel, e o endereço `/relatorios/...` não depende da rota da tela.
-  - Quem entrar na `main` depois ajusta a marcação do cabeçalho.
+- **Redesenho da tela Produtores** (`2026-12-14-redesenho-da-tela-produtores-design.md`, já na `main`).
+  - A lista ocupa a largura toda em `/produtores`, e a produtividade tem rota própria, `/produtores/{id}?mes=`.
+  - A seção 9 daquela spec lista os seis ajustes que esta incorporou (seções 7.1, 7.2, 9, 11 e 14).
+  - O endereço `/relatorios/...` não depende da rota da tela.
 
 ## 16. Decisões que ficam com quem implementa
 
