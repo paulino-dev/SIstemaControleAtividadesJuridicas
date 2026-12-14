@@ -1,0 +1,86 @@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* O diálogo do design system (aj-dialogo): a ação simples abre sobre a tela atual (princípio 1 de
+   docs/principios-da-aplicacao.md). Aberto, é um <dialog> que o módulo abre com showModal(): o resto da página fica
+   inerte, o foco fica preso na caixa e vai ao primeiro campo do corpo. O título é o nome acessível. Esc e o botão de
+   fechar pedem para fechar (AoFechar), exceto com Ocupado; o "Voltar" do rodapé é de quem usa, que também decide para
+   onde o foco volta depois de fechar. Fechado, não desenha nada. *@
+@if (Aberto)
+{
+    <dialog class="aj-dialogo" id="@Id" aria-modal="true" aria-labelledby="@IdDoTitulo" @ref="_caixa" @onkeydown="AoTeclarAsync">
+        <div class="aj-dialogo__cabeca"><h2 class="aj-dialogo__titulo" id="@IdDoTitulo">@Titulo</h2><button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="Fechar" disabled="@Ocupado" @onclick="PedirParaFecharAsync"><Icone Nome="fechar" /></button></div>
+        <div class="aj-dialogo__corpo">@ChildContent</div>
+        <div class="aj-dialogo__rodape">@Rodape</div>
+    </dialog>
+}
+
+@code {
+    /// <summary>O id do <c>&lt;dialog&gt;</c>; o título leva <c>{Id}-titulo</c>.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>O título, em caixa de frase e começando pelo verbo ("Suspender atividade").</summary>
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+
+    [Parameter] public bool Aberto { get; set; }
+
+    /// <summary>Uma ação em curso: o botão de fechar fica desabilitado e o Esc não fecha.</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    /// <summary>Esc ou o botão de fechar: quem usa fecha (passa <see cref="Aberto"/> a falso) e devolve o foco.</summary>
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Os botões do rodapé: "Voltar" (secundário) e a ação, nessa ordem.</summary>
+    [Parameter] public RenderFragment? Rodape { get; set; }
+
+    private string IdDoTitulo => $"{Id}-titulo";
+
+    private ElementReference _caixa;
+    private bool _abertoAntes;
+    private bool _abrir;
+    private IJSObjectReference? _modulo;
+
+    protected override void OnParametersSet()
+    {
+        if (Aberto && !_abertoAntes) _abrir = true;
+        _abertoAntes = Aberto;
+    }
+
+    // Só na passagem de fechado para aberto: um desenho de novo com o diálogo aberto não tira o foco de onde está.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_abrir || !Aberto) return;
+
+        _abrir = false;
+        try
+        {
+            _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/Dialogo.razor.js");
+            await _modulo.InvokeVoidAsync("abrir", _caixa);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // Sem o módulo (circuito caindo), o diálogo fica na página sem o showModal: a tela segue sem travar.
+        }
+    }
+
+    private Task AoTeclarAsync(KeyboardEventArgs e) => e.Key == "Escape" ? PedirParaFecharAsync() : Task.CompletedTask;
+
+    private Task PedirParaFecharAsync() => Ocupado ? Task.CompletedTask : AoFechar.InvokeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_modulo is null) return;
+
+        try
+        {
+            await _modulo.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // O circuito caiu: não há módulo a liberar.
+        }
+    }
+}

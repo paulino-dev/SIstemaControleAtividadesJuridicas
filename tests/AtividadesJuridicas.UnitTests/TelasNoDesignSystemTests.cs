@@ -45,6 +45,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Layout/CabecalhoDePagina.razor",
         "Components/Layout/CargaDoFormulario.razor",
         "Components/Layout/CartaoAtalho.razor",
+        "Components/Layout/Dialogo.razor",
         "Components/Layout/EstadoDaLista.razor",
         "Components/Layout/FocoNoTitulo.razor",
         "Components/Layout/Icone.razor",
