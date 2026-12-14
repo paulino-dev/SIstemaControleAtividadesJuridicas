@@ -339,6 +339,12 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 public sealed class CalendarioFixo : ICalendarioDoEscritorio
 {
     public DateOnly Hoje { get; set; } = new(2026, 10, 9);
+
+    public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+
+    public DateTime ParaLocal(DateTime utc) => ConversaoDeFuso.ParaLocal(Fuso, utc);
+
+    public DateTime InicioDoDiaEmUtc(DateOnly dia) => ConversaoDeFuso.InicioDoDiaEmUtc(Fuso, dia);
 }
 
 public sealed class AtividadeRepositorioFalso(
