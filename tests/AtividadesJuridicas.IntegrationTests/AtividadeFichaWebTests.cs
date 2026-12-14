@@ -181,24 +181,27 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Vinda_de_produtores_volta_ao_painel_do_produtor()
+    public async Task Vinda_de_produtores_volta_a_tela_do_produtor_no_mes()
     {
         var cliente = await _app.ClienteAutenticadoAsync();
         async Task<string> Pagina(string rota) => WebUtility.HtmlDecode(await cliente.GetStringAsync(rota));
 
+        var comProdutorEMes = await Pagina($"/atividades/{_minuta}?de=produtores&produtor={_pedro}&mes=2026-10");
         var comProdutor = await Pagina($"/atividades/{_minuta}?de=produtores&produtor={_pedro}");
         var semProdutor = await Pagina($"/atividades/{_minuta}?de=produtores");
         var produtorQueNaoVale = await Pagina($"/atividades/{_minuta}?de=produtores&produtor=lixo");
-        var naoEncontrada = await Pagina($"/atividades/{Guid.NewGuid()}?de=produtores&produtor={_pedro}");
+        var naoEncontrada = await Pagina($"/atividades/{Guid.NewGuid()}?de=produtores&produtor={_pedro}&mes=2026-10");
 
-        comProdutor.Should().MatchRegex($"<a href=\"/produtores\\?produtor={_pedro}\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>")
-            .And.Contain("aria-label=\"Voltar para Produtores\"")
+        comProdutorEMes.Should().MatchRegex($"<a href=\"/produtores/{_pedro}\\?mes=2026-10\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtor</a>")
+            .And.Contain("aria-label=\"Voltar para Produtor\"")
             .And.Contain("<h1 class=\"aj-titulo\">Minuta de acordo trabalhista</h1>");
-        comProdutor.Should().NotContain("<a href=\"/atividades\" class=\"aj-voltar\">");
-        semProdutor.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>");
-        produtorQueNaoVale.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\">");
+        comProdutorEMes.Should().NotContain("<a href=\"/atividades\" class=\"aj-voltar\">");
+        comProdutor.Should().MatchRegex($"<a href=\"/produtores/{_pedro}\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtor</a>");
+        semProdutor.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>")
+            .And.Contain("aria-label=\"Voltar para Produtores\"");
+        produtorQueNaoVale.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>");
         naoEncontrada.Should().Contain("Atividade não encontrada.")
-            .And.MatchRegex($"<a href=\"/produtores\\?produtor={_pedro}\" class=\"aj-voltar\">");
+            .And.MatchRegex($"<a href=\"/produtores/{_pedro}\\?mes=2026-10\" class=\"aj-voltar\">");
     }
 
     [Fact]

@@ -411,8 +411,8 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         // A ficha lê "de" e "produtor" do endereço: a navegação de teste começa nele.
         Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={produtor}");
         var ficha = Ficha();
-        // O voltar é o de Produtores: o endereço chegou à ficha.
-        ficha.Find("a.aj-voltar").GetAttribute("href").Should().Be($"/produtores?produtor={produtor}");
+        // O voltar é o da tela do produtor: o endereço chegou à ficha.
+        ficha.Find("a.aj-voltar").GetAttribute("href").Should().Be($"/produtores/{produtor}");
 
         Clicar(ficha, NaFaixa, "Excluir");
         Clicar(ficha, NaConfirmacao, "Confirmar exclusão");
@@ -622,11 +622,11 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     public void Vindo_de_produtores_os_links_de_acao_levam_a_origem_adiante()
     {
         Combinar(Detalhe(acoes: Acoes(editar: true, responsaveis: true, trocarRevisor: true, aprovar: true)));
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
 
         var ficha = Ficha();
 
-        var consulta = $"?de=produtores&produtor={ProdutorDeOrigem}";
+        var consulta = $"?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10";
         LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar{consulta}", $"/atividades/{Id}/devolver{consulta}"]);
     }
 
@@ -634,11 +634,26 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     public void Vindo_de_produtores_o_reabrir_leva_a_origem_adiante()
     {
         Combinar(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true)));
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
 
         var ficha = Ficha();
 
-        LinksDeAcao(ficha).Should().Contain($"/atividades/{Id}/reabrir?de=produtores&produtor={ProdutorDeOrigem}");
+        LinksDeAcao(ficha).Should().Contain($"/atividades/{Id}/reabrir?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
+    }
+
+    [Theory]
+    [InlineData("lixo")]
+    [InlineData("%3Cscript%3E")]
+    [InlineData("2026-10%26x%3D1")]
+    public void Vindo_de_produtores_mes_estranho_nao_segue_adiante(string mes)
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true)));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}&mes={mes}");
+
+        var ficha = Ficha();
+
+        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar?de=produtores&produtor={ProdutorDeOrigem}"]);
+        ficha.Find("a.aj-voltar").GetAttribute("href").Should().Be($"/produtores/{ProdutorDeOrigem}");
     }
 
     [Fact]

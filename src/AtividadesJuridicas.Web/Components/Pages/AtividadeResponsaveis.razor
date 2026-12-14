@@ -2,7 +2,8 @@
 @inject NavigationManager Navegacao
 
 @* O endereço antigo da tela de responsáveis: a escolha dos responsáveis e do revisor passou para o quadro da ficha da
-   atividade, e o endereço só leva a ela (com a origem de Produtores, se houver), substituindo a entrada no histórico. *@
+   atividade, e o endereço só leva a ela (com a origem de Produtores e o mês, se houver), substituindo a entrada no
+   histórico. *@
 
 @code {
     [Parameter] public Guid Id { get; set; }
@@ -10,9 +11,12 @@
     /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c>): segue adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
-    /// <summary>O produtor do painel de onde se veio (<c>?produtor=</c>).</summary>
+    /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>).</summary>
     [SupplyParameterFromQuery(Name = "produtor")] public string? Produtor { get; set; }
 
+    /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>), levado adiante para a ficha.</summary>
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
+
     protected override void OnInitialized() =>
-        Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor), replace: true);
+        Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor, Mes), replace: true);
 }

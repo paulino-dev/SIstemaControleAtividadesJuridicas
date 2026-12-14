@@ -30,12 +30,12 @@ public class AtividadeResponsaveisInterativosTests : TelaInterativa
     }
 
     [Fact]
-    public void Redireciona_com_a_origem_de_produtores()
+    public void Redireciona_com_a_origem_de_produtores_e_o_mes()
     {
-        Navegacao.NavigateTo($"/atividades/{Id}/responsaveis?de=produtores&produtor={Produtor}");
+        Navegacao.NavigateTo($"/atividades/{Id}/responsaveis?de=produtores&produtor={Produtor}&mes=2026-10");
 
         Desenhar<AtividadeResponsaveis>(p => p.Add(x => x.Id, Id));
 
-        Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=produtores&produtor={Produtor}");
+        Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=produtores&produtor={Produtor}&mes=2026-10");
     }
 }

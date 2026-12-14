@@ -28,12 +28,12 @@ public class AtividadeResponsaveisWebTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Endereco_antigo_vindo_de_produtores_leva_a_origem_adiante()
+    public async Task Endereco_antigo_vindo_de_produtores_leva_a_origem_e_o_mes_adiante()
     {
         var resposta = await (await _app.ClienteAutenticadoAsync())
-            .GetAsync($"/atividades/{Atividade}/responsaveis?de=produtores&produtor={Produtor}");
+            .GetAsync($"/atividades/{Atividade}/responsaveis?de=produtores&produtor={Produtor}&mes=2026-10");
 
         resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        resposta.Headers.Location!.OriginalString.Should().EndWith($"/atividades/{Atividade}?de=produtores&produtor={Produtor}");
+        resposta.Headers.Location!.OriginalString.Should().EndWith($"/atividades/{Atividade}?de=produtores&produtor={Produtor}&mes=2026-10");
     }
 }

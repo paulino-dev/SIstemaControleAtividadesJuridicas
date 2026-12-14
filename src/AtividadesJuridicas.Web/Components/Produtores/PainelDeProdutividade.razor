@@ -1,23 +1,26 @@
-@inject IDespachante Despachante
 @inject FusoDoEscritorio Fuso
 
-<div class="aj-tablet-mobile">
-    <div class="aj-linha-filtros aj-linha-filtros--empilha">
-        @SeletorDoProdutor
-        <label class="aj-campo-filtro"><span>Mês</span>@SeletorDoMes</label>
+@* O painel só mostra: a tela do produtor faz a consulta e decide o mês (o do endereço). *@
+<div class="aj-so-mobile">
+    <div class="aj-linha-filtros">
+        <label class="aj-campo-filtro"><span>Mês</span>@SeletorDoMes("mes-mobile")</label>
     </div>
 </div>
 
 @* Todo texto que os testes procuram sai de uma única expressão: texto fixo junto de expressão pode vir separado. *@
-<section class="aj-painel aj-painel--principal aj-lado-a-lado__painel">
+<section class="aj-painel">
     <div class="aj-painel__cabecalho">
-        <h2>@RotulosDeProdutividade.Titulo(ProdutorNome)</h2>
-        <div class="aj-so-desktop"><label class="aj-campo-filtro"><span>Mês</span>@SeletorDoMes</label></div>
+        <h2>Produtividade</h2>
+        @* O grupo dos controles do cabeçalho: o Mês do desktop e do tablet (no celular ele fica acima do painel) e, com a
+           exportação (#8), os links de PDF e Excel, fora do aj-desktop-tablet. *@
+        <div class="aj-painel__botoes aj-painel__botoes--centralizados">
+            <div class="aj-desktop-tablet"><label class="aj-campo-filtro"><span>Mês</span>@SeletorDoMes("mes-desktop")</label></div>
+        </div>
     </div>
 
     @* Falha na consulta não é "nenhuma atividade": mostra o erro no lugar dos números. *@
-    <EstadoDaLista Erro="@_erro" Carregando="@(_produtividade is null)" TextoDeVazio="Nenhuma atividade." TentarDeNovo="TentarDeNovoAsync">
-        @if (_produtividade is { } p)
+    <EstadoDaLista Erro="@Erro" Carregando="@(Produtividade is null)" TextoDeVazio="Nenhuma atividade." TentarDeNovo="TentarDeNovoAsync">
+        @if (Produtividade is { } p)
         {
             <div class="aj-blocos">
                 @foreach (var grupo in p.Grupos)
@@ -71,105 +74,57 @@
 @code {
     [Parameter, EditorRequired] public Guid ProdutorId { get; set; }
 
-    [Parameter, EditorRequired] public string ProdutorNome { get; set; } = string.Empty;
+    /// <summary>Os números do mês. Nulo enquanto a consulta corre ou depois de uma falha.</summary>
+    [Parameter] public ProdutividadeDoProdutor? Produtividade { get; set; }
 
-    /// <summary>Avisado quando a consulta responde acesso negado: a página decide o que mostrar.</summary>
-    [Parameter] public EventCallback OnAcessoEncerrado { get; set; }
+    /// <summary>O mês em exibição (o primeiro dia dele).</summary>
+    [Parameter, EditorRequired] public DateOnly Mes { get; set; }
 
-    /// <summary>O campo "Produtor" da página, para a linha de filtros do tablet e do mobile.</summary>
-    [Parameter] public RenderFragment? SeletorDoProdutor { get; set; }
+    /// <summary>Consulta em curso: os seletores ficam desabilitados.</summary>
+    [Parameter] public bool Carregando { get; set; }
 
-    private bool _carregando;
-    private int _geracao;
-    private string? _erro;
-    private DateOnly _mes;
+    /// <summary>A falha da consulta do mês, no lugar dos números.</summary>
+    [Parameter] public string? Erro { get; set; }
+
+    [Parameter] public EventCallback TentarDeNovo { get; set; }
+
+    /// <summary>Um mês que o seletor ofereceu foi escolhido: a tela troca o endereço e consulta.</summary>
+    [Parameter] public EventCallback<DateOnly> AoEscolherMes { get; set; }
+
     private IReadOnlyList<DateOnly> _meses = [];
-    private ProdutividadeDoProdutor? _produtividade;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnParametersSet()
     {
-        // Abre no mês corrente. Os meses anteriores entram no seletor quando a consulta diz desde quando há histórico.
-        _mes = RotulosDeProdutividade.MesDe(Hoje());
-        _meses = [_mes];
-        await CarregarAsync();
+        // Do mês corrente até o da primeira conclusão; o mês em exibição nunca sai da lista, nem quando é mais antigo.
+        var maisAntigo = Produtividade?.PrimeiraConclusaoEm is { } primeira ? RotulosDeProdutividade.MesDe(Fuso, primeira) : Mes;
+        _meses = RotulosDeProdutividade.Lista(Hoje(), maisAntigo < Mes ? maisAntigo : Mes);
     }
 
     /// <summary>O dia de hoje no fuso do escritório.</summary>
     private DateOnly Hoje() => DateOnly.FromDateTime(Fuso.ParaLocal(DateTime.UtcNow));
 
-    private async Task MudarMesAsync(ChangeEventArgs e)
+    private async Task EscolherAsync(ChangeEventArgs e)
     {
         // Só vale um mês que o seletor ofereceu.
-        if (_carregando || !RotulosDeProdutividade.TentarLer(e.Value as string, out var mes) || !_meses.Contains(mes)) return;
+        if (Carregando || !RotulosDeProdutividade.TentarLer(e.Value as string, out var mes) || !_meses.Contains(mes)) return;
 
-        _mes = mes;
-        // Os números na tela não têm outro rótulo de mês além do seletor: os do mês anterior saem antes da consulta.
-        _produtividade = null;
-        _erro = null;
-        await CarregarAsync();
+        await AoEscolherMes.InvokeAsync(mes);
     }
 
-    private Task TentarDeNovoAsync() => _carregando ? Task.CompletedTask : CarregarAsync();
+    private Task TentarDeNovoAsync() => TentarDeNovo.InvokeAsync();
 
-    private async Task CarregarAsync()
-    {
-        // Uma resposta que chega depois de outra consulta mais nova é descartada.
-        var geracao = ++_geracao;
-        var mes = _mes;
-        _carregando = true;
-        try
-        {
-            var (deUtc, ateUtc) = RotulosDeProdutividade.Intervalo(Fuso, mes);
-            var resultado = await Despachante.EnviarAsync(new ObterProdutividadeDoProdutor(ProdutorId, deUtc, ateUtc));
-            if (geracao != _geracao) return;
-
-            if (resultado.Erro == TipoErro.AcessoNegado)
-            {
-                await EncerrarAcessoAsync();
-                return;
-            }
-
-            if (resultado.Valor is not { } produtividade)
-            {
-                // Números antigos não ficam na tela depois de uma falha.
-                _produtividade = null;
-                _erro = resultado.Mensagem ?? "Não foi possível consultar a produtividade.";
-                return;
-            }
-
-            _erro = null;
-            _produtividade = produtividade;
-
-            // O seletor vai do mês corrente até o da primeira conclusão; o mês em exibição nunca sai dele.
-            var maisAntigo = produtividade.PrimeiraConclusaoEm is { } primeira
-                ? RotulosDeProdutividade.MesDe(Fuso, primeira)
-                : mes;
-            _meses = RotulosDeProdutividade.Lista(Hoje(), maisAntigo < mes ? maisAntigo : mes);
-        }
-        finally
-        {
-            if (geracao == _geracao) _carregando = false;
-        }
-    }
-
-    /// <summary>A ficha da atividade, que volta a este painel (o mês volta ao corrente: ele não está no endereço).</summary>
-    private string Ficha(Guid atividadeId) => $"/atividades/{atividadeId}?de=produtores&produtor={ProdutorId}";
+    /// <summary>A ficha da atividade, que volta à tela do produtor no mês em exibição.</summary>
+    private string Ficha(Guid atividadeId) =>
+        OrigemDaAtividade.Ficha(atividadeId, "produtores", ProdutorId.ToString(), RotulosDeProdutividade.Chave(Mes));
 
     private string Detalhe(AtividadeRealizada atividade) =>
         $"{atividade.ClienteNome ?? "Sem cliente"} · concluída em {Fuso.Formatar(atividade.ConcluidaEm)}";
 
-    /// <summary>O mesmo controle no cabeçalho do painel (desktop) e na linha de filtros (tablet e mobile).</summary>
-    private RenderFragment SeletorDoMes => @<select class="aj-campo-filtro__controle" value="@RotulosDeProdutividade.Chave(_mes)" disabled="@_carregando" @onchange="MudarMesAsync">
+    /// <summary>O mesmo controle no cabeçalho do painel (desktop e tablet) e acima dele (celular).</summary>
+    private RenderFragment SeletorDoMes(string id) => @<select id="@id" class="aj-campo-filtro__controle" value="@RotulosDeProdutividade.Chave(Mes)" disabled="@Carregando" @onchange="EscolherAsync">
         @foreach (var mes in _meses)
         {
             <option value="@RotulosDeProdutividade.Chave(mes)">@RotulosDeProdutividade.Mes(mes)</option>
         }
     </select>;
-
-    private async Task EncerrarAcessoAsync()
-    {
-        _produtividade = null;
-        _erro = null;
-        await OnAcessoEncerrado.InvokeAsync();
-    }
 }

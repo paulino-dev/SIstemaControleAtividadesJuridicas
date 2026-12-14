@@ -52,7 +52,8 @@ public sealed class ObterProdutividadeDoProdutorManipulador(
             .ToList();
 
         return Resultado<ProdutividadeDoProdutor>.Ok(new ProdutividadeDoProdutor(
-            produtor.Id, produtor.Nome, grupos, await atividades.ObterPrimeiraConclusaoAsync(produtor.Id, ct)));
+            produtor.Id, produtor.Nome, perfil.Nome, produtor.NumeroOab, produtor.Ativo, grupos,
+            await atividades.ObterPrimeiraConclusaoAsync(produtor.Id, ct)));
     }
 
     private static Resultado<ProdutividadeDoProdutor> Falha(TipoErro erro, string mensagem) =>

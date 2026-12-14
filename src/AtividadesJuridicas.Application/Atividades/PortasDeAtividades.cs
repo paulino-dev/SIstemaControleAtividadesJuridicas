@@ -73,11 +73,14 @@ public sealed record GrupoDeComplexidade(int Complexidade, IReadOnlyList<Ativida
 }
 
 /// <summary>
+/// <paramref name="PerfilNome"/>, <paramref name="NumeroOab"/> e <paramref name="Ativo"/>: o produtor como está hoje,
+/// para o cabeçalho da tela dele (a tela não lista os usuários).
 /// <paramref name="Grupos"/>: um por complexidade, em ordem, sempre presentes mesmo vazios.
 /// <paramref name="PrimeiraConclusaoEm"/>: a conclusão mais antiga entre as atividades hoje concluídas do produtor.
 /// </summary>
 public sealed record ProdutividadeDoProdutor(
-    Guid ProdutorId, string ProdutorNome, IReadOnlyList<GrupoDeComplexidade> Grupos, DateTime? PrimeiraConclusaoEm)
+    Guid ProdutorId, string ProdutorNome, string PerfilNome, string? NumeroOab, bool Ativo,
+    IReadOnlyList<GrupoDeComplexidade> Grupos, DateTime? PrimeiraConclusaoEm)
 {
     public int Total => Grupos.Sum(g => g.Total);
 }
