@@ -18,13 +18,63 @@ public class ProcessoFichaInterativaTests : TelaInterativa
         null, "Maceió", "Paulo Mendes", null, 84000m, null,
         [new ClienteDoProcessoDetalhe(Guid.NewGuid(), "Transportes Litoral Ltda.", "11.222.333/0001-81", PoloProcessual.Passivo, true)]);
 
-    private IRenderedComponent<ProcessoFicha> Ficha()
+    private static ConsultaDoProcessoDetalhe Consulta(string texto) => new(Guid.NewGuid(),
+        new DateTime(2026, 12, 12, 12, 40, 0, DateTimeKind.Utc), null, texto, Guid.NewGuid(), "Ana Souza",
+        new DateTime(2026, 12, 12, 12, 40, 0, DateTimeKind.Utc), 1, "Ana Souza",
+        new DateTime(2026, 12, 12, 12, 40, 0, DateTimeKind.Utc), true);
+
+    private IRenderedComponent<ProcessoFicha> Ficha(UsuarioAutenticado? ator = null, ProcessoDetalhe? processo = null)
     {
         Despachante
-            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
-            .Responde<ObterProcesso, Resultado<ProcessoDetalhe>>(Resultado<ProcessoDetalhe>.Ok(Processo()))
-            .Responde<AlterarStatusProcesso, Resultado>(Resultado.Ok());
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(ator ?? AtorDaDiretoria)
+            .Responde<ObterProcesso, Resultado<ProcessoDetalhe>>(Resultado<ProcessoDetalhe>.Ok(processo ?? Processo()))
+            .Responde<AlterarStatusProcesso, Resultado>(Resultado.Ok())
+            .Responde<ListarConsultasDoProcesso, Resultado<ConsultasDoProcesso>>(Resultado<ConsultasDoProcesso>.Ok(
+                new ConsultasDoProcesso([Consulta("Concluso para sentença."), Consulta("Sem movimentação.")], 2)));
         return Desenhar<ProcessoFicha>(p => p.Add(f => f.Id, Id));
+    }
+
+    [Fact]
+    public void Painel_de_consultas_aparece_uma_vez_so()
+    {
+        var ficha = Ficha();
+
+        var titulos = ficha.FindAll("section h2").Where(h => h.TextContent == "Consultas e atualizações").ToList();
+        titulos.Should().ContainSingle();
+        titulos[0].Closest("#consultas-do-processo").Should().NotBeNull();
+        ficha.FindAll("li.aj-consulta").Should().HaveCount(2);
+        Despachante.Recebidas.OfType<ListarConsultasDoProcesso>().Should().ContainSingle()
+            .Which.Should().Be(new ListarConsultasDoProcesso(Id));
+    }
+
+    [Fact]
+    public void Aba_Consultas_do_celular_mostra_a_contagem()
+    {
+        var ficha = Ficha();
+
+        var abas = ficha.FindAll("[role=tablist] button[role=tab]");
+        abas.Select(a => a.ChildNodes[0].TextContent).Should().Equal("Dados", "Clientes", "Consultas", "Situação");
+        abas[2].QuerySelector(".aj-abas__contador")!.TextContent.Should().Be("2");
+    }
+
+    [Fact]
+    public void Producao_tem_a_aba_Consultas_sem_a_Situacao()
+    {
+        var ficha = Ficha(AtorDaProducao);
+
+        ficha.FindAll("[role=tablist] button[role=tab]").Select(a => a.ChildNodes[0].TextContent)
+            .Should().Equal("Dados", "Clientes", "Consultas");
+        ficha.FindAll("section h2").Should().Contain(h => h.TextContent == "Consultas e atualizações");
+    }
+
+    [Fact]
+    public void Ordem_dos_paineis_no_tablet()
+    {
+        var ficha = Ficha(processo: Processo() with { Observacoes = "Cliente prefere contato por e-mail." });
+
+        // Fora dos blocos só do desktop, a ordem dos painéis (o cabeçalho não conta) é a da pilha do tablet.
+        ficha.FindAll("section.aj-painel > h2").Where(h => h.Closest(".aj-so-desktop") is null).Select(h => h.TextContent).Should()
+            .Equal("Dados", "Clientes do processo", "Observações", "Consultas e atualizações", "Situação");
     }
 
     [Fact]
@@ -93,7 +143,7 @@ public class ProcessoFichaInterativaTests : TelaInterativa
 
         // A aba Dados mostra dois invólucros: Dados e Observações (que no tablet vem depois de Clientes).
         AbasInterativasTests.CadaAbaApontaParaOsPaineisDela(ficha,
-            "dados-do-processo observacoes-do-processo", "clientes-do-processo", "situacao-do-processo");
+            "dados-do-processo observacoes-do-processo", "clientes-do-processo", "consultas-do-processo", "situacao-do-processo");
     }
 
     [Fact]

@@ -46,7 +46,8 @@ public class ProcessoFichaWebTests(BancoFixture banco) : IAsyncLifetime
             .And.Contain("<span class=\"aj-ajuda\">1234567-85.2024.8.02.0001 · Ativo</span>")
             .And.Contain("<h1>Processo</h1>");
         var desktop = BlocoDeVisao.De(html, "aj-so-desktop");
-        desktop.Should().MatchRegex("(?s)<div class=\"aj-lado-a-lado aj-lado-a-lado--ficha\">\\s*<div class=\"aj-lado-a-lado__lista aj-pilha\">\\s*<section class=\"aj-painel\">\\s*<h2>Clientes do processo</h2>")
+        html.Should().MatchRegex("(?s)<div class=\"aj-lado-a-lado aj-lado-a-lado--painel-primeiro aj-lado-a-lado--ficha\">\\s*<div class=\"aj-so-desktop\">\\s*<div class=\"aj-lado-a-lado__painel aj-pilha\">\\s*<section class=\"aj-painel\">\\s*<h2>Dados</h2>");
+        desktop.Should().MatchRegex("(?s)<section class=\"aj-painel\">\\s*<h2>Clientes do processo</h2>\\s*<div class=\"aj-tabela-caixa aj-tabela-caixa--plana\">")
             .And.MatchRegex($"(?s)<td class=\"aj-tabela__principal\">Maria Silva</td>\\s*<td class=\"aj-tabela__data\">529.982.247-25</td>\\s*<td>Passivo</td>\\s*<td class=\"aj-tabela__acao\"><a href=\"/clientes/{_maria}\"")
             .And.Contain("<div><dt>Valor da causa</dt><dd>R$ 84.000,00</dd></div>")
             .And.MatchRegex("(?s)<h2>Situação</h2>\\s*<span class=\"aj-ajuda\">Situação atual: <strong>Ativo</strong></span>\\s*<form class=\"aj-campo-com-botao\"")
@@ -55,7 +56,7 @@ public class ProcessoFichaWebTests(BancoFixture banco) : IAsyncLifetime
         tabletEMobile.Should().MatchRegex($"<a href=\"/clientes/{_maria}\" class=\"aj-linha aj-linha--link\">")
             .And.Contain("<span class=\"aj-ajuda\">CPF 529.982.247-25 · polo passivo</span>");
         BlocoDeVisao.De(html, "aj-so-mobile").Should()
-            .MatchRegex("(?s)aria-label=\"Assuntos do processo\".*?>Dados</button>.*?>Clientes<span class=\"aj-abas__contador\">1</span></button>.*?>Situação</button>")
+            .MatchRegex("(?s)aria-label=\"Assuntos do processo\".*?>Dados</button>.*?>Clientes<span class=\"aj-abas__contador\">1</span></button>.*?>Consultas<span class=\"aj-abas__contador\">0</span></button>.*?>Situação</button>")
             .And.MatchRegex("(?s)<div class=\"aj-acoes aj-acoes--fixa\">\\s*<button type=\"button\" class=\"aj-botao aj-botao--secundario\"[^>]*>Alterar situação</button>");
     }
 
@@ -69,6 +70,21 @@ public class ProcessoFichaWebTests(BancoFixture banco) : IAsyncLifetime
         html.Should().Contain("<h2>Clientes do processo</h2>").And.Contain("<h2>Dados</h2>");
         html.Should().NotContain("/editar").And.NotContain("<h2>Situação</h2>").And.NotContain("Alterar situação")
             .And.NotContain("aj-acoes--fixa").And.NotContain("Seu acesso foi encerrado");
+    }
+
+    [Fact]
+    public async Task Producao_ve_o_painel_de_consultas()
+    {
+        var pedro = await _app.CriarPedroAsync();
+        var registrada = await _app.ExecutarAsync(pedro, new RegistrarConsultaDoProcesso(
+            _processo, DateTime.UtcNow.AddHours(-1), null, "Concluso para sentença."));
+        registrada.Sucesso.Should().BeTrue(registrada.Mensagem);
+
+        var html = await PaginaAsync($"/processos/{_processo}", comoPedro: true);
+
+        html.Should().MatchRegex("(?s)<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"consultas-do-processo\">\\s*<section class=\"aj-painel aj-painel--ficha\">\\s*<h2>Consultas e atualizações</h2>")
+            .And.Contain("Concluso para sentença.").And.Contain("Pedro Produção");
+        BlocoDeVisao.De(html, "aj-so-mobile").Should().MatchRegex("(?s)>Clientes<span class=\"aj-abas__contador\">1</span></button>.*?>Consultas<span class=\"aj-abas__contador\">1</span></button>");
     }
 
     [Fact]
