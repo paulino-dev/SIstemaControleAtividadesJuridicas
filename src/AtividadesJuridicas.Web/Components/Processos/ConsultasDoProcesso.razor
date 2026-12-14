@@ -1,0 +1,471 @@
+@inject IDespachante Despachante
+@inject FusoDoEscritorio Fuso
+
+@* O painel "Consultas e atualizações" da ficha do processo: o andamento que alguém do escritório encontrou ao consultar
+   o processo no tribunal. A ficha o desenha uma vez só (coluna do desktop, pilha do tablet, aba do celular). Registro e
+   correção usam o mesmo formulário, um de cada vez; a correção ocupa o lugar da consulta. *@
+<section class="aj-painel aj-painel--ficha">
+    <h2>Consultas e atualizações</h2>
+
+    @if (_mensagem is not null)
+    {
+        <Aviso @key="_versaoDoAviso" Tipo="@_tipoDoAviso" Revelar="true">@_mensagem</Aviso>
+    }
+
+    @if (_acessoEncerrado)
+    {
+        @* A página foi avisada; se ela não retirar o painel, ele não finge uma lista vazia. *@
+        <Aviso Tipo="TipoDeAviso.Erro">Você não tem mais acesso a este processo.</Aviso>
+    }
+    else if (_naoEncontrado)
+    {
+        <div class="aj-estado-lista"><strong>@_mensagemNaoEncontrado</strong></div>
+    }
+    else
+    {
+        @if (_carregado)
+        {
+            <div class="aj-painel__botoes">
+                <button type="button" class="aj-botao aj-botao--secundario" disabled="@(_form is not null || _enviando)" @onclick="AbrirRegistro">Registrar consulta</button>
+            </div>
+            @if (_form is { ConsultaId: null } registro)
+            {
+                @Formulario(registro)
+            }
+        }
+
+        @* Falha na leitura nunca é apresentada como "nenhuma consulta": o EstadoDaLista mostra o erro primeiro. *@
+        <EstadoDaLista Erro="@_erroDaLista" Carregando="@(!_carregado)" Vazio="@(_consultas.Count == 0)"
+                       TextoDeVazio="Nenhuma consulta registrada." TentarDeNovo="TentarDeNovoAsync">
+            <ul class="aj-comentarios">
+                @foreach (var consulta in _consultas)
+                {
+                    <li class="aj-comentario aj-consulta" @key="consulta.Id">
+                        @if (_form is { } correcao && correcao.ConsultaId == consulta.Id)
+                        {
+                            @if (correcao.AtualNoConflito is { } atual)
+                            {
+                                @* No conflito, a versão vigente fica à vista, só leitura, acima do que a pessoa digitou. *@
+                                <div class="aj-consulta__atual">@Corpo(atual, comAcoes: false)</div>
+                            }
+                            @Formulario(correcao)
+                        }
+                        else
+                        {
+                            @Corpo(consulta, comAcoes: true)
+                        }
+
+                        @if (_versoes.TryGetValue(consulta.Id, out var versoes))
+                        {
+                            @Versoes(consulta.Id, versoes)
+                        }
+                    </li>
+                }
+            </ul>
+            @if (!_todas && _total > _consultas.Count)
+            {
+                <div class="aj-painel__botoes">
+                    <button type="button" class="aj-botao aj-botao--fantasma" disabled="@_enviando" @onclick="MostrarTodasAsync">Mostrar todas (@_total)</button>
+                </div>
+            }
+        </EstadoDaLista>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ProcessoId { get; set; }
+
+    /// <summary>O total de consultas do processo, a cada leitura bem-sucedida (o contador da aba "Consultas").</summary>
+    [Parameter] public EventCallback<int> AoContar { get; set; }
+
+    /// <summary>Avisado quando um caso de uso responde acesso negado: a página decide o que mostrar.</summary>
+    [Parameter] public EventCallback OnAcessoEncerrado { get; set; }
+
+    /// <summary>Avisado quando o processo não existe mais: a página recarrega o registro.</summary>
+    [Parameter] public EventCallback OnProcessoNaoEncontrado { get; set; }
+
+    private const string FalhaNaLista = "Não foi possível carregar as consultas do processo.";
+
+    private bool _carregado;
+    private bool _naoEncontrado;
+    private bool _acessoEncerrado;
+    private bool _enviando;
+    private bool _todas;
+    private string? _mensagem;
+    private TipoDeAviso _tipoDoAviso;
+    private string? _mensagemNaoEncontrado;
+    private string? _erroDaLista;
+    private int _total;
+    private IReadOnlyList<ConsultaDoProcessoDetalhe> _consultas = [];
+
+    // O formulário aberto (registro ou correção); só um por vez.
+    private FormularioDaConsulta? _form;
+
+    // As versões anteriores abertas, por consulta.
+    private readonly Dictionary<Guid, VersoesAbertas> _versoes = [];
+
+    // A geração do aviso de resultado: cada mensagem nova recria o Aviso (a chave muda), que se revela de novo.
+    private int _versaoDoAviso;
+
+    private sealed class FormularioDaConsulta
+    {
+        /// <summary>A consulta em correção; nulo no registro.</summary>
+        public Guid? ConsultaId { get; init; }
+
+        /// <summary>A versão que a pessoa viu ao abrir a correção; só muda com "Salvar por cima".</summary>
+        public int NumeroDaVersaoVista { get; set; }
+
+        public DateOnly? Data { get; set; }
+        public TimeOnly? Hora { get; set; }
+        public DateOnly? UltimaMovimentacao { get; set; }
+        public string Texto { get; set; } = string.Empty;
+
+        /// <summary>A versão vigente mostrada depois de um conflito; enquanto houver, os botões são os do conflito.</summary>
+        public ConsultaDoProcessoDetalhe? AtualNoConflito { get; set; }
+    }
+
+    private sealed class VersoesAbertas
+    {
+        public IReadOnlyList<VersaoDaConsultaDetalhe>? Itens { get; set; }
+        public bool Falhou { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarAsync();
+        _carregado = true;
+    }
+
+    /// <summary>Lê a lista (as 10 mais recentes ou todas); devolve se o painel ficou mostrando dados atuais.</summary>
+    private async Task<bool> CarregarAsync()
+    {
+        var resultado = await Despachante.EnviarAsync(new ListarConsultasDoProcesso(ProcessoId, _todas));
+        if (await EncerradoAsync(resultado)) return false;
+
+        if (resultado.Valor is { } lista)
+        {
+            _consultas = lista.Itens;
+            _total = lista.Total;
+            _erroDaLista = null;
+            await AoContar.InvokeAsync(lista.Total);
+            return true;
+        }
+
+        _consultas = [];
+        _erroDaLista = FalhaNaLista;
+        return false;
+    }
+
+    /// <summary>Acesso negado avisa a página; "não encontrado" (o processo sumiu) troca o painel pela mensagem.</summary>
+    private async Task<bool> EncerradoAsync(Resultado resultado)
+    {
+        if (resultado.Erro == TipoErro.NaoEncontrado)
+        {
+            _naoEncontrado = true;
+            _mensagemNaoEncontrado = resultado.Mensagem;
+            _consultas = [];
+            _erroDaLista = null;
+            _form = null;
+            await OnProcessoNaoEncontrado.InvokeAsync();
+            return true;
+        }
+
+        return await AcessoEncerradoAsync(resultado);
+    }
+
+    private async Task<bool> AcessoEncerradoAsync(Resultado resultado)
+    {
+        if (resultado.Erro != TipoErro.AcessoNegado) return false;
+
+        _consultas = [];
+        _erroDaLista = null;
+        _form = null;
+        _acessoEncerrado = true;
+        await OnAcessoEncerrado.InvokeAsync();
+        return true;
+    }
+
+    private async Task TentarDeNovoAsync()
+    {
+        if (_enviando) return;
+
+        _enviando = true;
+        _mensagem = null;
+        try
+        {
+            await CarregarAsync();
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    private async Task MostrarTodasAsync()
+    {
+        if (_enviando) return;
+
+        _enviando = true;
+        try
+        {
+            _todas = true;
+            await CarregarAsync();
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    private void AbrirRegistro()
+    {
+        if (_form is not null || _enviando) return;
+
+        // O momento atual no fuso do escritório, na precisão do minuto.
+        var agora = Fuso.ParaLocal(DateTime.UtcNow);
+        _form = new FormularioDaConsulta
+        {
+            Data = DateOnly.FromDateTime(agora),
+            Hora = new TimeOnly(agora.Hour, agora.Minute),
+        };
+        _mensagem = null;
+    }
+
+    private void AbrirCorrecao(ConsultaDoProcessoDetalhe consulta)
+    {
+        if (_form is not null || _enviando) return;
+
+        var local = Fuso.ParaLocal(consulta.ConsultadaEm);
+        _form = new FormularioDaConsulta
+        {
+            ConsultaId = consulta.Id,
+            NumeroDaVersaoVista = consulta.NumeroDaVersao,
+            Data = DateOnly.FromDateTime(local),
+            Hora = new TimeOnly(local.Hour, local.Minute),
+            UltimaMovimentacao = consulta.UltimaMovimentacaoEm,
+            Texto = consulta.Texto,
+        };
+        _mensagem = null;
+    }
+
+    private void Fechar()
+    {
+        if (_enviando) return;
+        _form = null;
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_enviando || _form is not { } form) return;
+
+        // A tela não envia sem data ou sem hora: o servidor nem saberia o que a pessoa quis dizer.
+        if (form.Data is not { } data || form.Hora is not { } hora)
+        {
+            Avisar("Informe a data e a hora da consulta.", TipoDeAviso.Erro);
+            return;
+        }
+
+        var consultadaEm = Fuso.ParaUtc(data.ToDateTime(hora));
+        _enviando = true;
+        _mensagem = null;
+        try
+        {
+            if (form.ConsultaId is { } consultaId) await CorrigirAsync(form, consultaId, consultadaEm);
+            else await RegistrarAsync(form, consultadaEm);
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    private async Task SalvarPorCimaAsync()
+    {
+        if (_enviando || _form?.AtualNoConflito is not { } atual) return;
+
+        // A pessoa viu a versão vigente e decidiu manter a sua: a correção vale sobre essa versão.
+        _form.NumeroDaVersaoVista = atual.NumeroDaVersao;
+        await SalvarAsync();
+    }
+
+    private async Task RegistrarAsync(FormularioDaConsulta form, DateTime consultadaEm)
+    {
+        var resultado = await Despachante.EnviarAsync(
+            new RegistrarConsultaDoProcesso(ProcessoId, consultadaEm, form.UltimaMovimentacao, form.Texto));
+        if (await EncerradoAsync(resultado)) return;
+
+        if (!resultado.Sucesso)
+        {
+            Avisar(resultado.Mensagem ?? "Não foi possível registrar a consulta.", TipoDeAviso.Erro);
+            return;
+        }
+
+        if (ReferenceEquals(_form, form)) _form = null;
+
+        var atualizada = await CarregarAsync();
+        if (_naoEncontrado || _acessoEncerrado) return;
+
+        if (atualizada) Avisar("Consulta registrada.", TipoDeAviso.Sucesso);
+        else Avisar("Consulta registrada, mas não foi possível atualizar a lista.", TipoDeAviso.Erro);
+    }
+
+    private async Task CorrigirAsync(FormularioDaConsulta form, Guid consultaId, DateTime consultadaEm)
+    {
+        var resultado = await Despachante.EnviarAsync(new CorrigirConsultaDoProcesso(
+            consultaId, form.NumeroDaVersaoVista, consultadaEm, form.UltimaMovimentacao, form.Texto));
+
+        if (resultado.Erro == TipoErro.Conflito)
+        {
+            await ConflitoAsync(form, consultaId, resultado.Mensagem);
+            return;
+        }
+
+        if (await EncerradoAsync(resultado)) return;
+
+        if (!resultado.Sucesso)
+        {
+            Avisar(resultado.Mensagem ?? "Não foi possível corrigir a consulta.", TipoDeAviso.Erro);
+            return;
+        }
+
+        if (ReferenceEquals(_form, form)) _form = null;
+
+        if (!resultado.Valor)
+        {
+            Avisar("Nada foi alterado.", TipoDeAviso.Sucesso);
+            return;
+        }
+
+        var atualizada = await CarregarAsync();
+        if (_naoEncontrado || _acessoEncerrado) return;
+
+        // As versões abertas desta consulta ganharam uma versão: são relidas e continuam abertas.
+        if (_versoes.ContainsKey(consultaId)) await CarregarVersoesAsync(consultaId);
+        if (_naoEncontrado || _acessoEncerrado) return;
+
+        if (atualizada) Avisar("Consulta corrigida.", TipoDeAviso.Sucesso);
+        else Avisar("Consulta corrigida, mas não foi possível atualizar a lista.", TipoDeAviso.Erro);
+    }
+
+    /// <summary>
+    /// Outra pessoa corrigiu antes: relê a lista e mostra a versão vigente acima do formulário, que fica com o que a
+    /// pessoa digitou. Se a consulta saiu das 10 mais recentes, a lista passa a mostrar todas para que ela apareça.
+    /// </summary>
+    private async Task ConflitoAsync(FormularioDaConsulta form, Guid consultaId, string? mensagem)
+    {
+        var atualizada = await CarregarAsync();
+        if (_naoEncontrado || _acessoEncerrado) return;
+
+        if (atualizada && !_todas && _consultas.All(c => c.Id != consultaId))
+        {
+            _todas = true;
+            atualizada = await CarregarAsync();
+            if (_naoEncontrado || _acessoEncerrado) return;
+        }
+
+        if (atualizada) form.AtualNoConflito = _consultas.FirstOrDefault(c => c.Id == consultaId);
+        Avisar(mensagem ?? ConsultasDoProcessoOpcoes.Alterada, TipoDeAviso.Atencao);
+    }
+
+    private async Task AlternarVersoesAsync(Guid consultaId)
+    {
+        if (_versoes.Remove(consultaId)) return;
+
+        _versoes[consultaId] = new VersoesAbertas();
+        await CarregarVersoesAsync(consultaId);
+    }
+
+    private async Task CarregarVersoesAsync(Guid consultaId)
+    {
+        var resultado = await Despachante.EnviarAsync(new ListarVersoesDaConsulta(consultaId));
+        if (await AcessoEncerradoAsync(resultado)) return;
+
+        // Fechadas enquanto a leitura corria: nada a mostrar.
+        if (!_versoes.TryGetValue(consultaId, out var abertas)) return;
+
+        abertas.Itens = resultado.Valor;
+        abertas.Falhou = resultado.Valor is null;
+    }
+
+    private void Avisar(string mensagem, TipoDeAviso tipo)
+    {
+        _mensagem = mensagem;
+        _tipoDoAviso = tipo;
+        _versaoDoAviso++;
+    }
+
+    // "Registrada em" só quando o registro e a consulta diferem, comparados ao minuto no fuso do escritório.
+    private bool RegistradaEmOutroMomento(ConsultaDoProcessoDetalhe consulta) =>
+        Fuso.Formatar(consulta.RegistradaEm) != Fuso.Formatar(consulta.ConsultadaEm);
+
+    private RenderFragment Corpo(ConsultaDoProcessoDetalhe consulta, bool comAcoes) =>
+        @<div class="aj-comentario__balao">
+            <div class="aj-comentario__cabeca aj-consulta__cabeca"><strong>@Fuso.Formatar(consulta.ConsultadaEm)</strong><span>· @(consulta.AutorNome ?? "Autor não identificado")</span>@if (RegistradaEmOutroMomento(consulta))
+                {<span class="aj-comentario__data">· registrada em @Fuso.Formatar(consulta.RegistradaEm)</span>}@if (comAcoes && consulta.PodeCorrigir)
+                {<button type="button" class="aj-botao aj-botao--fantasma aj-botao--menor aj-botao--ao-fim" disabled="@(_form is not null || _enviando)" @onclick="() => AbrirCorrecao(consulta)">Corrigir</button>}</div>
+            @if (consulta.UltimaMovimentacaoEm is { } movimentacao)
+            {
+                <div class="aj-comentario__data aj-consulta__movimentacao">Última movimentação: @movimentacao.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</div>
+            }
+            <div class="aj-comentario__texto">@consulta.Texto</div>
+            @if (consulta.NumeroDaVersao > 1)
+            {
+                <div class="aj-consulta__correcao"><span class="aj-comentario__data">Corrigida em @Fuso.Formatar(consulta.VersaoEscritaEm) por @(consulta.VersaoEscritaPorNome ?? "autor não identificado")</span>@if (comAcoes)
+                    {<button type="button" class="aj-botao aj-botao--fantasma aj-botao--menor" aria-expanded="@(_versoes.ContainsKey(consulta.Id) ? "true" : "false")" @onclick="() => AlternarVersoesAsync(consulta.Id)">@(_versoes.ContainsKey(consulta.Id) ? "Ocultar versões anteriores" : $"Ver versões anteriores ({consulta.NumeroDaVersao - 1})")</button>}</div>
+            }
+        </div>;
+
+    private RenderFragment Versoes(Guid consultaId, VersoesAbertas versoes) =>
+        @<div class="aj-consulta__anteriores">
+            @if (versoes.Falhou)
+            {
+                <Aviso Tipo="TipoDeAviso.Erro">
+                    <ChildContent>Não foi possível carregar as versões anteriores.</ChildContent>
+                    <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="() => CarregarVersoesAsync(consultaId)">Tentar de novo</button></Acoes>
+                </Aviso>
+            }
+            else if (versoes.Itens is null)
+            {
+                <p class="aj-subtitulo" role="status">Carregando…</p>
+            }
+            else
+            {
+                <ol class="aj-consulta__versoes">
+                    @foreach (var versao in versoes.Itens)
+                    {
+                        <li @key="versao.Numero">
+                            <div class="aj-consulta__cabeca">Versão @versao.Numero · escrita por @(versao.EscritaPorNome ?? "autor não identificado") em @Fuso.Formatar(versao.EscritaEm)</div>
+                            <div class="aj-comentario__data">Consulta em @Fuso.Formatar(versao.ConsultadaEm)</div>
+                            @if (versao.UltimaMovimentacaoEm is { } movimentacao)
+                            {
+                                <div class="aj-comentario__data">Última movimentação: @movimentacao.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</div>
+                            }
+                            <div class="aj-comentario__texto">@versao.Texto</div>
+                        </li>
+                    }
+                </ol>
+            }
+        </div>;
+
+    private RenderFragment Formulario(FormularioDaConsulta form) =>
+        @<div class="aj-consulta__formulario">
+            <div class="aj-linha-de-campos">
+                <label class="aj-rotulo">Data da consulta<input type="date" class="aj-campo" name="data-da-consulta" required @bind="form.Data" disabled="@_enviando" /></label>
+                <label class="aj-rotulo">Hora da consulta<input type="time" class="aj-campo" name="hora-da-consulta" required @bind="form.Hora" @bind:format="HH:mm" disabled="@_enviando" /></label>
+                <label class="aj-rotulo">Última movimentação no tribunal<input type="date" class="aj-campo" name="ultima-movimentacao" @bind="form.UltimaMovimentacao" disabled="@_enviando" /></label>
+            </div>
+            <label class="aj-rotulo">Andamento encontrado<textarea class="aj-campo" name="andamento" rows="4" maxlength="@ProcessoConsulta.TamanhoMaximoTexto" @bind="form.Texto" @bind:event="oninput" disabled="@_enviando"></textarea></label>
+            <div class="aj-painel__acoes">
+                @if (form.AtualNoConflito is not null)
+                {
+                    <button type="button" class="aj-botao aj-botao--fantasma" disabled="@_enviando" @onclick="Fechar">Descartar minha correção</button>
+                    <button type="button" class="aj-botao aj-botao--primario" disabled="@_enviando" @onclick="SalvarPorCimaAsync">Salvar por cima</button>
+                }
+                else
+                {
+                    <button type="button" class="aj-botao aj-botao--fantasma" disabled="@_enviando" @onclick="Fechar">Cancelar</button>
+                    <button type="button" class="aj-botao aj-botao--primario" disabled="@_enviando" @onclick="SalvarAsync">@(form.ConsultaId is null ? "Registrar" : "Salvar correção")</button>
+                }
+            </div>
+        </div>;
+}
