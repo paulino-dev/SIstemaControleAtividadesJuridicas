@@ -1,0 +1,240 @@
+@using System.ComponentModel.DataAnnotations
+@inject IDespachante Despachante
+@inject NavigationManager Navegacao
+@inject Recados Recados
+@inject FusoDoEscritorio Fuso
+
+@* As telas de suspender, retomar, cancelar e reativar a atividade: o motivo e, ao retomar e ao reativar, a data de
+   entrega com que ela volta. As quatro páginas só passam o identificador da rota e qual das ações é. *@
+<PageTitle>@Titulo</PageTitle>
+
+<CabecalhoDeDetalhe Titulo="@Titulo" Subtitulo="@Subtitulo" VoltarPara="@Voltar" Origem="@Origem"
+                    RotuloDoVoltarNoMobile="@RotuloDoVoltarNoMobile" />
+
+<CargaDoFormulario Estado="_estado" Erro="@_erroDaConsulta" TextoNaoEncontrado="Atividade não encontrada." TentarDeNovo="CarregarAsync">
+    @if (!Permitida)
+    {
+        <Aviso Tipo="TipoDeAviso.Atencao">Esta atividade não permite mais essa ação.</Aviso>
+    }
+    else
+    {
+        @if (_mensagem is not null)
+        {
+            <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
+        }
+
+        @* A barra de voltar do mobile não tem subtítulo: o título da atividade vira a ajuda no topo. *@
+        <div class="aj-so-mobile">
+            <span class="aj-ajuda">@_detalhe!.Titulo</span>
+        </div>
+
+        <EditForm Model="_form" OnSubmit="EnviarAsync" FormName="@NomeDoFormulario" id="formulario-da-situacao" class="aj-painel aj-painel--principal aj-painel--medio">
+            <DataAnnotationsValidator />
+            @if (Volta)
+            {
+                <p class="aj-ajuda" id="volta-para">Volta para: @RotulosDeAtividade.Status(_detalhe!.SituacaoDeVolta ?? _detalhe.Status)</p>
+                <label class="aj-rotulo">Data de entrega<InputDate @bind-Value="_form.DataEntrega" disabled="@_enviando" class="aj-campo" /></label>
+                @if (DataPassada)
+                {
+                    <Aviso Tipo="TipoDeAviso.Atencao">Esta data já passou: a atividade volta atrasada.</Aviso>
+                }
+            }
+            <RotuloDeCampo Texto="@RotuloDoMotivo" Para="() => _form.Motivo"><InputTextArea @bind-Value="_form.Motivo" rows="4" maxlength="@AtividadeHistoricoStatus.TamanhoMaximoMotivo" disabled="@_enviando" class="aj-campo" /></RotuloDeCampo>
+        </EditForm>
+
+        @* As barras de ação ficam fora do formulário e o enviam pelo atributo form, como nas telas de devolver e reabrir.
+           O link de saída é "Voltar", e não "Cancelar", para não se confundir com "Cancelar atividade". *@
+        <div class="aj-so-desktop">
+            <div class="aj-acoes aj-acoes--medio"><a href="@Voltar" class="aj-botao aj-botao--fantasma">Voltar</a><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></div>
+        </div>
+        <div class="aj-so-tablet">
+            <div class="aj-acoes aj-acoes--fixa"><a href="@Voltar" class="aj-botao aj-botao--secundario">Voltar</a><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></div>
+        </div>
+        <div class="aj-so-mobile">
+            <div class="aj-acoes aj-acoes--fixa"><a href="@Voltar" class="aj-botao aj-botao--secundario">Voltar</a><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></div>
+        </div>
+    }
+</CargaDoFormulario>
+
+@code {
+    public enum AcaoDeSituacao { Suspender, Retomar, Cancelar, Reativar }
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public AcaoDeSituacao Acao { get; set; }
+
+    /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c>), repassado pela página da rota.</summary>
+    [Parameter] public string? De { get; set; }
+
+    /// <summary>O produtor do painel de onde se veio (<c>?produtor=</c>), repassado pela página da rota.</summary>
+    [Parameter] public string? Produtor { get; set; }
+
+    private EstadoDeCarga _estado = EstadoDeCarga.Carregando;
+    private string? _erroDaConsulta;
+    private AtividadeDetalhe? _detalhe;
+    private Formulario _form = new();
+    private string? _mensagem;
+    private bool _enviando;
+
+    // A geração do aviso de erro: cada mensagem nova recria o Aviso, que se revela de novo, mesmo com a mesma frase.
+    private int _versaoDoErro;
+
+    private string Titulo => Acao switch
+    {
+        AcaoDeSituacao.Suspender => "Suspender atividade",
+        AcaoDeSituacao.Retomar => "Retomar atividade",
+        AcaoDeSituacao.Cancelar => "Cancelar atividade",
+        _ => "Reativar atividade",
+    };
+
+    private string Verbo => Acao switch
+    {
+        AcaoDeSituacao.Suspender => "Suspender",
+        AcaoDeSituacao.Retomar => "Retomar",
+        AcaoDeSituacao.Cancelar => "Cancelar atividade",
+        _ => "Reativar",
+    };
+
+    private string Recado => Acao switch
+    {
+        AcaoDeSituacao.Suspender => "Atividade suspensa.",
+        AcaoDeSituacao.Retomar => "Atividade retomada.",
+        AcaoDeSituacao.Cancelar => "Atividade cancelada.",
+        _ => "Atividade reativada.",
+    };
+
+    private string NomeDoFormulario => Acao.ToString().ToLowerInvariant();
+
+    // Retomar e reativar levam a atividade de volta: mostram a situação de volta e a data de entrega.
+    private bool Volta => Acao is AcaoDeSituacao.Retomar or AcaoDeSituacao.Reativar;
+
+    // Só ao retomar o motivo é opcional.
+    private bool MotivoObrigatorio => Acao != AcaoDeSituacao.Retomar;
+
+    private string RotuloDoMotivo => MotivoObrigatorio ? "Motivo" : "Motivo (opcional)";
+
+    private bool DataPassada => _form.DataEntrega is { } data && data < DateOnly.FromDateTime(Fuso.ParaLocal(DateTime.UtcNow));
+
+    // A permissão vem da atividade carregada, pelo flag da ação.
+    private bool Permitida =>
+        _estado == EstadoDeCarga.Pronto && _detalhe is { Acoes: var a } && Acao switch
+        {
+            AcaoDeSituacao.Suspender => a.Suspender,
+            AcaoDeSituacao.Retomar => a.Retomar,
+            AcaoDeSituacao.Cancelar => a.Cancelar,
+            _ => a.Reativar,
+        };
+
+    private string? Subtitulo => Permitida ? _detalhe!.Titulo : null;
+
+    // Sem a atividade para voltar a ela, o voltar vai para a lista.
+    private string Voltar => _estado == EstadoDeCarga.NaoEncontrado ? "/atividades" : OrigemDaAtividade.Ficha(Id, De, Produtor);
+    private string Origem => _estado == EstadoDeCarga.NaoEncontrado ? "Atividades" : _detalhe?.Titulo ?? "Atividade";
+    private string? RotuloDoVoltarNoMobile => _estado == EstadoDeCarga.NaoEncontrado ? null : "Voltar para a atividade";
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    // A carga inteira, também pelo "Tentar de novo": o perfil e a atividade.
+    private async Task CarregarAsync()
+    {
+        _estado = EstadoDeCarga.Carregando;
+        _erroDaConsulta = null;
+        _mensagem = null;
+        _detalhe = null;
+
+        // O perfil vem antes de tudo: a Produção não consulta a atividade.
+        if (await Despachante.EnviarAsync(new ObterMeuAcesso()) is not { EhDiretoria: true })
+        {
+            _estado = EstadoDeCarga.AcessoNegado;
+            return;
+        }
+
+        var atividade = await Despachante.EnviarAsync(new ObterAtividade(Id));
+        if (atividade.Erro == TipoErro.AcessoNegado)
+        {
+            _estado = EstadoDeCarga.AcessoNegado;
+            return;
+        }
+
+        if (atividade.Erro == TipoErro.NaoEncontrado)
+        {
+            _estado = EstadoDeCarga.NaoEncontrado;
+            return;
+        }
+
+        if (atividade.Valor is not { } detalhe)
+        {
+            _erroDaConsulta = atividade.Mensagem ?? "Não foi possível consultar a atividade.";
+            _estado = EstadoDeCarga.Falhou;
+            return;
+        }
+
+        // O motivo começa vazio; a data, com a que a atividade tem (também na volta para Criada sem responsáveis, em
+        // que o servidor aceita a data vazia e, com ela, apagaria a data que havia).
+        _form = new Formulario { DataEntrega = detalhe.DataEntrega, MotivoObrigatorio = MotivoObrigatorio };
+        _detalhe = detalhe;
+        _estado = EstadoDeCarga.Pronto;
+    }
+
+    private async Task EnviarAsync(EditContext contexto)
+    {
+        if (_enviando || _detalhe is not { } detalhe) return;
+        if (!contexto.Validate()) return;
+
+        _enviando = true;
+        var navegou = false;
+        try
+        {
+            _mensagem = null;
+            var motivo = _form.Motivo.Trim();
+            // Retomar e reativar enviam a versão carregada: se outra pessoa mudou a atividade, o servidor recusa.
+            var resultado = Acao switch
+            {
+                AcaoDeSituacao.Suspender => await Despachante.EnviarAsync(new SuspenderAtividade(Id, motivo)),
+                AcaoDeSituacao.Cancelar => await Despachante.EnviarAsync(new CancelarAtividade(Id, motivo)),
+                AcaoDeSituacao.Retomar => await Despachante.EnviarAsync(new RetomarAtividade(
+                    Id, _form.DataEntrega, motivo.Length == 0 ? null : motivo, detalhe.Versao)),
+                _ => await Despachante.EnviarAsync(new ReativarAtividade(Id, _form.DataEntrega, motivo, detalhe.Versao)),
+            };
+
+            if (resultado.Erro == TipoErro.AcessoNegado)
+            {
+                _estado = EstadoDeCarga.AcessoNegado;
+                return;
+            }
+
+            if (!resultado.Sucesso)
+            {
+                // O aviso no topo com a mensagem do servidor; o que foi digitado fica.
+                _mensagem = resultado.Mensagem;
+                _versaoDoErro++;
+                return;
+            }
+
+            Recados.Deixar(Recado);
+            navegou = true;
+            Navegacao.NavigateTo(Voltar);
+        }
+        finally
+        {
+            // Depois do sucesso a página vai embora: o botão fica travado para um clique tardio não enviar de novo.
+            if (!navegou) _enviando = false;
+        }
+    }
+
+    private sealed class Formulario : IValidatableObject
+    {
+        public string Motivo { get; set; } = string.Empty;
+
+        public DateOnly? DataEntrega { get; set; }
+
+        public bool MotivoObrigatorio { get; init; }
+
+        // O motivo só com espaços também conta como vazio.
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (MotivoObrigatorio && string.IsNullOrWhiteSpace(Motivo))
+                yield return new ValidationResult("Informe o motivo.", [nameof(Motivo)]);
+        }
+    }
+}

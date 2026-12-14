@@ -271,7 +271,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var html = await PaginaAsync($"/atividades/{_minuta}");
 
         var faixa = Faixa(html);
-        Textos(faixa).Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Excluir");
+        Textos(faixa).Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Excluir");
         faixa.Should()
             .MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--primario aj-botao--com-icone\"[^>]*><svg[^>]*>.*?</svg>Aprovar</button>")
             .And.MatchRegex($"<a href=\"/atividades/{_minuta}/devolver\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\"><svg[^>]*>.*?</svg>Devolver</a>")
@@ -284,7 +284,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         faixa.Should().NotContain(">Responsáveis</a>").And.NotContain("Concluir minha parte").And.NotContain("Reabrir");
 
         BarraDoMobile(html).Should().Contain("aria-label=\"Mais ações\"").And.NotContain("aj-barra-superior__vazio");
-        Textos(MaisAcoes(html)).Should().Equal("Editar", "Trocar revisor", "Excluir");
+        Textos(MaisAcoes(html)).Should().Equal("Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Excluir");
         MaisAcoes(html).Should().Contain("<button type=\"button\" class=\"aj-menu-acoes__item aj-menu-acoes__item--perigo\"");
         Textos(BarraFixa(html)).Should().Equal("Devolver", "Aprovar");
     }
@@ -297,10 +297,10 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var html = await PaginaAsync($"/atividades/{direcionada}");
 
         var faixa = Faixa(html);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Excluir");
+        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Suspender", "Cancelar atividade", "Excluir");
         faixa.Should().Contain($"<a href=\"/atividades/{direcionada}/responsaveis\" class=\"aj-botao aj-botao--fantasma\">Responsáveis</a>");
         faixa.Should().NotContain("aj-painel__divisor").And.NotContain("Trocar revisor").And.NotContain("Aprovar");
-        Textos(MaisAcoes(html)).Should().Equal("Editar", "Responsáveis", "Excluir");
+        Textos(MaisAcoes(html)).Should().Equal("Editar", "Responsáveis", "Suspender", "Cancelar atividade", "Excluir");
         BlocoDeVisao.De(html, "aj-so-mobile").Should().Contain("<h2 class=\"aj-titulo\">Parecer sobre o acordo</h2>")
             .And.NotContain("aj-acoes--fixa");
     }
@@ -367,9 +367,9 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var diretoria = await PaginaAsync($"/atividades/{atividade}");
 
         var faixa = Faixa(diretoria);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Excluir");
+        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
         faixa.Should().Contain($"<a href=\"/solicitacoes/{solicitacao}\" class=\"aj-botao aj-botao--fantasma\">Ver solicitação</a>");
-        Textos(MaisAcoes(diretoria)).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Excluir");
+        Textos(MaisAcoes(diretoria)).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
         MaisAcoes(diretoria).Should().Contain($"<a href=\"/solicitacoes/{solicitacao}\" class=\"aj-menu-acoes__item\">Ver solicitação</a>");
 
         // A Produção responsável abre a ficha, mas o servidor nem lhe entrega a solicitação de origem.

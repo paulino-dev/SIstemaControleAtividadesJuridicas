@@ -713,4 +713,84 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         aviso.GetAttribute("tabindex").Should().Be("-1");
         UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(aviso);
     }
+
+    // ---- Suspender, retomar, cancelar e reativar ----
+
+    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir,
+    // Suspender, Retomar, Cancelar, Reativar.
+    private static readonly AcoesDaAtividade DaEmAndamento = new(true, true, true, false, false, false, true, true, false, true, false);
+    private static readonly AcoesDaAtividade DaSuspensa = new(true, false, true, false, false, false, true, false, true, true, false);
+    private static readonly AcoesDaAtividade DaCancelada = new(false, false, false, false, false, false, true, false, false, false, true);
+
+    [Fact]
+    public void Faixa_com_suspender_e_cancelar_atividade()
+    {
+        var solicitacao = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d9");
+        Combinar(Detalhe(StatusAtividade.EmAndamento, DaEmAndamento) with { SolicitacaoId = solicitacao });
+
+        var ficha = FichaComBarra();
+
+        Textos(ficha.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal(
+            "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        ficha.FindAll(".aj-painel__botoes--faixa a").Single(a => a.TextContent == "Suspender").GetAttribute("href")
+            .Should().Be($"/atividades/{Id}/suspender");
+        ficha.FindAll(".aj-painel__botoes--faixa a").Single(a => a.TextContent == "Cancelar atividade").ClassName
+            .Should().Be("aj-botao aj-botao--fantasma");
+        Textos(ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item")).Should().Equal(
+            "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item").Single(a => a.TextContent == "Cancelar atividade")
+            .GetAttribute("href").Should().Be($"/atividades/{Id}/cancelar");
+    }
+
+    [Fact]
+    public void Suspensa_tem_Retomar()
+    {
+        Combinar(Detalhe(StatusAtividade.Suspensa, DaSuspensa));
+        var suspensa = FichaComBarra();
+
+        Textos(suspensa.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal(
+            "Retomar", "Editar", "Trocar revisor", "Cancelar atividade", "Excluir");
+        suspensa.FindAll(".aj-painel__botoes--faixa a").First(a => a.TextContent == "Retomar").ClassName
+            .Should().Be("aj-botao aj-botao--secundario");
+        suspensa.FindAll(".aj-painel__botoes--faixa a").First(a => a.TextContent == "Retomar").GetAttribute("href")
+            .Should().Be($"/atividades/{Id}/retomar");
+        Textos(suspensa.FindAll(".aj-acoes--fixa a, .aj-acoes--fixa button")).Should().Equal("Retomar");
+        suspensa.Markup.Should().NotContain(">Suspender<");
+    }
+
+    [Fact]
+    public void Cancelada_tem_Reativar()
+    {
+        Combinar(Detalhe(StatusAtividade.Cancelada, DaCancelada));
+        var cancelada = FichaComBarra();
+
+        Textos(cancelada.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal(
+            "Reativar", "Excluir");
+        cancelada.FindAll(".aj-painel__botoes--faixa a").First(a => a.TextContent == "Reativar").GetAttribute("href")
+            .Should().Be($"/atividades/{Id}/reativar");
+        Textos(cancelada.FindAll(".aj-acoes--fixa a, .aj-acoes--fixa button")).Should().Equal("Reativar");
+        cancelada.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<");
+    }
+
+    [Fact]
+    public void Producao_ve_a_suspensa_sem_acoes()
+    {
+        Combinar(Detalhe(StatusAtividade.Suspensa, SemAcoes, historico:
+        [
+            new(null, StatusAtividade.Criada, null, new DateTime(2026, 10, 1, 13, 2, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.Criada, StatusAtividade.EmAndamento, "Marina Couto", new DateTime(2026, 10, 1, 13, 20, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.EmAndamento, StatusAtividade.Suspensa, "Marina Couto", new DateTime(2026, 10, 8, 14, 0, 0, DateTimeKind.Utc),
+                "Aguardando documentos do cliente."),
+        ]), AtorDaProducao);
+
+        var ficha = FichaComBarra();
+
+        ficha.FindAll(".aj-etiqueta--suspensa").Should().NotBeEmpty();
+        ficha.FindAll(".aj-so-desktop .aj-historico__mudanca").Select(e => e.TextContent).Last().Should().Be("Em andamento → Suspensa");
+        ficha.FindAll(".aj-so-desktop .aj-historico__motivo").Select(e => e.TextContent).Should().Equal("Aguardando documentos do cliente.");
+        ficha.FindAll(".aj-so-desktop .aj-historico__ponto").Last().ClassName
+            .Should().Be("aj-historico__ponto aj-historico__ponto--suspensa aj-historico__ponto--atual");
+        ficha.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<")
+            .And.NotContain(">Reativar<");
+    }
 }
