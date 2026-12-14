@@ -448,7 +448,12 @@ public sealed class AtividadeRepositorioFalso(
             .OrderBy(a => a.ConcluidaEm).ThenBy(a => a.Id)
             .Select(a => new AtividadeRealizada(
                 a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm!.Value,
-                clientes.Itens.FirstOrDefault(c => c.Id == a.ClienteId)?.Nome))]);
+                clientes.Itens.FirstOrDefault(c => c.Id == a.ClienteId)?.Nome,
+                processos.Itens.FirstOrDefault(p => p.Id == a.ProcessoId)?.NumeroCnj?.Formatado,
+                processos.Itens.FirstOrDefault(p => p.Id == a.ProcessoId)?.Titulo,
+                areas.Itens.FirstOrDefault(x => x.Id == a.AreaAtuacaoId)?.Nome,
+                a.DataEntrega,
+                a.Responsaveis.FirstOrDefault(r => r.UsuarioId == responsavelId)?.ConcluidoEm))]);
 
     public Task<DateTime?> ObterPrimeiraConclusaoAsync(Guid responsavelId, CancellationToken ct) =>
         Task.FromResult(Itens

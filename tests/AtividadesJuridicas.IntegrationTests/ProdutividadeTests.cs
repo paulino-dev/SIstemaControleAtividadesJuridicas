@@ -3,7 +3,9 @@ using AtividadesJuridicas.Application.Auditoria;
 using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Auditoria;
+using AtividadesJuridicas.Domain.Cadastros;
 using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -87,6 +89,78 @@ public class ProdutividadeTests(BancoFixture banco) : TesteComBanco(banco)
     private static (int Complexidade, int Total)[] Totais(ProdutividadeDoProdutor produtividade) =>
         [.. produtividade.Grupos.Select(g => (g.Complexidade, g.Total))];
 
+    private static (Guid Id, string Titulo, int Complexidade, DateTime ConcluidaEm, string? ClienteNome) Essencial(AtividadeRealizada a) =>
+        (a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteNome);
+
+    /// <summary>Acerta a conclusão da parte de um responsável para o instante do cenário.</summary>
+    private Task AcertarParteAsync(Guid atividade, Guid usuario, DateTime concluidoEm) =>
+        EmEscopoAsync(null, async sp =>
+        {
+            var db = sp.GetRequiredService<AppDbContext>();
+            var parte = await db.Set<AtividadeResponsavel>().SingleAsync(r => r.AtividadeId == atividade && r.UsuarioId == usuario);
+            db.Entry(parte).Property(r => r.ConcluidoEm).CurrentValue = concluidoEm;
+            return await db.SaveChangesAsync();
+        });
+
+    /// <summary>Uma atividade com processo de número CNJ, área e entrega em 20/10, concluída por Pedro e Paula.</summary>
+    private async Task<(Guid Atividade, Guid Processo, Guid Area)> ComProcessoEAreaAsync()
+    {
+        var area = (await ExecutarAsync(_diana, new SalvarAreaAtuacao(null, "Trabalhista"))).Valor;
+        var processo = await ExecutarAsync(_diana, new SalvarProcesso(
+            null,
+            new DadosDoProcessoEntrada("1234567-85.2024.8.02.0001", "Reclamação trabalhista", area, null, null, null, null, null, null),
+            [new ClienteDoProcessoEntrada(_maria, PoloProcessual.Ativo)]));
+        processo.Sucesso.Should().BeTrue(processo.Mensagem);
+
+        var criada = await ExecutarAsync(_diana, new SalvarAtividade(
+            null, "Contestação", "Descrição.", new DateOnly(2026, 10, 20), _maria, processo.Valor, area, 2));
+        criada.Sucesso.Should().BeTrue(criada.Mensagem);
+        (await ExecutarAsync(_diana, new DefinirResponsaveisDaAtividade(
+            criada.Valor, [new ResponsavelEntrada(_pedro, null), new ResponsavelEntrada(_paula, null)], _diana))).Sucesso.Should().BeTrue();
+        (await ExecutarAsync(_pedro, new ConcluirMinhaParte(criada.Valor))).Sucesso.Should().BeTrue();
+        (await ExecutarAsync(_paula, new ConcluirMinhaParte(criada.Valor))).Sucesso.Should().BeTrue();
+        (await ExecutarAsync(_diana, new AprovarAtividade(criada.Valor))).Sucesso.Should().BeTrue();
+
+        await AcertarConclusaoAsync(criada.Valor, Em(10, 25));
+        await AcertarParteAsync(criada.Valor, _pedro, Em(10, 21));
+        await AcertarParteAsync(criada.Valor, _paula, Em(10, 23));
+        return (criada.Valor, processo.Valor, area);
+    }
+
+    [Fact]
+    public async Task Realizada_traz_processo_area_entrega_e_a_parte_do_proprio_produtor()
+    {
+        var (id, _, _) = await ComProcessoEAreaAsync();
+
+        var dePedro = (await ProdutividadeAsync(_pedro)).Grupos[1].Atividades.Single();
+        var dePaula = (await ProdutividadeAsync(_paula)).Grupos[1].Atividades.Single();
+
+        dePedro.Should().Be(new AtividadeRealizada(
+            id, "Contestação", 2, Em(10, 25), "Maria Silva", "1234567-85.2024.8.02.0001", "Reclamação trabalhista",
+            "Trabalhista", new DateOnly(2026, 10, 20), Em(10, 21)));
+        dePedro.ParteConcluidaEm!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        dePaula.ParteConcluidaEm.Should().Be(Em(10, 23));
+    }
+
+    [Fact]
+    public async Task Processo_e_area_excluidos_continuam_identificados()
+    {
+        var (_, processo, area) = await ComProcessoEAreaAsync();
+        await EmEscopoAsync(null, async sp =>
+        {
+            var db = sp.GetRequiredService<AppDbContext>();
+            (await db.Processos.SingleAsync(p => p.Id == processo)).MarcarExcluido(DateTime.UtcNow, _diana);
+            (await db.AreasAtuacao.SingleAsync(a => a.Id == area)).MarcarExcluido(DateTime.UtcNow, _diana);
+            return await db.SaveChangesAsync();
+        });
+
+        var realizada = (await ProdutividadeAsync(_pedro)).Grupos[1].Atividades.Single();
+
+        realizada.ProcessoNumero.Should().Be("1234567-85.2024.8.02.0001");
+        realizada.ProcessoTitulo.Should().Be("Reclamação trabalhista");
+        realizada.AreaNome.Should().Be("Trabalhista");
+    }
+
     [Fact]
     public async Task Traz_so_as_concluidas_do_periodo_em_que_o_produtor_e_responsavel()
     {
@@ -102,8 +176,8 @@ public class ProdutividadeTests(BancoFixture banco) : TesteComBanco(banco)
         dePedro.ProdutorNome.Should().Be("Pedro");
         Totais(dePedro).Should().Equal((1, 1), (2, 0), (3, 1));
         dePedro.Total.Should().Be(2);
-        dePedro.Grupos[0].Atividades.Should().Equal(new AtividadeRealizada(simples, "Petição simples", 1, Em(10, 5), null));
-        dePedro.Grupos[2].Atividades.Should().Equal(new AtividadeRealizada(dosDois, "Recurso dos dois", 3, Em(10, 10), "Maria Silva"));
+        dePedro.Grupos[0].Atividades.Select(Essencial).Should().Equal((simples, "Petição simples", 1, Em(10, 5), (string?)null));
+        dePedro.Grupos[2].Atividades.Select(Essencial).Should().Equal((dosDois, "Recurso dos dois", 3, Em(10, 10), (string?)"Maria Silva"));
         dePedro.Grupos[2].Atividades.Single().ConcluidaEm.Kind.Should().Be(DateTimeKind.Utc);
         dePedro.PrimeiraConclusaoEm.Should().Be(Em(9, 15));
 

@@ -155,8 +155,8 @@ public class ProdutividadeTests
 
         Totais(dePedro).Should().Equal((1, 1), (2, 0), (3, 1));
         dePedro.Total.Should().Be(2);
-        dePedro.Grupos[0].Atividades.Should().Equal(new AtividadeRealizada(simples, "Petição simples", 1, Em(10, 5), null));
-        dePedro.Grupos[2].Atividades.Should().Equal(new AtividadeRealizada(dosDois, "Recurso dos dois", 3, Em(10, 10), "Maria Silva"));
+        dePedro.Grupos[0].Atividades.Select(a => (a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteNome)).Should().Equal((simples, "Petição simples", 1, Em(10, 5), (string?)null));
+        dePedro.Grupos[2].Atividades.Select(a => (a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteNome)).Should().Equal((dosDois, "Recurso dos dois", 3, Em(10, 10), (string?)"Maria Silva"));
         dePedro.PrimeiraConclusaoEm.Should().Be(Em(9, 15));
 
         // A atividade dos dois aparece inteira para cada um, uma vez só.

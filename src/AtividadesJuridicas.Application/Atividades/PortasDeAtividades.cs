@@ -63,8 +63,14 @@ public static class ProdutividadeOpcoes
     public const string ProdutorNaoEncontrado = "Produtor não encontrado.";
 }
 
-/// <summary>Uma atividade concluída em que o usuário é responsável.</summary>
-public sealed record AtividadeRealizada(Guid Id, string Titulo, int Complexidade, DateTime ConcluidaEm, string? ClienteNome);
+/// <summary>
+/// Uma atividade concluída em que o usuário é responsável. Cliente, processo e área excluídos continuam identificados.
+/// <paramref name="ProcessoNumero"/>: o número CNJ formatado. <paramref name="DataEntrega"/>: a entrega combinada atual.
+/// <paramref name="ParteConcluidaEm"/>: quando <b>este</b> responsável concluiu a parte dele (UTC).
+/// </summary>
+public sealed record AtividadeRealizada(Guid Id, string Titulo, int Complexidade, DateTime ConcluidaEm, string? ClienteNome,
+    string? ProcessoNumero = null, string? ProcessoTitulo = null, string? AreaNome = null,
+    DateOnly? DataEntrega = null, DateTime? ParteConcluidaEm = null);
 
 /// <summary>As atividades realizadas de uma complexidade, da conclusão mais antiga para a mais recente.</summary>
 public sealed record GrupoDeComplexidade(int Complexidade, IReadOnlyList<AtividadeRealizada> Atividades)
