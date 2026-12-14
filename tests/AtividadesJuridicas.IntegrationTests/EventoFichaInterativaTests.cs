@@ -501,4 +501,38 @@ public class EventoFichaInterativaTests : TelaInterativa
         aviso.GetAttribute("tabindex").Should().Be("-1");
         UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(aviso);
     }
+
+    [Fact]
+    public void Voltar_e_editar_levam_o_tipo()
+    {
+        Combinar();
+
+        var ficha = FichaVindaDe("?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        ficha.Find("a.aj-voltar").GetAttribute("href").Should().Be("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        ficha.FindAll($"a[href='/agenda/{Id}/editar?visao=semana&data=2026-12-14&tipo=audiencia']").Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Tipo_desconhecido_nao_vai_ao_voltar()
+    {
+        Combinar();
+
+        var ficha = FichaVindaDe("?visao=semana&data=2026-12-14&tipo=Audiencia");
+
+        ficha.Find("a.aj-voltar").GetAttribute("href").Should().Be("/agenda?visao=semana&data=2026-12-14");
+    }
+
+    [Fact]
+    public void Excluir_volta_a_agenda_com_o_tipo()
+    {
+        Combinar();
+        Despachante.Responde<ExcluirEvento, Resultado>(Resultado.Ok());
+        var ficha = FichaVindaDe("?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        Clicar(ficha, ExcluirNoCabecalho, "Excluir");
+        Clicar(ficha, NaConfirmacao, "Confirmar exclusão");
+
+        ficha.WaitForAssertion(() => Endereco.Should().EndWith("/agenda?visao=semana&data=2026-12-14&tipo=audiencia"));
+    }
 }

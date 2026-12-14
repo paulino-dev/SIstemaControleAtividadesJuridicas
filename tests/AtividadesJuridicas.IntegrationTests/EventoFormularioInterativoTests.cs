@@ -590,4 +590,76 @@ public class EventoFormularioInterativoTests : TelaInterativa
         tela.FindAll("[id^=erro-dos-participantes]").Should().BeEmpty();
         OpcaoDoDesktop(tela, "Pedro Produção").QuerySelector("input")!.HasAttribute("checked").Should().BeTrue();
     }
+
+    [Fact]
+    public void Evento_novo_com_tipo_no_endereco_abre_com_o_tipo_escolhido()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/agenda/novo?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        var tela = Novo();
+
+        tela.Find("div.aj-so-desktop select option[selected]").TextContent.Should().Be("Audiência");
+        Ladrilho(tela, "Audiência").HasAttribute("checked").Should().BeTrue();
+        Ladrilho(tela, "Reunião").HasAttribute("checked").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Evento_novo_sem_tipo_continua_reuniao()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/agenda/novo?visao=semana&data=2026-12-14&tipo=Audiencia");
+
+        var tela = Novo();
+
+        tela.Find("div.aj-so-desktop select option[selected]").TextContent.Should().Be("Reunião");
+        Ladrilho(tela, "Reunião").HasAttribute("checked").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Edicao_com_tipo_no_endereco_mostra_o_tipo_do_evento()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/agenda/{EventoId}/editar?visao=semana&data=2026-10-05&tipo=reuniao");
+
+        var tela = Edicao();
+
+        tela.Find("div.aj-so-desktop select option[selected]").TextContent.Should().Be("Audiência");
+        Ladrilho(tela, "Audiência").HasAttribute("checked").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Cancelar_leva_o_tipo()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/agenda/novo?visao=semana&data=2026-12-14&tipo=audiencia");
+        var novo = Novo();
+        novo.Find("a.aj-voltar").GetAttribute("href").Should().Be("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        novo.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(2)
+            .And.OnlyContain(a => a.GetAttribute("href") == "/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+    }
+
+    [Fact]
+    public void Cancelar_da_edicao_volta_a_ficha_com_o_tipo()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/agenda/{EventoId}/editar?visao=semana&data=2026-10-05&tipo=audiencia");
+        var tela = Edicao();
+        var ficha = $"/agenda/{EventoId}?visao=semana&data=2026-10-05&tipo=audiencia";
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be(ficha);
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().OnlyContain(a => a.GetAttribute("href") == ficha);
+
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => Endereco.Should().EndWith(ficha));
+    }
+
+    [Fact]
+    public void Depois_de_salvar_o_evento_novo_a_agenda_abre_sem_o_tipo()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/agenda/novo?visao=semana&data=2026-12-14&tipo=audiencia");
+        var tela = Novo();
+        Digitar(tela, "Título", "Audiência de instrução");
+        Rotulo(tela, "Data").QuerySelector("input")!.Change("2026-12-16");
+
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => Endereco.Should().EndWith("/agenda?visao=semana&data=2026-12-16"));
+        Enviado.Tipo.Should().Be(TipoEvento.Audiencia);
+    }
 }
