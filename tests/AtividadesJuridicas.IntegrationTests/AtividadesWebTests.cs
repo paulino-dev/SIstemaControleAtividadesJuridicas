@@ -67,7 +67,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         var desktop = BlocoDeVisao.De(html, "aj-so-desktop");
         desktop.Should().MatchRegex("<form class=\"aj-barra-filtros\" role=\"search\"")
             .And.MatchRegex("<label class=\"aj-campo-icone aj-campo-icone--filtro\">\\s*<svg[^>]*>.*?</svg>\\s*<span class=\"aj-so-leitor\">Busca</span>\\s*<input type=\"text\" class=\"aj-campo-icone__controle\" placeholder=\"Buscar pelo título da atividade\"")
-            .And.MatchRegex("(?s)<label class=\"aj-campo-filtro\">\\s*<span>Situação</span>\\s*<select class=\"aj-campo-filtro__controle\"[^>]*>\\s*<option value[^>]*>Todas</option>.*?>Criada</option>.*?>Reaberta</option>\\s*</select>")
+            .And.MatchRegex("(?s)<label class=\"aj-campo-filtro\">\\s*<span>Situação</span>\\s*<select class=\"aj-campo-filtro__controle\"[^>]*>\\s*<option value[^>]*>Todas</option>.*?>Criada</option>.*?>Cancelada</option>\\s*</select>")
             .And.MatchRegex("<label class=\"aj-opcao aj-opcao--solta\">\\s*<input type=\"checkbox\" class=\"aj-opcao__caixa\"[^>]*>\\s*Só atrasadas</label>")
             .And.Contain("<button type=\"submit\" class=\"aj-botao aj-botao--secundario\">Buscar</button>")
             .And.Contain("<table class=\"aj-tabela aj-tabela--larga\">")

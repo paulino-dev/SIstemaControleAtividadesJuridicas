@@ -136,7 +136,7 @@ public class AtividadeTests
         var direcionada = EmAndamento();
         var acao = () => direcionada.Alterar(Dados(semEntrega: true), VinculoDaAtividade.Avulsa);
 
-        acao.Should().Throw<ExcecaoDeDominio>().WithMessage("A data de entrega é obrigatória depois que a atividade é direcionada.");
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage("A data de entrega é obrigatória depois que a atividade recebe responsáveis.");
         direcionada.DataEntrega.Should().Be(Entrega);
     }
 
@@ -398,7 +398,7 @@ public class AtividadeTests
         var acaoSemData = () => semData.DefinirResponsaveis([R(_pedro)], _diana, T0, _diana.UsuarioId);
         var acaoSemRevisor = () => semRevisor.DefinirResponsaveis([R(_pedro)], null, T0, _diana.UsuarioId);
 
-        acaoSemData.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe a data de entrega antes de direcionar a atividade.");
+        acaoSemData.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe a data de entrega antes de definir os responsáveis.");
         acaoSemRevisor.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe o revisor da atividade.");
         semData.Status.Should().Be(StatusAtividade.Criada);
         semData.Responsaveis.Should().BeEmpty();
@@ -597,7 +597,7 @@ public class AtividadeTests
         var concluida = Concluida();
         var acao = () => concluida.TrocarRevisor(_davi, [_pedro, _paula]);
 
-        acao.Should().Throw<ExcecaoDeDominio>().WithMessage("O revisor não pode ser trocado depois que a atividade foi concluída.");
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage("O revisor não pode ser trocado em atividade concluída ou cancelada.");
         concluida.PodeTrocarRevisor.Should().BeFalse();
     }
 

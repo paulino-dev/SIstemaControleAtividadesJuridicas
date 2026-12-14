@@ -15,6 +15,8 @@ public static class RotulosDeAtividade
         StatusAtividade.Corrigida => "Corrigida",
         StatusAtividade.Concluida => "Concluída",
         StatusAtividade.Reaberta => "Reaberta",
+        StatusAtividade.Suspensa => "Suspensa",
+        StatusAtividade.Cancelada => "Cancelada",
         _ => status.ToString(),
     };
 
@@ -28,6 +30,8 @@ public static class RotulosDeAtividade
         StatusAtividade.Corrigida => "Corrigidas",
         StatusAtividade.Concluida => "Concluídas",
         StatusAtividade.Reaberta => "Reabertas",
+        StatusAtividade.Suspensa => "Suspensas",
+        StatusAtividade.Cancelada => "Canceladas",
         _ => status.ToString(),
     };
 
@@ -41,6 +45,8 @@ public static class RotulosDeAtividade
         StatusAtividade.Corrigida => "corrigida",
         StatusAtividade.Concluida => "concluida",
         StatusAtividade.Reaberta => "reaberta",
+        StatusAtividade.Suspensa => "suspensa",
+        StatusAtividade.Cancelada => "cancelada",
         _ => "criada",
     };
 

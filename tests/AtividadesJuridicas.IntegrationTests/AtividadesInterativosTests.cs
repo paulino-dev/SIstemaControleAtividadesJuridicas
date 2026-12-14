@@ -136,7 +136,7 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.Find(Painel).HasAttribute("hidden").Should().BeFalse();
         SeletoresFocados.Should().Equal(CamposDoPainel("filtros-de-atividades"));
         CampoDoPainel(tela, "Situação").QuerySelectorAll("option").Select(o => o.TextContent).Should().Equal(
-            "Todas", "Criada", "Em andamento", "Feita", "Para correção", "Corrigida", "Concluída", "Reaberta");
+            "Todas", "Criada", "Em andamento", "Feita", "Para correção", "Corrigida", "Concluída", "Reaberta", "Suspensa", "Cancelada");
         CampoDoPainel(tela, "Situação").Change("Criada");
         CampoDoPainel(tela, "Revisor").Change(Diana.Id.ToString());
         tela.Find("form#filtros-de-atividades").Submit();

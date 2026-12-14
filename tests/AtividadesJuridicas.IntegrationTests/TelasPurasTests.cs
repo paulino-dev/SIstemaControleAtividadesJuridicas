@@ -641,15 +641,27 @@ public class RotulosDeAtividadeTests
 {
     [Theory]
     [InlineData(StatusAtividade.Criada, "Criadas")]
-    [InlineData(StatusAtividade.EmAndamento, "Direcionadas")]
+    [InlineData(StatusAtividade.EmAndamento, "Em andamento")]
     [InlineData(StatusAtividade.Feita, "Feitas")]
     [InlineData(StatusAtividade.ParaCorrecao, "Para correção")]
     [InlineData(StatusAtividade.Corrigida, "Corrigidas")]
     [InlineData(StatusAtividade.Concluida, "Concluídas")]
     [InlineData(StatusAtividade.Reaberta, "Reabertas")]
+    [InlineData(StatusAtividade.Suspensa, "Suspensas")]
+    [InlineData(StatusAtividade.Cancelada, "Canceladas")]
     public void Situacao_no_plural_e_o_nome_do_chip(StatusAtividade status, string plural)
     {
         RotulosDeAtividade.SituacaoNoPlural(status).Should().Be(plural);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.EmAndamento, "Em andamento", "andamento")]
+    [InlineData(StatusAtividade.Suspensa, "Suspensa", "suspensa")]
+    [InlineData(StatusAtividade.Cancelada, "Cancelada", "cancelada")]
+    public void Rotulo_e_classe_da_etiqueta(StatusAtividade status, string rotulo, string classe)
+    {
+        RotulosDeAtividade.Status(status).Should().Be(rotulo);
+        RotulosDeAtividade.ClasseDaEtiqueta(status).Should().Be(classe);
     }
 }
 

@@ -14,6 +14,8 @@ public enum StatusAtividade
     Corrigida = 5,
     Concluida = 6,
     Reaberta = 7,
+    Suspensa = 8,
+    Cancelada = 9,
 }
 
 public enum TipoAutor

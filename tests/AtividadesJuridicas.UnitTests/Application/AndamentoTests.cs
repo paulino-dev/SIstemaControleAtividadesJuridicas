@@ -75,10 +75,11 @@ public class AndamentoTests
     [InlineData(StatusAtividade.Corrigida, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.Concluida, SituacaoDoAndamento.Concluida)]
     [InlineData(StatusAtividade.Reaberta, SituacaoDoAndamento.EmAndamento)]
+    [InlineData(StatusAtividade.Suspensa, SituacaoDoAndamento.EmAndamento)]
     public void Situacao_do_andamento_para_cada_status(StatusAtividade status, SituacaoDoAndamento esperada)
     {
         Andamento.SituacaoDe(status).Should().Be(esperada);
-        Enum.GetValues<StatusAtividade>().Should().HaveCount(7);
+        Enum.GetValues<StatusAtividade>().Should().HaveCount(9);
     }
 
     [Fact]

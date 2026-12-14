@@ -39,7 +39,7 @@ public sealed class Atividade : Entidade
     public string Titulo { get; private set; } = null!;
     public string Descricao { get; private set; } = null!;
 
-    /// <summary>Obrigatória a partir de Direcionada.</summary>
+    /// <summary>Obrigatória sempre que a atividade tem responsáveis (a partir de Em andamento).</summary>
     public DateOnly? DataEntrega { get; private set; }
 
     /// <summary>Nível de dificuldade: de <see cref="ComplexidadeMinima"/> a <see cref="ComplexidadeMaxima"/>.</summary>
@@ -77,7 +77,7 @@ public sealed class Atividade : Entidade
     public bool PodeAlterarResponsaveis => Status is
         StatusAtividade.Criada or StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
 
-    public bool PodeTrocarRevisor => Status != StatusAtividade.Concluida;
+    public bool PodeTrocarRevisor => !Status.EstaEncerrada();
 
     private bool AguardaPartes => Status is
         StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
@@ -94,7 +94,7 @@ public sealed class Atividade : Entidade
         ExigirUtc(agoraUtc);
         if (solicitacaoId == Guid.Empty)
             throw new ArgumentException("Solicitação inválida.", nameof(solicitacaoId));
-        Validar(dados, StatusAtividade.Criada);
+        Validar(dados, temResponsaveis: false);
         ArgumentNullException.ThrowIfNull(vinculo);
         if (solicitacaoId is not null && vinculo.ClienteId is null)
             throw new ExcecaoDeDominio(SolicitacaoExigeCliente);
@@ -121,7 +121,7 @@ public sealed class Atividade : Entidade
     /// </summary>
     public void Alterar(DadosDaAtividade dados, VinculoDaAtividade vinculo)
     {
-        Validar(dados, Status);
+        Validar(dados, _responsaveis.Count > 0);
         ArgumentNullException.ThrowIfNull(vinculo);
         if (SolicitacaoId is not null && vinculo.ClienteId != ClienteId)
             throw new ExcecaoDeDominio(ClienteDaSolicitacaoTravado);
@@ -166,7 +166,7 @@ public sealed class Atividade : Entidade
             if (revisorId is null)
                 throw new ExcecaoDeDominio("Informe o revisor da atividade.");
             if (DataEntrega is null)
-                throw new ExcecaoDeDominio("Informe a data de entrega antes de direcionar a atividade.");
+                throw new ExcecaoDeDominio("Informe a data de entrega antes de definir os responsáveis.");
         }
 
         var ids = responsaveis.Select(r => r.Pessoa.UsuarioId).ToHashSet();
@@ -217,7 +217,7 @@ public sealed class Atividade : Entidade
             || !responsaveisAtuais.Select(p => p.UsuarioId).ToHashSet().SetEquals(_responsaveis.Select(e => e.UsuarioId)))
             throw new ArgumentException("A lista informada não é a dos responsáveis atuais.", nameof(responsaveisAtuais));
         if (!PodeTrocarRevisor)
-            throw new ExcecaoDeDominio("O revisor não pode ser trocado depois que a atividade foi concluída.");
+            throw new ExcecaoDeDominio("O revisor não pode ser trocado em atividade concluída ou cancelada.");
 
         RevisorId = ResolverRevisor(responsaveisAtuais, revisor);
     }
@@ -283,8 +283,8 @@ public sealed class Atividade : Entidade
         AreaAtuacaoId = areaAtuacaoId;
     }
 
-    /// <summary>"Atrasada" não é status: é a data de entrega anterior a hoje em atividade não concluída.</summary>
-    public bool EstaAtrasada(DateOnly hoje) => Status != StatusAtividade.Concluida && DataEntrega < hoje;
+    /// <summary>"Atrasada" não é status: é a data de entrega anterior a hoje em atividade em aberto.</summary>
+    public bool EstaAtrasada(DateOnly hoje) => Status.EstaEmAberto() && DataEntrega < hoje;
 
     public bool EhResponsavel(Guid usuarioId) => _responsaveis.Any(e => e.UsuarioId == usuarioId);
 
@@ -374,7 +374,7 @@ public sealed class Atividade : Entidade
         AreaAtuacaoId = vinculo.AreaAtuacaoId;
     }
 
-    private static void Validar(DadosDaAtividade dados, StatusAtividade status)
+    private static void Validar(DadosDaAtividade dados, bool temResponsaveis)
     {
         ArgumentNullException.ThrowIfNull(dados);
         if (string.IsNullOrWhiteSpace(dados.Titulo))
@@ -387,8 +387,8 @@ public sealed class Atividade : Entidade
             throw new ExcecaoDeDominio($"A descrição da atividade deve ter até {TamanhoMaximoDescricao} caracteres.");
         if (dados.Complexidade is < ComplexidadeMinima or > ComplexidadeMaxima)
             throw new ExcecaoDeDominio(ComplexidadeInvalida);
-        if (status != StatusAtividade.Criada && dados.DataEntrega is null)
-            throw new ExcecaoDeDominio("A data de entrega é obrigatória depois que a atividade é direcionada.");
+        if (temResponsaveis && dados.DataEntrega is null)
+            throw new ExcecaoDeDominio("A data de entrega é obrigatória depois que a atividade recebe responsáveis.");
     }
 
     private static string MotivoValido(string? motivo)
