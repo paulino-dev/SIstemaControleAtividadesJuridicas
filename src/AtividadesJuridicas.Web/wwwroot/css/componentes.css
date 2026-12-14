@@ -197,6 +197,8 @@ textarea.aj-campo{padding:9px var(--espaco-12);resize:vertical}
 .aj-chip[aria-pressed="true"]{border-color:var(--verde);background:var(--verde);color:var(--sobre-verde)}
 .aj-chip--alerta{border-color:var(--erro-borda-chip);color:var(--erro)}
 .aj-chip--alerta[aria-pressed="true"]{border-color:var(--erro);background:var(--erro);color:var(--sobre-verde)}
+/* Chip preso por outro filtro (os de situação com "Sem consulta há 7 dias" ligado): continua legível, sem convidar ao toque. */
+.aj-chip:disabled{cursor:default;opacity:.6}
 .aj-segmentado{display:inline-flex;align-items:center;gap:var(--espaco-2);padding:var(--espaco-2);border-radius:var(--raio-12);background:var(--fundo)}
 .aj-segmentado button{display:inline-flex;align-items:center;justify-content:center;min-width:72px;min-height:var(--aj-segmento);padding:0 var(--espaco-16);border:0;border-radius:var(--raio-10);background:transparent;color:var(--tinta-rotulo);font:600 14px/1.3 var(--font-sans);cursor:pointer}
 .aj-segmentado button:hover{background:var(--superficie-recuada)}
@@ -1067,6 +1069,20 @@ textarea.aj-campo{padding:9px var(--espaco-12);resize:vertical}
 /* Novo comentário no desktop e no mobile: abaixo dos balões, separado por uma borda, com o botão à direita. */
 .aj-comentarios__novo{display:flex;flex-direction:column;gap:var(--espaco-10);padding-top:var(--espaco-16);border-top:1px solid var(--borda-suave)}
 .aj-comentarios__novo>.aj-botao{align-self:flex-end;padding:0 20px}
+
+/* Consultas e atualizações do processo: a consulta é um balão sem avatar, com as versões anteriores recuadas logo
+   abaixo; o formulário (registro ou correção) ocupa o lugar da consulta; no conflito, a versão vigente fica acima.
+   A cabeça de cada versão anterior ("Versão N · escrita por…") tem destaque; a última movimentação fica um tom acima
+   da data. */
+.aj-consulta{flex-direction:column;gap:var(--espaco-8)}
+.aj-consulta__formulario{display:flex;flex-direction:column;gap:var(--espaco-10)}
+.aj-consulta__atual{display:flex;flex-direction:column}
+.aj-consulta__correcao{display:flex;flex-wrap:wrap;align-items:center;gap:var(--espaco-4) var(--espaco-10)}
+.aj-consulta__movimentacao{color:var(--tinta-suave)}
+.aj-consulta__anteriores{margin-left:var(--espaco-16)}
+.aj-consulta__versoes{display:flex;flex-direction:column;gap:var(--espaco-10);margin:0;padding:0 0 0 var(--espaco-12);border-left:2px solid var(--borda-suave);list-style:none}
+.aj-consulta__versoes>li{display:flex;flex-direction:column;gap:var(--espaco-4)}
+.aj-consulta__versoes .aj-consulta__cabeca{font-size:13.5px;font-weight:600;color:var(--tinta)}
 
 /* Novo comentário no tablet (dentro de aj-campo-com-botao): o campo com mais respiro e o botão de enviar quadrado de
    48px. */

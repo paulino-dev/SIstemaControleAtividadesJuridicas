@@ -1,4 +1,5 @@
 using System.Globalization;
+using AtividadesJuridicas.Application.Comum;
 
 namespace AtividadesJuridicas.Web.Infra;
 
@@ -8,27 +9,13 @@ public sealed class FusoDoEscritorio(string idDoFuso)
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
     private readonly TimeZoneInfo _fuso = TimeZoneInfo.FindSystemTimeZoneById(idDoFuso);
 
-    public DateTime ParaLocal(DateTime utc) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _fuso);
+    public DateTime ParaLocal(DateTime utc) => ConversaoDeFuso.ParaLocal(_fuso, utc);
 
-    /// <summary>Instante UTC em que o dia começa no fuso do escritório.</summary>
-    public DateTime InicioDoDiaEmUtc(DateOnly dia)
-    {
-        var local = dia.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-
-        // Meia-noite inexistente (horário de verão começa à 00:00): o dia começa no primeiro instante que existe.
-        while (_fuso.IsInvalidTime(local)) local = local.AddMinutes(30);
-
-        // Meia-noite repetida (relógio volta à 00:00): vale a primeira ocorrência (a de maior deslocamento),
-        // para que o intervalo do dia cubra também a hora repetida.
-        if (_fuso.IsAmbiguousTime(local))
-        {
-            var deslocamento = _fuso.GetAmbiguousTimeOffsets(local).Max();
-            return new DateTimeOffset(local, deslocamento).UtcDateTime;
-        }
-
-        return TimeZoneInfo.ConvertTimeToUtc(local, _fuso);
-    }
+    /// <summary>
+    /// Instante UTC em que o dia começa no fuso do escritório. A regra é a de <see cref="ConversaoDeFuso"/>, a mesma
+    /// do calendário da Application.
+    /// </summary>
+    public DateTime InicioDoDiaEmUtc(DateOnly dia) => ConversaoDeFuso.InicioDoDiaEmUtc(_fuso, dia);
 
     /// <summary>
     /// Converte uma data e hora do escritório para UTC, com a mesma política de <see cref="InicioDoDiaEmUtc"/>:

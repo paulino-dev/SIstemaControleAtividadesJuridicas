@@ -4,6 +4,7 @@ using System.Text.Json;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Auditoria;
+using AtividadesJuridicas.Domain.Cadastros;
 using AtividadesJuridicas.Domain.Comum;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -61,11 +62,14 @@ public sealed class AuditoriaInterceptor(IIdentidadeAtual identidade, IRelogio r
         }
     }
 
-    /// <summary>Os registros de auditoria e de acesso só podem ser inseridos, nunca alterados ou excluídos.</summary>
+    /// <summary>
+    /// Os registros de auditoria e de acesso e as versões anteriores das consultas do processo só podem ser inseridos,
+    /// nunca alterados ou excluídos.
+    /// </summary>
     private static void GarantirSomenteInsercao(DbContext db)
     {
         var violacao = db.ChangeTracker.Entries()
-            .FirstOrDefault(e => e.Entity is RegistroAuditoria or RegistroAcesso &&
+            .FirstOrDefault(e => e.Entity is RegistroAuditoria or RegistroAcesso or ProcessoConsultaVersao &&
                                  e.State is EntityState.Modified or EntityState.Deleted);
         if (violacao is not null)
             throw new InvalidOperationException(

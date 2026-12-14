@@ -66,6 +66,13 @@ public class PropriedadesAuditadasTests
                 "ParteContraria", "Status", "Titulo", "ValorCausa",
             ],
             ["ProcessoCliente"] = ["ClienteId", "Polo", "ProcessoId"],
+            ["ProcessoConsulta"] =
+            [
+                "AutorId", "ConsultadaEm", "NumeroDaVersao", "ProcessoId", "RegistradaEm", "Texto", "UltimaMovimentacaoEm",
+                "VersaoEscritaEm", "VersaoEscritaPor",
+            ],
+            ["ProcessoConsultaVersao"] =
+                ["ConsultaId", "ConsultadaEm", "EscritaEm", "EscritaPor", "Numero", "Texto", "UltimaMovimentacaoEm"],
             ["SolicitacaoDoCliente"] = ["AtividadeId", "CanceladaEm", "ClienteId", "Descricao", "SolicitanteId", "Urgencia"],
             ["Usuario"] = ["Ativo", "ClienteId", "Email", "Nome", "NumeroOab", "PerfilId"],
         };
