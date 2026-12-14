@@ -191,10 +191,13 @@ public static class RotulosDeAgenda
     /// Os participantes separados por vírgula, na ordem do servidor; o usuário que não é mais encontrado (o servidor
     /// manda o nome vazio) aparece como "Usuário não encontrado". Nulo sem participantes.
     /// </summary>
-    public static string? Participantes(EventoResumo evento) =>
-        evento.Participantes.Count == 0
+    public static string? Participantes(EventoResumo evento) => Participantes(evento.Participantes);
+
+    /// <summary>A mesma regra de <see cref="Participantes(EventoResumo)"/>, a partir dos nomes.</summary>
+    public static string? Participantes(IReadOnlyList<string> nomes) =>
+        nomes.Count == 0
             ? null
-            : string.Join(", ", evento.Participantes.Select(nome => string.IsNullOrWhiteSpace(nome) ? UsuarioNaoEncontrado : nome));
+            : string.Join(", ", nomes.Select(nome => string.IsNullOrWhiteSpace(nome) ? UsuarioNaoEncontrado : nome));
 
     /// <summary>A linha de apoio do cartão do tablet: o local ou, sem local, o cliente. Nula sem os dois.</summary>
     public static string? LinhaDoTablet(EventoResumo evento) => Preenchido(evento.Local) ?? Preenchido(evento.ClienteNome);
