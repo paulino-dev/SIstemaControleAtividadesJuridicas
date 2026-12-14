@@ -60,7 +60,7 @@ em duas versões:
 | Quem gera | Só a Diretoria | Proposta aceita |
 | Período | De e Até, datas do fuso do escritório; começa no mês corrente (dia 1 até hoje); sem máximo | Proposta aceita |
 | Atividades | Lista com as datas principais, sem linha do tempo | Proposta aceita |
-| Tela | Rota própria com prévia. No desktop, botão "Relatório" no cabeçalho da ficha; no tablet e no celular, cartão-atalho (seção 8) | Proposta (revista) |
+| Tela | Rota própria com prévia. No desktop, botão "Relatório" no cabeçalho da ficha; no tablet e no celular, cartão-atalho (seção 8) | Proposta revista, aprovada pelo dono do produto |
 | Até no futuro | Não vale | Proposta |
 | Versão padrão | "Para o cliente" | Proposta |
 
