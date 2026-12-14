@@ -44,7 +44,7 @@ else
 
     @if (_recado is { } recado)
     {
-        <Aviso Tipo="@recado.Tipo">@recado.Texto</Aviso>
+        <Aviso @key="recado" Tipo="@recado.Tipo" Revelar="@_revelarRecado">@recado.Texto</Aviso>
     }
     @if (_mensagem is not null)
     {
@@ -89,11 +89,12 @@ else
         <div class="aj-lado-a-lado__lista aj-pilha">
             <div class="aj-so-desktop">
                 @PainelDeDescricao(a)
-                @PainelDeResponsaveis(a)
-                @PainelDeHistorico(a)
             </div>
-            <div class="aj-tablet-mobile">
-                <div class="@ClasseDaAba("detalhes")" id="detalhes-da-atividade">
+            @* A aba Detalhes fica fora dos invólucros de visão para o quadro Responsáveis, que tem estado, aparecer uma vez
+               só: no desktop, depois da Descrição; no tablet e no mobile, depois da grade de Descrição e Dados. A aba é
+               display:contents e só esconde no mobile, e o desktop não muda. *@
+            <div class="@ClasseDaAba("detalhes")" id="detalhes-da-atividade">
+                <div class="aj-tablet-mobile">
                     <div class="aj-grade">
                         @PainelDeDescricao(a)
                         <section class="aj-painel aj-painel--ficha aj-painel--detalhes">
@@ -101,8 +102,20 @@ else
                             @Pares(DadosDoTabletEMobile(a))
                         </section>
                     </div>
-                    @PainelDeResponsaveis(a)
                 </div>
+                @* A chave é a atividade: abrir outra ficha nesta mesma tela recria o quadro (e o pedido de abrir não passa
+                   para ela). *@
+                <ResponsaveisDaAtividade @key="a.Id" Atividade="a" AbrirAoMostrar="_abrirResponsaveis"
+                                         Bloqueado="@(_ocupado || _confirmando != Confirmacao.Nenhuma || _mudando is not null)"
+                                         AoMudarEdicao="MudarEdicaoDosResponsaveis" AoLimparAvisos="LimparAvisos"
+                                         AoReler="AdotarRelida" AoNaoPermitirMais="AvisarQueNaoPermiteMais"
+                                         AoGravar="ResponsaveisGravadosAsync" OnAcessoEncerrado="EncerrarAcesso"
+                                         OnAtividadeNaoEncontrada="AtividadeSumiuAsync" />
+            </div>
+            <div class="aj-so-desktop">
+                @PainelDeHistorico(a)
+            </div>
+            <div class="aj-tablet-mobile">
                 <div class="@ClasseDaAba("historico")" id="historico-da-atividade">@PainelDeHistorico(a)</div>
             </div>
             @* A chave é a atividade: abrir outra ficha nesta mesma tela recria os dois componentes. *@
@@ -153,6 +166,9 @@ else
     private int? _totalDeDocumentos;
     private string _aba = "detalhes";
     private Recado? _recado;
+    // O recado que nasce na própria ficha (a ação que não cabe mais) se revela: a página pode estar rolada até o quadro de
+    // responsáveis. O recado que vem de outra tela não toma o foco, que fica no título.
+    private bool _revelarRecado;
     private Guid? _idCarregado;
 
     private enum Confirmacao { Nenhuma, Concluir, Aprovar, Excluir }
@@ -163,6 +179,21 @@ else
     private bool _ocupado;
     private string? _mensagem;
     private bool _falhou;
+
+    /// <summary>
+    /// A edição do quadro Responsáveis está aberta (da releitura ao abrir até fechar, a gravação inclusa): as outras ações
+    /// da ficha ficam travadas, para nada do que foi marcado se perder em silêncio. O quadro avisa por
+    /// <c>AoMudarEdicao</c>; a ficha fecha junto quando sai da tela.
+    /// </summary>
+    private bool _editandoResponsaveis;
+
+    // O pedido de abrir a edição que veio no recado da atividade que acabou de ser criada: vale até a edição abrir (mesmo
+    // depois de um "Tentar de novo" da carga) e se perde quando a ficha passa a mostrar outra atividade.
+    private bool _abrirResponsaveis;
+
+    /// <summary>As ações da faixa, da barra e dos menus travadas: uma ação em andamento ou a edição dos responsáveis aberta.</summary>
+    private bool Travada => _ocupado || _editandoResponsaveis;
+
     private string Voltar => OrigemDaAtividade.Voltar(De, Produtor, Mes).Endereco;
 
     private string Origem => OrigemDaAtividade.Voltar(De, Produtor, Mes).Origem;
@@ -173,7 +204,17 @@ else
 
         var primeira = _idCarregado is null;
         _idCarregado = Id;
-        if (primeira) _recado = Recados.Retirar();
+        if (primeira)
+        {
+            _recado = Recados.Retirar();
+            _revelarRecado = false;
+            _abrirResponsaveis = _recado?.AbrirResponsaveis == true;
+        }
+        else
+        {
+            _abrirResponsaveis = false;
+        }
+
         await CarregarAsync();
     }
 
@@ -182,6 +223,7 @@ else
     {
         _carregado = false;
         _detalhe = null;
+        _editandoResponsaveis = false;
         _naoEncontrado = false;
         _erro = null;
         _totalDeComentarios = null;
@@ -199,7 +241,8 @@ else
 
     /// <summary>
     /// Relê a atividade; devolve se a ficha ficou mostrando dados atuais. Acesso negado encerra a tela; não encontrada e
-    /// falha tiram a ficha da tela (as ações dependem do que o servidor permite agora).
+    /// falha tiram a ficha da tela (as ações dependem do que o servidor permite agora), e a edição dos responsáveis sai
+    /// junto com o quadro.
     /// </summary>
     private async Task<bool> RecarregarAsync()
     {
@@ -216,6 +259,7 @@ else
         if (resultado.Erro == TipoErro.NaoEncontrado)
         {
             _detalhe = null;
+            _editandoResponsaveis = false;
             _naoEncontrado = true;
             return false;
         }
@@ -223,6 +267,7 @@ else
         if (!resultado.Sucesso || resultado.Valor is null)
         {
             _detalhe = null;
+            _editandoResponsaveis = false;
             _erro = resultado.Mensagem ?? "Não foi possível consultar a atividade.";
             return false;
         }
@@ -238,9 +283,44 @@ else
     {
         _ator = null;
         _detalhe = null;
+        _editandoResponsaveis = false;
         _confirmando = Confirmacao.Nenhuma;
         _mudando = null;
         _mensagem = null;
+    }
+
+    // ---- O quadro Responsáveis ----
+
+    private void MudarEdicaoDosResponsaveis(bool aberta)
+    {
+        _editandoResponsaveis = aberta;
+        if (aberta) _abrirResponsaveis = false;
+    }
+
+    // Abrir a edição pelo botão e enviar: o recado ("Atividade salva.") e o resultado anterior saem.
+    private void LimparAvisos()
+    {
+        _recado = null;
+        _mensagem = null;
+    }
+
+    // A releitura ao abrir a edição: a ficha passa a mostrar a atividade como ela está agora.
+    private void AdotarRelida(AtividadeDetalhe relida) => _detalhe = relida;
+
+    private void AvisarQueNaoPermiteMais()
+    {
+        _recado = new Recado("Esta atividade não permite mais essa ação.", TipoDeAviso.Atencao);
+        _revelarRecado = true;
+    }
+
+    // Gravou e a edição fechou: a ficha relê (com os botões travados) e o resultado aparece no topo (o aviso leva o foco
+    // a si).
+    private async Task ResponsaveisGravadosAsync(string resultado)
+    {
+        _recado = null;
+        var atualizada = await RecarregarTravandoAsync();
+        if (_ator is null) return;
+        Avisar(atualizada ? resultado : $"{resultado.TrimEnd('.')}, mas não foi possível atualizar a ficha.", falhou: !atualizada);
     }
 
     private string Rota(string acao) => $"/atividades/{Id}/{acao}{OrigemDaAtividade.Consulta(De, Produtor, Mes)}";
@@ -248,14 +328,16 @@ else
     private static bool TemAcaoPrincipal(AcoesDaAtividade a) =>
         a.ConcluirMinhaParte || a.AprovarOuDevolver || a.Reabrir || a.Retomar || a.Reativar;
 
-    // Quando a atividade permite redefinir os responsáveis, o painel "Revisor" da tela de responsáveis já troca o revisor.
-    private static bool SoTrocaORevisor(AcoesDaAtividade a) => a.TrocarRevisor && !a.DefinirResponsaveis;
-
     // "Ver solicitação" é da faixa de cadastro: o servidor só entrega o SolicitacaoId à Diretoria, e é ele que faz a faixa e
-    // o "Mais ações" aparecerem mesmo quando nenhuma outra ação de cadastro vale.
+    // o "Mais ações" aparecerem mesmo quando nenhuma outra ação de cadastro vale. Responsáveis e revisor ficam no quadro.
     private static bool TemAcaoDeCadastro(AtividadeDetalhe a) =>
-        a.Acoes.Editar || a.Acoes.DefinirResponsaveis || SoTrocaORevisor(a.Acoes) || a.Acoes.Suspender || a.Acoes.Cancelar ||
-        a.Acoes.Excluir || a.SolicitacaoId is not null;
+        a.Acoes.Editar || a.Acoes.Suspender || a.Acoes.Cancelar || a.Acoes.Excluir || a.SolicitacaoId is not null;
+
+    // Com a ficha travada, o link é desenhado sem destino e marcado como desabilitado: ele não navega, e o design system o
+    // desenha como o botão desabilitado.
+    private string? Destino(string endereco) => Travada ? null : endereco;
+
+    private string? LinkDesabilitado => Travada ? "true" : null;
 
     /// <summary>
     /// A ação primária: Concluir minha parte, ou Aprovar, ou Reabrir, ou Retomar (a suspensa), ou Reativar (a cancelada); as
@@ -264,25 +346,25 @@ else
     /// à que está à vista quando a confirmação é cancelada.
     /// </summary>
     private RenderFragment AcaoPrimaria(AcoesDaAtividade acoes, string visao) => @<text>@if (acoes.ConcluirMinhaParte)
-        {<button type="button" class="aj-botao aj-botao--primario aj-botao--com-icone" id="@($"concluir-minha-parte-{visao}")" disabled="@_ocupado" @onclick="PedirConclusao"><Icone Nome="confirmar" />Concluir minha parte</button>}
+        {<button type="button" class="aj-botao aj-botao--primario aj-botao--com-icone" id="@($"concluir-minha-parte-{visao}")" disabled="@Travada" @onclick="PedirConclusao"><Icone Nome="confirmar" />Concluir minha parte</button>}
         else if (acoes.AprovarOuDevolver)
-        {<button type="button" class="aj-botao aj-botao--primario aj-botao--com-icone" id="@($"aprovar-{visao}")" disabled="@_ocupado" @onclick="PedirAprovacao"><Icone Nome="confirmar" />Aprovar</button>}
+        {<button type="button" class="aj-botao aj-botao--primario aj-botao--com-icone" id="@($"aprovar-{visao}")" disabled="@Travada" @onclick="PedirAprovacao"><Icone Nome="confirmar" />Aprovar</button>}
         else if (acoes.Reabrir)
-        {<a href="@Rota("reabrir")" class="aj-botao aj-botao--secundario">Reabrir</a>}
+        {<a href="@Destino(Rota("reabrir"))" aria-disabled="@LinkDesabilitado" class="aj-botao aj-botao--secundario">Reabrir</a>}
         else if (acoes.Retomar)
-        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"retomar-{visao}")" disabled="@_ocupado" @onclick="PedirRetomada">Retomar</button>}
+        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"retomar-{visao}")" disabled="@Travada" @onclick="PedirRetomada">Retomar</button>}
         else if (acoes.Reativar)
-        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"reativar-{visao}")" disabled="@_ocupado" @onclick="PedirReativacao">Reativar</button>}</text>;
+        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"reativar-{visao}")" disabled="@Travada" @onclick="PedirReativacao">Reativar</button>}</text>;
 
     private RenderFragment BotaoDevolver(AcoesDaAtividade acoes) => @<text>@if (acoes.AprovarOuDevolver)
-        {<a href="@Rota("devolver")" class="aj-botao aj-botao--secundario aj-botao--com-icone"><Icone Nome="devolver" />Devolver</a>}</text>;
+        {<a href="@Destino(Rota("devolver"))" aria-disabled="@LinkDesabilitado" class="aj-botao aj-botao--secundario aj-botao--com-icone"><Icone Nome="devolver" />Devolver</a>}</text>;
 
     /// <summary>
     /// A faixa do desktop e do tablet, na ordem do quadro: a ação primária, Devolver, o divisor (só no desktop, e só com
-    /// ação dos dois lados), Editar, Responsáveis, Trocar revisor, Ver solicitação (só com solicitação de origem), Suspender,
-    /// Cancelar atividade e, à direita, Excluir (com texto no desktop, só o ícone no tablet). No tablet, Suspender e
-    /// Cancelar atividade vão para um "Mais ações", para a faixa caber numa linha com as sete ações (a Feita com a
-    /// Diretoria revisora).
+    /// ação dos dois lados), Editar, Ver solicitação (só com solicitação de origem), Suspender, Cancelar atividade e, à
+    /// direita, Excluir (com texto no desktop, só o ícone no tablet). No tablet, Suspender e Cancelar atividade vão para
+    /// um "Mais ações", para a faixa caber numa linha (a Feita com a Diretoria revisora). Responsáveis e Trocar revisor
+    /// ficam no quadro "Responsáveis".
     /// </summary>
     private RenderFragment FaixaDeAcoes(AtividadeDetalhe a)
     {
@@ -291,46 +373,37 @@ else
         @if (TemAcaoPrincipal(acoes) && TemAcaoDeCadastro(a))
         {<span class="aj-so-desktop"><span class="aj-painel__divisor" aria-hidden="true"></span></span>}
         @if (acoes.Editar)
-        {<a href="@Rota("editar")" class="aj-botao aj-botao--fantasma">Editar</a>}
-        @if (acoes.DefinirResponsaveis)
-        {<a href="@Rota("responsaveis")" class="aj-botao aj-botao--fantasma">Responsáveis</a>}
-        @if (SoTrocaORevisor(acoes))
-        {<a href="@Rota("responsaveis")" class="aj-botao aj-botao--fantasma">Trocar revisor</a>}
+        {<a href="@Destino(Rota("editar"))" aria-disabled="@LinkDesabilitado" class="aj-botao aj-botao--fantasma">Editar</a>}
         @if (a.SolicitacaoId is { } solicitacao)
-        {<a href="@($"/solicitacoes/{solicitacao}")" class="aj-botao aj-botao--fantasma">Ver solicitação</a>}
+        {<a href="@Destino($"/solicitacoes/{solicitacao}")" aria-disabled="@LinkDesabilitado" class="aj-botao aj-botao--fantasma">Ver solicitação</a>}
         @if (acoes.Suspender || acoes.Cancelar)
-        {<span class="aj-so-desktop">@if (acoes.Suspender) {<button type="button" class="aj-botao aj-botao--fantasma" id="suspender-desktop" disabled="@_ocupado" @onclick="PedirSuspensao">Suspender</button>}@if (acoes.Cancelar) {<button type="button" class="aj-botao aj-botao--fantasma" id="cancelar-atividade-desktop" disabled="@_ocupado" @onclick="PedirCancelamento">Cancelar atividade</button>}</span><span class="aj-so-tablet"><MenuDeAcoes Rotulo="Mais ações">@ItensDeSituacao(acoes)</MenuDeAcoes></span>}
+        {<span class="aj-so-desktop">@if (acoes.Suspender) {<button type="button" class="aj-botao aj-botao--fantasma" id="suspender-desktop" disabled="@Travada" @onclick="PedirSuspensao">Suspender</button>}@if (acoes.Cancelar) {<button type="button" class="aj-botao aj-botao--fantasma" id="cancelar-atividade-desktop" disabled="@Travada" @onclick="PedirCancelamento">Cancelar atividade</button>}</span><span class="aj-so-tablet"><MenuDeAcoes Rotulo="Mais ações" Desabilitado="Travada">@ItensDeSituacao(acoes)</MenuDeAcoes></span>}
         @if (acoes.Excluir)
-        {<span class="aj-so-desktop"><button type="button" class="aj-botao aj-botao--perigo aj-botao--com-icone-menor aj-botao--ao-fim" id="excluir-atividade-desktop" disabled="@_ocupado" @onclick="PedirExclusao"><Icone Nome="excluir" />Excluir</button></span><span class="aj-so-tablet"><button type="button" class="aj-botao aj-botao--perigo aj-botao--icone aj-botao--ao-fim" aria-label="Excluir atividade" id="excluir-atividade-tablet" disabled="@_ocupado" @onclick="PedirExclusao"><Icone Nome="excluir" /></button></span>}</text>;
+        {<span class="aj-so-desktop"><button type="button" class="aj-botao aj-botao--perigo aj-botao--com-icone-menor aj-botao--ao-fim" id="excluir-atividade-desktop" disabled="@Travada" @onclick="PedirExclusao"><Icone Nome="excluir" />Excluir</button></span><span class="aj-so-tablet"><button type="button" class="aj-botao aj-botao--perigo aj-botao--icone aj-botao--ao-fim" aria-label="Excluir atividade" id="excluir-atividade-tablet" disabled="@Travada" @onclick="PedirExclusao"><Icone Nome="excluir" /></button></span>}</text>;
     }
 
     /// <summary>O "Mais ações" da barra de voltar do mobile, com as ações de cadastro da faixa, Excluir por último.</summary>
     private RenderFragment MaisAcoes(AtividadeDetalhe a)
     {
         var acoes = a.Acoes;
-        return @<MenuDeAcoes Rotulo="Mais ações">@if (acoes.Editar)
-        {<a href="@Rota("editar")" class="aj-menu-acoes__item">Editar</a>}
-        @if (acoes.DefinirResponsaveis)
-        {<a href="@Rota("responsaveis")" class="aj-menu-acoes__item">Responsáveis</a>}
-        @if (SoTrocaORevisor(acoes))
-        {<a href="@Rota("responsaveis")" class="aj-menu-acoes__item">Trocar revisor</a>}
+        return @<MenuDeAcoes Rotulo="Mais ações" Desabilitado="Travada">@if (acoes.Editar)
+        {<a href="@Destino(Rota("editar"))" aria-disabled="@LinkDesabilitado" class="aj-menu-acoes__item">Editar</a>}
         @if (a.SolicitacaoId is { } solicitacao)
-        {<a href="@($"/solicitacoes/{solicitacao}")" class="aj-menu-acoes__item">Ver solicitação</a>}
+        {<a href="@Destino($"/solicitacoes/{solicitacao}")" aria-disabled="@LinkDesabilitado" class="aj-menu-acoes__item">Ver solicitação</a>}
         @ItensDeSituacao(acoes)
         @if (acoes.Excluir)
-        {<button type="button" class="aj-menu-acoes__item aj-menu-acoes__item--perigo" disabled="@_ocupado" @onclick="PedirExclusao">Excluir</button>}</MenuDeAcoes>;
+        {<button type="button" class="aj-menu-acoes__item aj-menu-acoes__item--perigo" disabled="@Travada" @onclick="PedirExclusao">Excluir</button>}</MenuDeAcoes>;
     }
 
     /// <summary>Suspender e Cancelar atividade como itens de menu: o "Mais ações" do tablet, na faixa, e o do mobile.</summary>
     private RenderFragment ItensDeSituacao(AcoesDaAtividade acoes) => @<text>@if (acoes.Suspender)
-        {<button type="button" class="aj-menu-acoes__item" disabled="@_ocupado" @onclick="PedirSuspensao">Suspender</button>}
+        {<button type="button" class="aj-menu-acoes__item" disabled="@Travada" @onclick="PedirSuspensao">Suspender</button>}
         @if (acoes.Cancelar)
-        {<button type="button" class="aj-menu-acoes__item" disabled="@_ocupado" @onclick="PedirCancelamento">Cancelar atividade</button>}</text>;
-
+        {<button type="button" class="aj-menu-acoes__item" disabled="@Travada" @onclick="PedirCancelamento">Cancelar atividade</button>}</text>;
     // Métodos, e não lambdas de atribuição, nos @onclick: as confirmações têm regras.
     private void Pedir(Confirmacao confirmacao)
     {
-        if (_ocupado || _detalhe is null) return;
+        if (Travada || _detalhe is null) return;
 
         _recado = null;
         _mensagem = null;
@@ -379,7 +452,7 @@ else
 
     private void PedirMudanca(MudancaDeSituacao.AcaoDeSituacao acao)
     {
-        if (_ocupado || _detalhe is null) return;
+        if (Travada || _detalhe is null) return;
 
         _recado = null;
         _mensagem = null;
@@ -600,28 +673,6 @@ else
         <h2>Descrição</h2>
         <p>@a.Descricao</p>
     </section>;
-
-    private RenderFragment PainelDeResponsaveis(AtividadeDetalhe a) => @<section class="aj-painel aj-painel--ficha aj-painel--responsaveis">
-        <h2>Responsáveis</h2>
-        <EstadoDaLista Vazio="@(a.Responsaveis.Count == 0)" TextoDeVazio="Nenhum responsável.">
-            <ul class="aj-responsaveis">
-                @foreach (var r in a.Responsaveis)
-                {
-                    @* O direcionamento de outra pessoa nem chega do servidor; aqui só se mostra o que veio, e só se for visível. *@
-                    <li class="aj-responsavel" @key="r.UsuarioId"><span class="@($"aj-avatar {AvatarDePessoa.Classe(r.Nome)}")" aria-hidden="true">@AvatarDePessoa.Sigla(r.Nome)</span><div class="aj-responsavel__texto"><div class="aj-responsavel__cabeca"><strong>@r.Nome</strong>@EstadoDaParte(r)</div>@if (r.DirecionamentoVisivel && !string.IsNullOrWhiteSpace(r.Direcionamento)) {<span class="aj-responsavel__direcionamento">@r.Direcionamento</span>}</div></li>
-                }
-            </ul>
-        </EstadoDaLista>
-    </section>;
-
-    /// <summary>A parte do responsável: concluída, com o ícone e a data (completa no desktop, curta no tablet e no mobile), ou pendente.</summary>
-    private RenderFragment EstadoDaParte(ResponsavelDetalhe r)
-    {
-        if (r.ConcluidoEm is not { } em)
-            return @<span class="aj-responsavel__estado aj-responsavel__estado--pendente">Pendente</span>;
-
-        return @<span class="aj-responsavel__estado"><Icone Nome="confirmar" /><span class="aj-so-desktop">@($"Concluída em {Fuso.Formatar(em)}")</span><span class="aj-tablet-mobile">@($"Concluída em {TextosDeAtividade.DataCurta(Fuso, em)}")</span></span>;
-    }
 
     private RenderFragment PainelDeHistorico(AtividadeDetalhe a) => @<section class="aj-painel aj-painel--ficha aj-painel--historico">
         <h2>Histórico</h2>

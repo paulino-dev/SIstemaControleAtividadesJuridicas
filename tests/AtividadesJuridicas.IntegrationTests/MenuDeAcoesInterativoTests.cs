@@ -207,4 +207,26 @@ public class MenuDeAcoesInterativoTests : TelaInterativa
         focos[0].Arguments[0].ShouldBeElementReferenceTo(primeiro.Lista);
         focos[1].Arguments[0].ShouldBeElementReferenceTo(segundo.Lista);
     }
+
+    [Fact]
+    public void Desabilitado_trava_o_botao_e_nao_abre_a_lista()
+    {
+        var menu = Desenhar<MenuDeAcoes>(p => p.Add(m => m.Rotulo, "Mais ações").Add(m => m.Desabilitado, true).AddChildContent(Itens));
+
+        Botao(menu).HasAttribute("disabled").Should().BeTrue();
+        Botao(menu).Click();
+
+        DeveEstarFechado(menu);
+    }
+
+    [Fact]
+    public void Passar_a_desabilitado_fecha_o_menu_aberto()
+    {
+        var aberto = Aberto();
+
+        aberto.Menu.Render(p => p.Add(m => m.Desabilitado, true));
+
+        DeveEstarFechado(aberto.Menu);
+        Botao(aberto.Menu).HasAttribute("disabled").Should().BeTrue();
+    }
 }

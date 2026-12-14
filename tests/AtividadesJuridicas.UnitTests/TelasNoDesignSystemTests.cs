@@ -34,6 +34,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Atividades/EtiquetaDeSituacao.razor",
         "Components/Atividades/MotivoComResponsaveis.razor",
         "Components/Atividades/MudancaDeSituacao.razor",
+        "Components/Atividades/ResponsaveisDaAtividade.razor",
         "Components/Documentos/DocumentosComunsDaDiretoria.razor",
         "Components/Documentos/DocumentosDaFicha.razor",
         "Components/Documentos/DocumentosParaBaixar.razor",

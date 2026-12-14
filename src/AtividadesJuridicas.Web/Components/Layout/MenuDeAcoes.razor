@@ -13,7 +13,7 @@
    Abrir um menu fecha o que estiver aberto (MenuDeAcoesAberto, do circuito). *@
 <div class="aj-menu-acoes" @ref="_involucro" @onkeydown="AoTeclarAsync">
     <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="@Rotulo"
-            aria-expanded="@(_aberto ? "true" : "false")" @ref="_gatilho" @onclick="Alternar"><Icone Nome="mais" /></button>
+            aria-expanded="@(_aberto ? "true" : "false")" disabled="@Desabilitado" @ref="_gatilho" @onclick="Alternar"><Icone Nome="mais" /></button>
     @if (_aberto)
     {
         <button type="button" class="aj-menu-acoes__fundo" tabindex="-1" aria-hidden="true" @onclick="FecharPeloFundoAsync"></button>
@@ -27,7 +27,15 @@
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>O botão fica desabilitado e não abre; passar a desabilitado fecha o menu aberto (a ficha com uma edição aberta).</summary>
+    [Parameter] public bool Desabilitado { get; set; }
+
     private bool _aberto;
+
+    protected override void OnParametersSet()
+    {
+        if (Desabilitado && _aberto) Fechar();
+    }
     private bool _focarLista;
     private bool _conferirFoco;
     private ElementReference _involucro;
@@ -38,6 +46,8 @@
 
     private void Alternar()
     {
+        if (Desabilitado) return;
+
         if (_aberto)
         {
             Fechar();

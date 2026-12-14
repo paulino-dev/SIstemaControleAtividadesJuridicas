@@ -6,6 +6,7 @@ using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Documentos;
+using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Web.Components.Atividades;
 using AtividadesJuridicas.Web.Components.Layout;
 using AtividadesJuridicas.Web.Components.Pages;
@@ -67,7 +68,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         ficha.Find(".aj-abas button[aria-selected=true]").TextContent.Should().Be("Histórico");
         ficha.Markup.Should()
             .MatchRegex("<div class=\"aj-aba-painel\" id=\"historico-da-atividade\">\\s*<section class=\"aj-painel aj-painel--ficha aj-painel--historico\">\\s*<h2>Histórico</h2>")
-            .And.MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"detalhes-da-atividade\">\\s*<div class=\"aj-grade\">")
+            .And.MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"detalhes-da-atividade\">\\s*<div class=\"aj-tablet-mobile\">\\s*<div class=\"aj-grade\">")
             .And.MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"comentarios-da-atividade\">\\s*<section class=\"aj-painel[^\"]*\">\\s*<h2>Comentários</h2>")
             .And.MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"documentos-da-atividade\">\\s*<section class=\"aj-painel[^\"]*\">\\s*<div class=\"aj-painel__cabecalho\">\\s*<h2>Documentos</h2>");
     }
@@ -147,7 +148,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
         var ficha = Ficha();
 
-        var beatriz = ficha.FindAll(".aj-so-desktop .aj-responsavel")[0];
+        var beatriz = ficha.FindAll(".aj-painel--responsaveis .aj-responsavel")[0];
         beatriz.QuerySelector(".aj-avatar")!.TextContent.Should().Be("BL");
         beatriz.QuerySelector(".aj-avatar")!.ClassName.Should().Be($"aj-avatar {AvatarDePessoa.Classe("Beatriz Lins")}");
         beatriz.QuerySelector(".aj-responsavel__estado svg").Should().NotBeNull();
@@ -155,7 +156,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         beatriz.QuerySelector(".aj-responsavel__estado .aj-tablet-mobile")!.TextContent.Should().Be("Concluída em 07/10 16:42");
         beatriz.QuerySelector(".aj-responsavel__direcionamento")!.TextContent.Should().Be("Redigir a minuta.");
         // O direcionamento de outra pessoa não chega do servidor: sem ele, a linha não aparece.
-        var otavio = ficha.FindAll(".aj-so-desktop .aj-responsavel")[1];
+        var otavio = ficha.FindAll(".aj-painel--responsaveis .aj-responsavel")[1];
         otavio.QuerySelector(".aj-responsavel__estado--pendente")!.TextContent.Should().Be("Pendente");
         otavio.QuerySelector(".aj-responsavel__estado svg").Should().BeNull();
         otavio.QuerySelector(".aj-responsavel__direcionamento").Should().BeNull();
@@ -170,6 +171,8 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         var ficha = Ficha();
 
         ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Responsáveis salvos.");
+        // O recado da navegação não toma o foco: ele fica no título da página.
+        ficha.Find("p.aj-aviso--sucesso").HasAttribute("tabindex").Should().BeFalse();
         Services.GetRequiredService<Recados>().Retirar().Should().BeNull();
     }
 
@@ -283,11 +286,13 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     [InlineData(false, false, false, false, false, false, false, "", false, "", "")]
     [InlineData(false, false, false, true, false, false, false, "Concluir minha parte", false, "", "Concluir minha parte")]
     [InlineData(false, false, false, false, true, false, false, "Aprovar|Devolver", false, "", "Devolver|Aprovar")]
-    [InlineData(true, false, true, false, true, false, true, "Aprovar|Devolver|Editar|Trocar revisor|Excluir", true, "Editar|Trocar revisor|Excluir", "Devolver|Aprovar")]
-    [InlineData(true, true, true, false, false, false, true, "Editar|Responsáveis|Excluir", false, "Editar|Responsáveis|Excluir", "")]
-    [InlineData(true, true, true, true, false, false, true, "Concluir minha parte|Editar|Responsáveis|Excluir", true, "Editar|Responsáveis|Excluir", "Concluir minha parte")]
+    // Responsáveis e Trocar revisor ficam no quadro "Responsáveis", não na faixa nem no "Mais ações".
+    [InlineData(true, false, true, false, true, false, true, "Aprovar|Devolver|Editar|Excluir", true, "Editar|Excluir", "Devolver|Aprovar")]
+    [InlineData(true, true, true, false, false, false, true, "Editar|Excluir", false, "Editar|Excluir", "")]
+    [InlineData(true, true, true, true, false, false, true, "Concluir minha parte|Editar|Excluir", true, "Editar|Excluir", "Concluir minha parte")]
     [InlineData(true, false, false, false, false, true, true, "Reabrir|Editar|Excluir", true, "Editar|Excluir", "Reabrir")]
-    [InlineData(true, false, true, false, false, false, true, "Editar|Trocar revisor|Excluir", false, "Editar|Trocar revisor|Excluir", "")]
+    [InlineData(true, false, true, false, false, false, true, "Editar|Excluir", false, "Editar|Excluir", "")]
+    [InlineData(false, true, true, false, false, false, false, "", false, "", "")]
     public void Cada_acao_aparece_so_com_a_sua_permissao(
         bool editar, bool responsaveis, bool trocarRevisor, bool concluir, bool aprovar, bool reabrir, bool excluir,
         string faixa, bool divisor, string maisAcoes, string barraFixa)
@@ -622,8 +627,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         var ficha = Ficha();
 
         var consulta = $"?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10";
-        LinksDeAcao(ficha).Should().BeEquivalentTo(
-            [$"/atividades/{Id}/editar{consulta}", $"/atividades/{Id}/responsaveis{consulta}", $"/atividades/{Id}/devolver{consulta}"]);
+        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar{consulta}", $"/atividades/{Id}/devolver{consulta}"]);
     }
 
     [Fact]
@@ -672,8 +676,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
         var ficha = Ficha();
 
-        LinksDeAcao(ficha).Should().BeEquivalentTo(
-            [$"/atividades/{Id}/editar", $"/atividades/{Id}/responsaveis", $"/atividades/{Id}/devolver"]);
+        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar", $"/atividades/{Id}/devolver"]);
     }
 
     [Theory]
@@ -752,13 +755,13 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
         var ficha = FichaComBarra();
 
-        FaixaDoDesktop(ficha).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        FaixaDoDesktop(ficha).Should().Equal("Editar", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
         ficha.Find("#suspender-desktop").ClassName.Should().Be("aj-botao aj-botao--fantasma");
         ficha.Find("#cancelar-atividade-desktop").ClassName.Should().Be("aj-botao aj-botao--fantasma");
         ficha.FindAll(".aj-painel__botoes--faixa .aj-so-tablet button[aria-label='Mais ações']").Should().ContainSingle();
         MenuDaFaixa(ficha).Should().Equal("Suspender", "Cancelar atividade");
         Textos(ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item")).Should().Equal(
-            "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+            "Editar", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
         ficha.FindAll("a[href$='/suspender'], a[href$='/cancelar']").Should().BeEmpty();
     }
 
@@ -768,7 +771,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Combinar(Detalhe(StatusAtividade.Suspensa, DaSuspensa));
         var suspensa = FichaComBarra();
 
-        FaixaDoDesktop(suspensa).Should().Equal("Retomar", "Editar", "Trocar revisor", "Cancelar atividade", "Excluir");
+        FaixaDoDesktop(suspensa).Should().Equal("Retomar", "Editar", "Cancelar atividade", "Excluir");
         MenuDaFaixa(suspensa).Should().Equal("Cancelar atividade");
         suspensa.Find("#retomar-faixa").ClassName.Should().Be("aj-botao aj-botao--secundario");
         suspensa.Find("#retomar-faixa").TagName.Should().Be("BUTTON");
@@ -790,10 +793,10 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         cancelada.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<");
     }
 
-    // O caso de sete ações (Feita, Diretoria revisora): no tablet, a faixa fica com Aprovar, Devolver, Editar, Trocar
-    // revisor, o "Mais ações" (Suspender e Cancelar atividade) e o Excluir só com o ícone.
+    // O caso com mais ações (Feita, Diretoria revisora): no tablet, a faixa fica com Aprovar, Devolver, Editar, o "Mais
+    // ações" (Suspender e Cancelar atividade) e o Excluir só com o ícone. O "Trocar revisor" fica no quadro.
     [Fact]
-    public void Sete_acoes_no_tablet_cabem_com_o_mais_acoes()
+    public void Feita_da_diretoria_revisora_cabe_no_tablet_com_o_mais_acoes()
     {
         Combinar(Detalhe(StatusAtividade.Feita,
             new(true, false, true, false, true, false, true, true, false, true, false)));
@@ -801,7 +804,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         var ficha = FichaComBarra();
 
         FaixaDoDesktop(ficha).Should().Equal(
-            "Aprovar", "Devolver", "Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Excluir");
+            "Aprovar", "Devolver", "Editar", "Suspender", "Cancelar atividade", "Excluir");
         // O que o tablet mostra: os filhos da faixa sem os blocos do desktop; de cada bloco do tablet, o primeiro botão (o
         // do "Mais ações", não os itens dele). Botão só de ícone conta pelo aria-label.
         var tablet = new List<string>();
@@ -811,7 +814,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
             var alvo = filho.ClassList.Contains("aj-so-tablet") ? filho.QuerySelector("button")! : filho;
             tablet.Add(alvo.TextContent.Trim() is { Length: > 0 } texto ? texto : alvo.GetAttribute("aria-label")!);
         }
-        tablet.Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Mais ações", "Excluir atividade");
+        tablet.Should().Equal("Aprovar", "Devolver", "Editar", "Mais ações", "Excluir atividade");
     }
 
     [Fact]
@@ -834,5 +837,304 @@ public class AtividadeFichaInterativaTests : TelaInterativa
             .Should().Be("aj-historico__ponto aj-historico__ponto--suspensa aj-historico__ponto--atual");
         ficha.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<")
             .And.NotContain(">Reativar<");
+    }
+
+    // ---- O quadro de responsáveis na ficha ----
+
+    private static readonly Guid Beatriz = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000b1");
+    private static readonly Guid Otavio = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000b2");
+    private static readonly Guid OutraAtividade = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a8");
+
+    private const string PrimeiroControleDosResponsaveis =
+        "#formulario-de-responsaveis input:not([disabled]), #formulario-de-responsaveis select:not([disabled]), " +
+        "#formulario-de-responsaveis button";
+
+    // A Em andamento da Diretoria com tudo o que a faixa pode ter ao mesmo tempo: Concluir minha parte, Editar, Suspender,
+    // Cancelar atividade e Excluir; a edição dos responsáveis fica no quadro.
+    private static readonly AcoesDaAtividade TudoNaEmAndamento = new(true, true, true, true, false, false, true, true, false, true, false);
+
+    /// <summary>A lista de usuários da edição e as respostas da gravação.</summary>
+    private void CombinarEdicao()
+    {
+        UsuarioResumo Usuario(Guid id, string nome, TipoPerfil tipo) =>
+            new(id, nome, $"{id:N}@x.com", Guid.Empty, tipo == TipoPerfil.Diretoria ? "Diretoria" : "Produção", tipo, null, true, null);
+        Despachante
+            .Responde<ListarUsuarios, Resultado<IReadOnlyList<UsuarioResumo>>>(Resultado<IReadOnlyList<UsuarioResumo>>.Ok(
+            [
+                Usuario(AtorDaDiretoria.Id, AtorDaDiretoria.Nome, TipoPerfil.Diretoria),
+                Usuario(Beatriz, "Beatriz Lins", TipoPerfil.Producao),
+                Usuario(Otavio, "Otávio Brandão", TipoPerfil.Producao),
+            ]))
+            .Responde<DefinirResponsaveisDaAtividade, Resultado>(Resultado.Ok());
+    }
+
+    private static void AbrirResponsaveis<T>(IRenderedComponent<T> ficha) where T : IComponent
+    {
+        ficha.Find("#alterar-responsaveis, #escolher-responsaveis").Click();
+        ficha.WaitForAssertion(() => ficha.FindAll("#formulario-de-responsaveis").Should().ContainSingle());
+    }
+
+    [Fact]
+    public void Quadro_de_responsaveis_aparece_uma_vez_so()
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true, trocarRevisor: true)));
+
+        var ficha = Ficha();
+
+        ficha.FindComponents<ResponsaveisDaAtividade>().Should().ContainSingle();
+        ficha.FindAll(".aj-painel--responsaveis").Should().ContainSingle();
+        // No tablet e no mobile, ele fica na aba Detalhes, depois da grade de Descrição e Dados.
+        ficha.Markup.Should().MatchRegex(
+            "(?s)<div class=\"aj-aba-painel\" id=\"detalhes-da-atividade\">\\s*<div class=\"aj-tablet-mobile\">\\s*<div class=\"aj-grade\">.*?</div>\\s*</div>\\s*" +
+            "<section class=\"aj-painel aj-painel--ficha aj-painel--responsaveis\" aria-labelledby=\"titulo-dos-responsaveis\">");
+    }
+
+    [Fact]
+    public void Faixa_e_mais_acoes_nao_tem_responsaveis_nem_trocar_revisor()
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true, responsaveis: true, trocarRevisor: true)));
+
+        var ficha = FichaComBarra();
+
+        Textos(ficha.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal("Editar");
+        Textos(ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item")).Should().Equal("Editar");
+        ficha.FindAll($"a[href*='/responsaveis']").Should().BeEmpty();
+        ficha.Find("#alterar-responsaveis").TextContent.Should().Be("Alterar");
+    }
+
+    [Fact]
+    public void So_responsaveis_e_trocar_revisor_nao_fazem_a_faixa_aparecer()
+    {
+        Combinar(Detalhe(acoes: Acoes(responsaveis: true, trocarRevisor: true)));
+
+        var ficha = FichaComBarra();
+
+        ficha.FindAll(".aj-painel__botoes--faixa").Should().BeEmpty();
+        ficha.FindAll(".aj-barra-superior button[aria-label='Mais ações']").Should().BeEmpty();
+        ficha.Find("#alterar-responsaveis").TextContent.Should().Be("Alterar");
+    }
+
+    [Fact]
+    public void Com_a_edicao_aberta_as_acoes_ficam_travadas()
+    {
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        var ficha = FichaComBarra();
+
+        AbrirResponsaveis(ficha);
+
+        ficha.FindAll(".aj-painel__botoes--faixa button").Should().NotBeEmpty().And.OnlyContain(b => b.HasAttribute("disabled"));
+        ficha.FindAll(".aj-acoes--fixa button").Should().NotBeEmpty().And.OnlyContain(b => b.HasAttribute("disabled"));
+        var editar = ficha.FindAll(".aj-painel__botoes--faixa a").Single(a => a.TextContent == "Editar");
+        editar.HasAttribute("href").Should().BeFalse();
+        editar.GetAttribute("aria-disabled").Should().Be("true");
+        ficha.Find(".aj-barra-superior button[aria-label='Mais ações']").HasAttribute("disabled").Should().BeTrue();
+
+        ficha.FindAll("#formulario-de-responsaveis button").Single(b => b.TextContent == "Cancelar").Click();
+
+        ficha.FindAll(".aj-painel__botoes--faixa button").Should().OnlyContain(b => !b.HasAttribute("disabled"));
+        ficha.FindAll(".aj-acoes--fixa button").Should().OnlyContain(b => !b.HasAttribute("disabled"));
+        editar = ficha.FindAll(".aj-painel__botoes--faixa a").Single(a => a.TextContent == "Editar");
+        editar.GetAttribute("href").Should().Be($"/atividades/{Id}/editar");
+        editar.HasAttribute("aria-disabled").Should().BeFalse();
+        ficha.Find(".aj-barra-superior button[aria-label='Mais ações']").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Com_a_edicao_aberta_os_links_de_devolver_e_reabrir_nao_navegam()
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true, responsaveis: true, aprovar: true)));
+        CombinarEdicao();
+        var ficha = Ficha();
+
+        AbrirResponsaveis(ficha);
+
+        ficha.FindAll("a.aj-botao").Where(a => a.TextContent == "Devolver").Should().NotBeEmpty()
+            .And.OnlyContain(a => !a.HasAttribute("href") && a.GetAttribute("aria-disabled") == "true");
+        ficha.FindAll($"a[href^='/atividades/{Id}/']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Com_a_edicao_aberta_comentarios_continuam_livres()
+    {
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        var ficha = Ficha();
+
+        AbrirResponsaveis(ficha);
+
+        ficha.FindAll(".aj-painel--comentarios button, .aj-painel--comentarios textarea").Should().NotBeEmpty()
+            .And.OnlyContain(c => !c.HasAttribute("disabled"));
+        ficha.FindAll(".aj-abas button").Should().OnlyContain(b => !b.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Com_uma_confirmacao_aberta_o_botao_de_abrir_fica_desabilitado()
+    {
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        var ficha = Ficha();
+
+        Clicar(ficha, NaFaixa, "Concluir minha parte");
+
+        ficha.Find("#alterar-responsaveis").HasAttribute("disabled").Should().BeTrue();
+        Clicar(ficha, NaConfirmacao, "Cancelar");
+        ficha.Find("#alterar-responsaveis").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Abrir_pelo_botao_tira_o_recado()
+    {
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        Services.GetRequiredService<Recados>().Deixar("Atividade salva.");
+        var ficha = Ficha();
+        ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade salva.");
+
+        AbrirResponsaveis(ficha);
+
+        ficha.FindAll("p.aj-aviso--sucesso").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Salvar_rele_a_ficha_e_avisa_responsaveis_salvos()
+    {
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        var ficha = Ficha();
+        AbrirResponsaveis(ficha);
+
+        ficha.Find("#formulario-de-responsaveis").Submit();
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Responsáveis salvos."));
+        // A carga, a releitura ao abrir e a releitura depois de gravar.
+        Despachante.Recebidas.OfType<ObterAtividade>().Should().HaveCount(3);
+        ficha.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+        ficha.FindAll(".aj-painel__botoes--faixa button").Should().OnlyContain(b => !b.HasAttribute("disabled"));
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(ficha.Find("p.aj-aviso--sucesso"));
+    }
+
+    [Fact]
+    public void Gravar_com_a_releitura_que_falha_avisa_que_a_ficha_nao_foi_atualizada()
+    {
+        var leituras = 0;
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        Despachante.Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => ++leituras <= 2
+            ? Resultado<AtividadeDetalhe>.Ok(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento))
+            : Resultado<AtividadeDetalhe>.Falha(TipoErro.Validacao, "Não foi possível consultar a atividade."));
+        var ficha = Ficha();
+        AbrirResponsaveis(ficha);
+
+        ficha.Find("#formulario-de-responsaveis").Submit();
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--erro").TextContent
+            .Should().Be("Responsáveis salvos, mas não foi possível atualizar a ficha."));
+    }
+
+    [Fact]
+    public void Relida_sem_a_acao_mostra_o_aviso_de_atencao_e_a_ficha_relida()
+    {
+        var leituras = 0;
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        // Entre a carga e o clique, outra pessoa suspendeu a atividade: só a troca do revisor continua.
+        Despachante.Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => Resultado<AtividadeDetalhe>.Ok(++leituras == 1
+            ? Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento)
+            : Detalhe(StatusAtividade.Suspensa, DaSuspensa)));
+        var ficha = Ficha();
+
+        ficha.Find("#alterar-responsaveis").Click();
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--atencao").TextContent.Should().Be("Esta atividade não permite mais essa ação."));
+        // O aviso se revela (foco e rolagem até ele): com a página rolada até o quadro, ele ficaria fora da vista.
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(ficha.Find("p.aj-aviso--atencao"));
+        ficha.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+        ficha.Find("#alterar-responsaveis").TextContent.Should().Be("Trocar revisor");
+        ficha.FindAll(".aj-etiqueta--suspensa").Should().NotBeEmpty();
+        ficha.FindAll(".aj-painel__botoes--faixa button").Should().OnlyContain(b => !b.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Recado_com_abrir_responsaveis_abre_a_edicao_sem_mover_o_foco()
+    {
+        Combinar(Detalhe(StatusAtividade.Criada, TudoNaEmAndamento) with { Responsaveis = [], RevisorId = null, RevisorNome = null });
+        CombinarEdicao();
+        Services.GetRequiredService<Recados>().Deixar("Atividade salva.", abrirResponsaveis: true);
+
+        var ficha = Ficha();
+
+        ficha.WaitForAssertion(() => ficha.FindAll("#formulario-de-responsaveis").Should().ContainSingle());
+        ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade salva.");
+        SeletoresFocados.Should().NotContain(PrimeiroControleDosResponsaveis);
+        ficha.FindAll(".aj-painel__botoes--faixa button").Should().OnlyContain(b => b.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Recado_sem_abrir_responsaveis_nao_abre()
+    {
+        Combinar(Detalhe(StatusAtividade.Criada, TudoNaEmAndamento) with { Responsaveis = [] });
+        CombinarEdicao();
+        Services.GetRequiredService<Recados>().Deixar("Atividade salva.");
+
+        var ficha = Ficha();
+
+        ficha.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+        ficha.Find("#escolher-responsaveis").TextContent.Should().Be("Escolher responsáveis");
+    }
+
+    [Fact]
+    public void Primeira_carga_que_falha_abre_depois_do_tentar_de_novo()
+    {
+        var leituras = 0;
+        Combinar();
+        CombinarEdicao();
+        Despachante.Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => ++leituras == 1
+            ? Resultado<AtividadeDetalhe>.Falha(TipoErro.Validacao, "Não foi possível consultar a atividade.")
+            : Resultado<AtividadeDetalhe>.Ok(Detalhe(StatusAtividade.Criada, TudoNaEmAndamento) with { Responsaveis = [] }));
+        Services.GetRequiredService<Recados>().Deixar("Atividade salva.", abrirResponsaveis: true);
+        var ficha = Ficha();
+        ficha.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+
+        Clicar(ficha, "button", "Tentar de novo");
+
+        ficha.WaitForAssertion(() => ficha.FindAll("#formulario-de-responsaveis").Should().ContainSingle());
+    }
+
+    [Fact]
+    public void Pedido_de_abrir_nao_passa_para_outra_atividade()
+    {
+        Combinar();
+        CombinarEdicao();
+        Despachante.Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(r => r.Id == Id
+            ? Resultado<AtividadeDetalhe>.Falha(TipoErro.Validacao, "Não foi possível consultar a atividade.")
+            : Resultado<AtividadeDetalhe>.Ok(Detalhe(StatusAtividade.Criada, TudoNaEmAndamento) with { Id = OutraAtividade, Responsaveis = [] }));
+        Services.GetRequiredService<Recados>().Deixar("Atividade salva.", abrirResponsaveis: true);
+        var ficha = Ficha();
+
+        ficha.Render(p => p.Add(f => f.Id, OutraAtividade));
+
+        ficha.WaitForAssertion(() => ficha.FindAll("#escolher-responsaveis").Should().ContainSingle());
+        ficha.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Atividade_sumida_ao_gravar_tira_o_quadro_da_ficha()
+    {
+        var leituras = 0;
+        Combinar(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento));
+        CombinarEdicao();
+        // A releitura ao gravar não acha mais a atividade: a ficha vai ao "não encontrada" e a edição fecha com ela.
+        Despachante
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => ++leituras <= 2
+                ? Resultado<AtividadeDetalhe>.Ok(Detalhe(StatusAtividade.EmAndamento, TudoNaEmAndamento))
+                : Resultado<AtividadeDetalhe>.Falha(TipoErro.NaoEncontrado, "Atividade não encontrada."))
+            .Responde<DefinirResponsaveisDaAtividade, Resultado>(Resultado.Falha(TipoErro.NaoEncontrado, "Atividade não encontrada."));
+        var ficha = Ficha();
+        AbrirResponsaveis(ficha);
+
+        ficha.Find("#formulario-de-responsaveis").Submit();
+
+        ficha.WaitForAssertion(() => ficha.Markup.Should().Contain("Atividade não encontrada."));
+        ficha.FindComponents<ResponsaveisDaAtividade>().Should().BeEmpty();
     }
 }

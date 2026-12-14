@@ -8,9 +8,13 @@ namespace AtividadesJuridicas.Application.Atividades;
 
 public sealed record ResponsavelEntrada(Guid UsuarioId, string? Direcionamento);
 
-/// <summary>Deixa a atividade com exatamente os responsáveis informados; <paramref name="RevisorId"/> nulo mantém ou deduz o revisor.</summary>
-public sealed record DefinirResponsaveisDaAtividade(Guid Id, IReadOnlyList<ResponsavelEntrada> Responsaveis, Guid? RevisorId, uint? VersaoEsperada = null)
-    : IRequisicao<Resultado>;
+/// <summary>
+/// Deixa a atividade com exatamente os responsáveis informados; <paramref name="RevisorId"/> nulo mantém ou deduz o revisor.
+/// <paramref name="DataEntrega"/>: a data da atividade que ainda não tem, gravada na mesma operação.
+/// </summary>
+public sealed record DefinirResponsaveisDaAtividade(
+    Guid Id, IReadOnlyList<ResponsavelEntrada> Responsaveis, Guid? RevisorId, uint? VersaoEsperada = null,
+    DateOnly? DataEntrega = null) : IRequisicao<Resultado>;
 
 public sealed class DefinirResponsaveisDaAtividadeManipulador(
     IContextoDeAcesso contexto,
@@ -43,7 +47,7 @@ public sealed class DefinirResponsaveisDaAtividadeManipulador(
             var alteracao = atividade.DefinirResponsaveis(
                 [.. pedidos.Select(r => new ResponsavelInformado(pessoas[r.UsuarioId], r.Direcionamento))],
                 requisicao.RevisorId is { } id ? pessoas[id] : null,
-                relogio.AgoraUtc, ator.Id);
+                relogio.AgoraUtc, ator.Id, requisicao.DataEntrega);
 
             if (alteracao.Houve)
                 auditoria.Anotar(EventosDeAtividade.ResponsaveisAlterados, "Atividade", atividade.Id, new

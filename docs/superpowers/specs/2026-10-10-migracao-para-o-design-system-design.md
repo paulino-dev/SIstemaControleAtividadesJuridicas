@@ -153,7 +153,7 @@ O que a fase 9G estabeleceu (emenda de 2026-10-16):
 | Nova atividade | `/atividades/nova` |
 | Ficha da atividade | `/atividades/{id}` |
 | Editar atividade | `/atividades/{id}/editar` |
-| Responsáveis e revisor | `/atividades/{id}/responsaveis` |
+| Responsáveis e revisor | no quadro Responsáveis da ficha; `/atividades/{id}/responsaveis` só redireciona para a ficha (emenda de 2026-12-14, issue #10) |
 | Devolver para correção | `/atividades/{id}/devolver` |
 | Reabrir atividade | `/atividades/{id}/reabrir` |
 | Novo evento | `/agenda/novo` |
@@ -245,7 +245,7 @@ A Diretoria passa pela ficha de leitura antes de editar, como no canvas.
 | Atividades | `Atividades*` | `Pages/Atividades.razor` | Subtítulo com contadores; cartões com avatares em tablet e mobile; chips de situação |
 | Ficha da atividade | `FichaDaAtividade`, `FichaTablet`, `FichaMobile` | `Atividades/FichaDaAtividade.razor` e filhos | Tela com rota; cabeçalho em cartão com faixa de ações; histórico em linha do tempo; comentários em balões; abas no mobile |
 | Nova atividade | `AtividadeFormulario*` | `Atividades/FormularioDeAtividade.razor` | Tela com rota; painéis "Atividade" e "Vínculos"; complexidade em controle segmentado |
-| Responsáveis | `Responsaveis*` | `Atividades/EditorDeResponsaveis.razor` | Tela com rota; painel "Revisor" ao lado |
+| Responsáveis | `Responsaveis*` | `Atividades/EditorDeResponsaveis.razor` | Tela com rota; painel "Revisor" ao lado. Substituída pelo quadro aberto da ficha (`Atividades/ResponsaveisDaAtividade.razor`); o canvas ainda mostra a tela antiga (emenda de 2026-12-14, issue #10) |
 | Devolver | `Devolver*` | painel da ficha | Tela com rota; painel único |
 
 ### 7.6 Agenda (fase 9F)
@@ -275,7 +275,7 @@ A consulta `ListarEventos` já aceita o intervalo de um mês. Sem endereço de v
 | Envio e renomeação de documento | O botão do quadro abre o formulário num painel na própria tela, com arquivo (até 50 MB) e nome opcional | Painel "Nova área" |
 | "Quem acessa" do documento geral | Painel sob a linha do documento | O mesmo |
 | Reabrir atividade | A tela de devolver, com título e botão "Reabrir" | `Devolver*` |
-| Trocar revisor | O painel "Revisor" da tela de responsáveis | `Responsaveis*` |
+| Trocar revisor | O botão "Trocar revisor" do quadro Responsáveis da ficha, que abre a edição só do revisor (emenda de 2026-12-14, issue #10) | `Responsaveis*` |
 | Complexidade (posterior aos quadros) | Coluna na tabela do desktop, linha em "Detalhes" da ficha e controle no formulário, que o quadro já desenha | `AtividadeFormulario*` |
 | Histórico e ações de documento na ficha do tablet | Mantidos, como no desktop | `FichaDaAtividade` |
 | "Observações" na ficha do cliente no tablet | Mantido, como no desktop | `Cliente` |
@@ -618,8 +618,8 @@ O que a fase entregou além das telas da seção 7.5, e que as próximas reutili
 
 Decidido na execução, sem quadro ou contra o quadro, para o usuário rever:
 
-- Vindo de Produtores, o voltar da ficha leva ao produtor escolhido, mas o mês do painel volta ao corrente (o mês não está no endereço). As telas de ação abertas da ficha (editar, responsáveis, trocar revisor, devolver, reabrir) levam a origem e voltam com ela; Excluir volta sempre a `/atividades` com "Atividade excluída.", também vindo de Produtores, que não lê recados. (Emenda de 2026-12-14: o voltar vindo de Produtores leva a `/produtores/{id}?mes=AAAA-MM`, com o texto "Produtor", e o mês agora volta, porque está no endereço; as telas de ação levam o mês junto. Excluir não muda.)
-- "Trocar revisor" só aparece quando a atividade não permite redefinir os responsáveis (quando permite, o painel "Revisor" da tela de responsáveis já troca o revisor); no mobile entra também no "Mais ações", senão a função some.
+- Vindo de Produtores, o voltar da ficha leva ao produtor escolhido, mas o mês do painel volta ao corrente (o mês não está no endereço). As telas de ação abertas da ficha (editar, responsáveis, trocar revisor, devolver, reabrir) levam a origem e voltam com ela; Excluir volta sempre a `/atividades` com "Atividade excluída.", também vindo de Produtores, que não lê recados. (Emenda de 2026-12-14: o voltar vindo de Produtores leva a `/produtores/{id}?mes=AAAA-MM`, com o texto "Produtor", e o mês agora volta, porque está no endereço; as telas de ação levam o mês junto, e o endereço antigo de responsáveis leva a origem e o mês à ficha. Excluir não muda.)
+- "Responsáveis" e "Trocar revisor" não ficam mais na faixa nem no "Mais ações": o quadro Responsáveis da ficha tem o botão ("Alterar" ou "Trocar revisor") (emenda de 2026-12-14, issue #10).
 - A Diretoria vê no subtítulo e nos chips o escritório inteiro mesmo com um responsável escolhido no filtro.
 - A cor do avatar sai de uma conta estável sobre o nome e não reproduz a do quadro ("Beatriz Lins" sai lilás; no quadro é azul).
 - A coluna Complexidade vem depois de Entrega na tabela; a linha Complexidade vem depois de Área nos Detalhes do desktop e por último nos Dados do tablet e do mobile. A tabela tem 980px de largura mínima e rola de lado com as nove colunas.
@@ -628,7 +628,7 @@ Decidido na execução, sem quadro ou contra o quadro, para o usuário rever:
 - O comentário novo do tablet é em linha, com o botão de ícone "Enviar comentário", como o quadro; no desktop e no mobile, o rótulo visível, a caixa de três linhas e "Comentar".
 - Concluir minha parte, Aprovar e Excluir pedem confirmação num aviso de atenção no topo da ficha, com o foco nele.
 - O terceiro estado das telas de ação (a atividade já não permite a ação) é um aviso de atenção, sem formulário e sem barras. Quando a atividade carregou, o voltar mostra o título dela e leva à ficha com a origem; o plano dizia "Atividade", que fica só antes da carga e na Produção.
-- O modo do revisor da tela de responsáveis tem o painel médio, o título da atividade no subtítulo e "Salvar" no mobile; a opção de responsável traz o nome do perfil entre parênteses (com os perfis semeados, `(Diretor)`; o quadro mostra `(Diretoria)`).
+- O modo do revisor da tela de responsáveis tem o painel médio, o título da atividade no subtítulo e "Salvar" no mobile; a opção de responsável traz o nome do perfil entre parênteses (com os perfis semeados, `(Diretor)`; o quadro mostra `(Diretoria)`). O modo do revisor passou ao quadro Responsáveis da ficha, sem painel médio nem subtítulo; os rótulos de perfil entre parênteses continuam (emenda de 2026-12-14, issue #10).
 - Devolver e reabrir: o `form` é o painel; os erros de motivo e de responsáveis aparecem juntos, cada um no seu campo; o motivo vai aparado e os responsáveis na ordem da atividade.
 - Divergências dos quadros antigos mantidas para todas as telas ficarem iguais entre si: o `Aviso` com o ícone solto (o quadro desenha um selo), o `h1` da barra de voltar do mobile, o voltar do tablet e o respiro de cima pelas variáveis, a barra fixa do mobile com 46px (o quadro tem 50), o hover do perigo, o `letter-spacing` do título, o nome no título da ficha do mobile com 26px (o quadro tem 27), o respiro do "Buscar", a sombra do primário no tablet e também na barra fixa do mobile, o vão de 12px entre os cartões do mobile.
 - As outras decisões de redação estão no fim do plano da fase (`docs/superpowers/plans/2026-10-14-fase-9e-atividades.md`, "Decisões tomadas na redação").
@@ -653,7 +653,7 @@ Para a 9G, junto da revisão de teclado e de leitor de tela:
 - O "Mais ações" da ficha no mobile e o "⋯" dos documentos têm o mesmo problema do `MenuDeAcoes` da 9D: o Tab depois do último item tira o foco do menu e o menu continua aberto, o Esc com o foco fora não fecha, e o fundo cobre a tela até um toque. — Feito na 9G, no próprio `MenuDeAcoes`.
 - ~~Regras do `app.css` já sem uso que a 9E não apagou: `strong.erro`, `.validation-message` e a parte `.cartao` do seletor `.cartao, form.formulario:not(.filtros)`.~~ Feito na 9F, na Tarefa 10.
 - Regras de elemento que alcançam as telas desta fase, medidas pela conferência: `label { … }` pinta o rótulo do campo com ícone e do campo compacto da lista e do formulário, sem efeito visível; `fieldset` dá o raio ao `aj-conjunto`, sem efeito (borda 0). `label:has(> input[type="checkbox"])`, `legend`, `input[type="checkbox"]`, `input.invalid`/`textarea.invalid` sobre `aj-campo` e `button:disabled` não mudaram nada. — Feito na 9G: todas saíram.
-- No desktop, o modo do revisor de `/responsaveis` tem o painel médio e a barra de ações de largura inteira; no devolver e no reabrir a barra acompanha o painel (`aj-acoes--medio`). — Feito na 9G: a barra da troca de revisor ganhou `aj-acoes--medio` (680px) e continua fixa ao pé.
+- No desktop, o modo do revisor de `/responsaveis` tem o painel médio e a barra de ações de largura inteira; no devolver e no reabrir a barra acompanha o painel (`aj-acoes--medio`). — Feito na 9G: a barra da troca de revisor ganhou `aj-acoes--medio` (680px) e continua fixa ao pé. A tela de `/responsaveis` deixou de existir; a barra `aj-acoes--medio` continua só no devolver e no reabrir (emenda de 2026-12-14, issue #10).
 
 Observações de desenho, sem ação nesta fase:
 
@@ -807,7 +807,7 @@ Decididas na execução, sem quadro ou contra o quadro, das fases 9B a 9G, num l
 - (9D) A `textarea` de Observações do cliente tem 4 linhas em todas as visões (3 nos quadros do tablet e do mobile).
 - (9D) A grade folgada vale também no mobile.
 - (9E) Vindo de Produtores, o voltar da ficha leva ao produtor, mas o mês volta ao corrente; Excluir volta sempre a `/atividades`. Emenda de 2026-12-14: o voltar leva a `/produtores/{id}?mes=AAAA-MM`, com o texto "Produtor", e o mês volta.
-- (9E) "Trocar revisor" só aparece quando a atividade não permite redefinir os responsáveis; no mobile, também no "Mais ações".
+- (9E) "Responsáveis" e "Trocar revisor" não ficam mais na faixa nem no "Mais ações": o quadro Responsáveis da ficha tem o botão ("Alterar" ou "Trocar revisor") (emenda de 2026-12-14, issue #10).
 - (9E) A Diretoria vê no subtítulo e nos chips o escritório inteiro, mesmo com um responsável escolhido no filtro.
 - (9E) A cor do avatar sai de uma conta sobre o nome e não reproduz a do quadro.
 - (9E) A coluna e a linha Complexidade (posição na tabela e nos Detalhes); a tabela com 980px de largura mínima, rolando de lado.

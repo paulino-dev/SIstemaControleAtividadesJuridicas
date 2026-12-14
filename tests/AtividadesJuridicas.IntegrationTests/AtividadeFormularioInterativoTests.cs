@@ -145,7 +145,7 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
         enviada.ClienteId.Should().BeNull();
         enviada.ProcessoId.Should().BeNull();
         enviada.VersaoEsperada.Should().BeNull();
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade salva.");
+        Services.GetRequiredService<Recados>().Retirar().Should().BeEquivalentTo(new { Texto = "Atividade salva.", AbrirResponsaveis = true });
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
         enviada.Complexidade.Should().Be(2);
         enviada.AreaAtuacaoId.Should().Be(Area);
         enviada.VersaoEsperada.Should().Be(7u);
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade salva.");
+        Services.GetRequiredService<Recados>().Retirar().Should().BeEquivalentTo(new { Texto = "Atividade salva.", AbrirResponsaveis = false });
     }
 
     [Fact]

@@ -1792,4 +1792,56 @@ public class AtividadeTests
             .Should().Throw<ExcecaoDeDominio>();
         atividade.Status.Should().Be(status);
     }
+
+    // ---- Data de entrega junto com os responsáveis (issue #10) ----
+
+    private static readonly DateOnly OutraEntrega = new(2026, 11, 3);
+
+    [Fact]
+    public void Definir_responsaveis_com_a_data_grava_a_data_e_leva_a_em_andamento()
+    {
+        var atividade = Nova(semEntrega: true);
+
+        atividade.DefinirResponsaveis([R(_pedro)], _diana, T0.AddMinutes(1), _diana.UsuarioId, OutraEntrega);
+
+        atividade.DataEntrega.Should().Be(OutraEntrega);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
+        Percurso(atividade).Should().Equal((null, StatusAtividade.Criada), (StatusAtividade.Criada, StatusAtividade.EmAndamento));
+    }
+
+    [Fact]
+    public void Data_informada_sem_responsaveis_e_gravada_e_a_atividade_continua_criada()
+    {
+        var atividade = Nova(semEntrega: true);
+
+        atividade.DefinirResponsaveis([], null, T0.AddMinutes(1), _diana.UsuarioId, OutraEntrega);
+
+        atividade.DataEntrega.Should().Be(OutraEntrega);
+        atividade.Status.Should().Be(StatusAtividade.Criada);
+    }
+
+    [Fact]
+    public void Data_informada_com_a_atividade_ja_com_data_e_recusada()
+    {
+        var atividade = Nova();
+
+        var acao = () => atividade.DefinirResponsaveis([R(_pedro)], _diana, T0.AddMinutes(1), _diana.UsuarioId, OutraEntrega);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage(Atividade.DataDeEntregaJaDefinida);
+        atividade.DataEntrega.Should().Be(Entrega);
+        atividade.Status.Should().Be(StatusAtividade.Criada);
+        atividade.Responsaveis.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Recusa_por_outro_motivo_nao_grava_a_data_informada()
+    {
+        var atividade = Nova(semEntrega: true);
+
+        var acao = () => atividade.DefinirResponsaveis([R(_pedro), R(_paula)], null, T0.AddMinutes(1), _diana.UsuarioId, OutraEntrega);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe o revisor da atividade.");
+        atividade.DataEntrega.Should().BeNull();
+        atividade.Responsaveis.Should().BeEmpty();
+    }
 }
