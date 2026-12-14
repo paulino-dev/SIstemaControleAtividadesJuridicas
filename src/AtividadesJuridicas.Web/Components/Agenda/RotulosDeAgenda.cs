@@ -38,8 +38,42 @@ public static class RotulosDeAgenda
     public static string Atividade(string? titulo, bool excluida) =>
         titulo ?? (excluida ? AtividadeExcluida : AtividadeSemAcesso);
 
-    /// <summary>A segunda-feira da semana do dia (a semana vai de segunda a domingo).</summary>
-    public static DateOnly SegundaDe(DateOnly dia) => dia.AddDays(-PosicaoNaSemana(dia));
+    /// <summary>
+    /// A segunda-feira da semana do dia (a semana vai de segunda a domingo). A conta é a da Application, a mesma do
+    /// resumo da semana da tela inicial.
+    /// </summary>
+    public static DateOnly SegundaDe(DateOnly dia) => AgendaOpcoes.SegundaDe(dia);
+
+    /// <summary>
+    /// O filtro de tipo no plural, para o subtítulo e a linha do mês da agenda filtrada: "só audiências", "só
+    /// reuniões", "só prazos", "só outros eventos".
+    /// </summary>
+    public static string SoDoTipo(TipoEvento tipo) => tipo switch
+    {
+        TipoEvento.Audiencia => "só audiências",
+        TipoEvento.Reuniao => "só reuniões",
+        TipoEvento.Prazo => "só prazos",
+        _ => "só outros eventos",
+    };
+
+    /// <summary>A data e a hora de início no horário do escritório: "quarta-feira, 16/12/2026 às 10:30".</summary>
+    public static string DataEHora(FusoDoEscritorio fuso, DateTime utc)
+    {
+        var local = fuso.ParaLocal(utc);
+        return $"{Dia(DateOnly.FromDateTime(local))} às {local.ToString("HH:mm", Cultura)}";
+    }
+
+    /// <summary>
+    /// O texto de apoio do resumo da semana na tela inicial: "De agora até domingo, 20/12/2026" ou, no domingo,
+    /// "Hoje, até o fim do dia". Para a Diretoria, que vê os eventos do escritório todo, com "Todo o escritório · "
+    /// antes e a primeira letra do resto minúscula.
+    /// </summary>
+    public static string ApoioDaSemana(DateOnly segunda, DateOnly hoje, bool todoOEscritorio)
+    {
+        var domingo = segunda.AddDays(6);
+        var resto = hoje == domingo ? "hoje, até o fim do dia" : $"de agora até domingo, {Data(domingo)}";
+        return todoOEscritorio ? $"Todo o escritório · {resto}" : char.ToUpperInvariant(resto[0]) + resto[1..];
+    }
 
     /// <summary>"dd/MM/yyyy" com algarismos e calendário fixos, qualquer que seja a cultura da conexão.</summary>
     public static string Data(DateOnly dia) => dia.ToString("dd/MM/yyyy", Cultura);

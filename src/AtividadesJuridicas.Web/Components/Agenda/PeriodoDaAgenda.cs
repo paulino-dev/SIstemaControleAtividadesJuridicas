@@ -4,21 +4,34 @@ using AtividadesJuridicas.Domain.Agenda;
 namespace AtividadesJuridicas.Web.Components.Agenda;
 
 /// <summary>
-/// O período que a agenda mostra, lido do endereço (<c>/agenda?visao=dia|semana|mes&amp;data=yyyy-MM-dd</c>).
+/// O período que a agenda mostra, lido do endereço
+/// (<c>/agenda?visao=dia|semana|mes&amp;data=yyyy-MM-dd&amp;tipo=audiencia|reuniao|prazo|outro</c>).
 /// <paramref name="Visao"/> nula quer dizer "sem visao no endereço": cada largura mostra o seu padrão (Semana no
 /// desktop e no tablet, Dia no mobile). <paramref name="DataNoEndereco"/> diz se a data veio do endereço (ou de uma
-/// navegação), para o endereço gerado só levar o que o usuário escolheu.
+/// navegação), para o endereço gerado só levar o que o usuário escolheu. <paramref name="Tipo"/>: o filtro de tipo do
+/// endereço (nulo é "Todos"); ele acompanha todas as navegações da agenda.
 /// </summary>
-public sealed record PeriodoDaAgenda(VisaoDaAgenda? Visao, DateOnly Data, bool DataNoEndereco)
+public sealed record PeriodoDaAgenda(VisaoDaAgenda? Visao, DateOnly Data, bool DataNoEndereco, TipoEvento? Tipo = null)
 {
     /// <summary>
     /// Lê o endereço. Visão desconhecida conta como ausente; data inválida ou fora dos anos em que um evento pode
-    /// começar (2000 a 2100) vira <paramref name="hoje"/>. Nada disso é erro.
+    /// começar (2000 a 2100) vira <paramref name="hoje"/>; tipo desconhecido vale "Todos". Nada disso é erro.
     /// </summary>
-    public static PeriodoDaAgenda Ler(string? visao, string? data, DateOnly hoje)
+    public static PeriodoDaAgenda Ler(string? visao, string? data, DateOnly hoje, string? tipo = null)
     {
         var lida = LerData(data);
-        return new PeriodoDaAgenda(LerVisao(visao), lida ?? hoje, lida is not null);
+        return new PeriodoDaAgenda(LerVisao(visao), lida ?? hoje, lida is not null, LerTipo(tipo));
+    }
+
+    /// <summary>
+    /// O tipo do endereço: os textos de <see cref="CartaoDeEvento.Sufixo"/> ("audiencia", "reuniao", "prazo",
+    /// "outro"), com as letras exatas, como a visão. Outro texto, vazio ou ausente é nulo ("Todos").
+    /// </summary>
+    public static TipoEvento? LerTipo(string? tipo)
+    {
+        foreach (var candidato in Enum.GetValues<TipoEvento>())
+            if (string.Equals(CartaoDeEvento.Sufixo(candidato), tipo, StringComparison.Ordinal)) return candidato;
+        return null;
     }
 
     /// <summary>A visão do desktop e do tablet: a do endereço ou, sem ela, a Semana.</summary>
@@ -49,16 +62,18 @@ public sealed record PeriodoDaAgenda(VisaoDaAgenda? Visao, DateOnly Data, bool D
     public bool NoMes(DateOnly dia) => dia.Year == Data.Year && dia.Month == Data.Month;
 
     /// <summary>
-    /// O que vai depois de <c>/agenda</c>: <c>""</c>, <c>?visao=semana</c>, <c>?data=2026-10-08</c> ou
-    /// <c>?visao=dia&amp;data=2026-10-08</c>. A visão quando houver; a data quando estiver no endereço.
+    /// O que vai depois de <c>/agenda</c>: <c>""</c>, <c>?visao=semana</c>, <c>?data=2026-10-08</c>,
+    /// <c>?visao=dia&amp;data=2026-10-08</c> ou <c>?visao=semana&amp;tipo=audiencia</c>. A visão quando houver; a data
+    /// quando estiver no endereço; o tipo quando houver.
     /// </summary>
     public string Consulta
     {
         get
         {
-            var partes = new List<string>(2);
+            var partes = new List<string>(3);
             if (Visao is { } visao) partes.Add($"visao={NoEndereco(visao)}");
             if (DataNoEndereco) partes.Add($"data={Data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            if (Tipo is { } tipo) partes.Add($"tipo={CartaoDeEvento.Sufixo(tipo)}");
             return partes.Count == 0 ? string.Empty : "?" + string.Join("&", partes);
         }
     }
@@ -68,6 +83,9 @@ public sealed record PeriodoDaAgenda(VisaoDaAgenda? Visao, DateOnly Data, bool D
 
     /// <summary>A mesma data em outra visão (o controle Dia/Semana/Mês).</summary>
     public PeriodoDaAgenda ComVisao(VisaoDaAgenda visao) => this with { Visao = visao };
+
+    /// <summary>O mesmo período com outro tipo (nulo: "Todos"): o "Filtrar" da agenda.</summary>
+    public PeriodoDaAgenda ComTipo(TipoEvento? tipo) => this with { Tipo = tipo };
 
     /// <summary>Outra data, na mesma visão (a faixa de dias e a grade compacta do mobile).</summary>
     public PeriodoDaAgenda ComData(DateOnly data) => this with { Data = data, DataNoEndereco = true };
@@ -91,10 +109,10 @@ public sealed record PeriodoDaAgenda(VisaoDaAgenda? Visao, DateOnly Data, bool D
     /// A consulta que a ficha e o formulário do evento repassam ao voltar: o que receberam no endereço, só o que
     /// <see cref="Ler"/> aceitaria (o resto some).
     /// </summary>
-    public static string ConsultaDeOrigem(string? visao, string? data)
+    public static string ConsultaDeOrigem(string? visao, string? data, string? tipo = null)
     {
         var lida = LerData(data);
-        return new PeriodoDaAgenda(LerVisao(visao), lida ?? default, lida is not null).Consulta;
+        return new PeriodoDaAgenda(LerVisao(visao), lida ?? default, lida is not null, LerTipo(tipo)).Consulta;
     }
 
     private DateOnly InicioDaGradeDoMes => RotulosDeAgenda.SegundaDe(new DateOnly(Data.Year, Data.Month, 1));
