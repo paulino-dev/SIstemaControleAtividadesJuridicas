@@ -118,6 +118,18 @@ public class AudienciasDaSemanaTests : TelaInterativa
     }
 
     [Fact]
+    public void Textos_livres_da_proxima_audiencia_quebram_mesmo_sem_espaco()
+    {
+        // Um link de audiência virtual colado no Local não tem espaço: sem a quebra em qualquer ponto, ele sai do
+        // painel e a tela rola na horizontal no celular. A data é do sistema e não precisa.
+        Responder(Resumo());
+
+        var linhas = Linha(Bloco(), "Próxima audiência").QuerySelectorAll(".aj-linha__texto > .aj-ajuda").ToList();
+
+        linhas.Skip(1).Should().HaveCount(4).And.OnlyContain(l => l.ClassList.Contains("aj-texto-livre"));
+    }
+
+    [Fact]
     public void Proxima_audiencia_com_todas_as_linhas()
     {
         Responder(Resumo());

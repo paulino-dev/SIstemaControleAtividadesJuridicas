@@ -33,19 +33,21 @@
                     <span class="aj-linha__titulo">Próxima audiência</span>
                     @if (resumo.ProximaAudiencia is { } proxima)
                     {
+                        @* Os textos digitados quebram em qualquer ponto (aj-texto-livre): um link de audiência virtual no
+                           Local não tem espaço e, sem isso, sairia do painel no celular. *@
                         <span class="aj-ajuda">@RotulosDeAgenda.DataEHora(Fuso, proxima.InicioEm)</span>
-                        <span class="aj-ajuda"><a href="@Ficha(proxima)">@proxima.Titulo</a></span>
+                        <span class="aj-ajuda aj-texto-livre"><a href="@Ficha(proxima)">@proxima.Titulo</a></span>
                         @if (!string.IsNullOrWhiteSpace(proxima.ProcessoTitulo))
                         {
-                            <span class="aj-ajuda">@proxima.ProcessoTitulo</span>
+                            <span class="aj-ajuda aj-texto-livre">@proxima.ProcessoTitulo</span>
                         }
                         @if (!string.IsNullOrWhiteSpace(proxima.Local))
                         {
-                            <span class="aj-ajuda">@proxima.Local</span>
+                            <span class="aj-ajuda aj-texto-livre">@proxima.Local</span>
                         }
                         @if (RotulosDeAgenda.Participantes(proxima.Participantes) is { } participantes)
                         {
-                            <span class="aj-ajuda">@participantes</span>
+                            <span class="aj-ajuda aj-texto-livre">@participantes</span>
                         }
                     }
                     else

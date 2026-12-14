@@ -48,6 +48,7 @@ public static class TelaDeTeste
         .AddSingleton<IJSRuntime>(new SemJavaScript())
         .AddSingleton<Foco>()
         .AddSingleton<MenuDeAcoesAberto>()
+        .AddSingleton<IErrorBoundaryLogger, ErroDeBlocoSemRegistro>()
         .BuildServiceProvider();
 
     /// <summary>
@@ -131,6 +132,13 @@ public static class TelaDeTeste
         public NavegacaoDeTeste() => Initialize("http://localhost/", "http://localhost/");
 
         protected override void NavigateToCore(string uri, NavigationOptions options) { }
+    }
+
+    // O ErrorBoundary dos blocos da tela inicial pede quem registra o erro; a aplicação registra o do framework, e o
+    // desenho de teste só engole (o teste confere o aviso na tela).
+    private sealed class ErroDeBlocoSemRegistro : IErrorBoundaryLogger
+    {
+        public ValueTask LogErrorAsync(Exception exception) => ValueTask.CompletedTask;
     }
 
     private sealed class SemJavaScript : IJSRuntime

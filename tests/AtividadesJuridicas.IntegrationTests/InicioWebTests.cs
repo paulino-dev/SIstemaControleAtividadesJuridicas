@@ -81,6 +81,23 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         new(Guid.NewGuid(), "Carla Cliente", TipoPerfil.Cliente, Guid.NewGuid(), Guid.NewGuid());
 
     [Fact]
+    public async Task Excecao_no_bloco_durante_o_desenho_no_servidor_mostra_o_aviso_e_mantem_a_tela()
+    {
+        // O primeiro desenho da tela inicial é no servidor (pré-renderização): o ErrorBoundary vale ali também.
+        var despachante = new DespachanteCombinado()
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(
+                new UsuarioAutenticado(Guid.NewGuid(), "Pedro Produção", TipoPerfil.Producao, Guid.NewGuid()))
+            .Responde<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana, Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>>(
+                _ => throw new InvalidOperationException("banco fora do ar"));
+
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
+
+        html.Should().Contain("Não foi possível carregar as audiências e reuniões da semana.")
+            .And.Contain("Tentar de novo").And.Contain("Minhas atividades").And.Contain("Olá, Pedro Produção.")
+            .And.NotContain("banco fora do ar");
+    }
+
+    [Fact]
     public async Task Inicio_do_cliente_nao_tem_o_bloco_da_semana()
     {
         var despachante = new DespachanteCombinado()
