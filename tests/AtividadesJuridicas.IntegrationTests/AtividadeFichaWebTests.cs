@@ -247,9 +247,11 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         return id;
     }
 
-    /// <summary>O miolo da faixa de ações do desktop e do tablet (vazio quando a ficha não tem faixa).</summary>
-    private static string Faixa(string html) =>
-        Regex.Match(html, "(?s)<div class=\"aj-painel__botoes aj-painel__botoes--faixa\">(.*?)</div>").Groups[1].Value;
+    /// <summary>
+    /// O miolo da faixa de ações do desktop e do tablet (vazio quando a ficha não tem faixa). Com os divs do "Mais ações"
+    /// do tablet dentro dela, o recorte acompanha a profundidade.
+    /// </summary>
+    private static string Faixa(string html) => BlocoDeVisao.De(html, "aj-painel__botoes aj-painel__botoes--faixa");
 
     /// <summary>A barra de voltar do mobile, que o layout desenha no encaixe da barra superior.</summary>
     private static string BarraDoMobile(string html) =>
@@ -271,7 +273,15 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var html = await PaginaAsync($"/atividades/{_minuta}");
 
         var faixa = Faixa(html);
-        Textos(faixa).Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Excluir");
+        // Suspender e Cancelar atividade aparecem duas vezes: como botões no desktop e no "Mais ações" do tablet.
+        Textos(faixa).Should().Equal(
+            "Aprovar", "Devolver", "Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Suspender", "Cancelar atividade", "Excluir");
+        Textos(BlocoDeVisao.De(faixa, "aj-so-desktop")).Should().Equal("Suspender", "Cancelar atividade", "Excluir");
+        Textos(BlocoDeVisao.De(faixa, "aj-so-tablet")).Should().Equal("Suspender", "Cancelar atividade");
+        BlocoDeVisao.De(faixa, "aj-so-tablet").Should()
+            .Contain("<button type=\"button\" class=\"aj-botao aj-botao--fantasma aj-botao--icone\" aria-label=\"Mais ações\" aria-expanded=\"false\"")
+            .And.Contain("<button type=\"button\" class=\"aj-menu-acoes__item\">Suspender</button>")
+            .And.Contain("<button type=\"button\" class=\"aj-menu-acoes__item\">Cancelar atividade</button>");
         faixa.Should()
             .MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--primario aj-botao--com-icone\"[^>]*><svg[^>]*>.*?</svg>Aprovar</button>")
             .And.MatchRegex($"<a href=\"/atividades/{_minuta}/devolver\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\"><svg[^>]*>.*?</svg>Devolver</a>")
@@ -297,7 +307,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var html = await PaginaAsync($"/atividades/{direcionada}");
 
         var faixa = Faixa(html);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Suspender", "Cancelar atividade", "Excluir");
+        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Suspender", "Cancelar atividade", "Suspender", "Cancelar atividade", "Excluir");
         faixa.Should().Contain($"<a href=\"/atividades/{direcionada}/responsaveis\" class=\"aj-botao aj-botao--fantasma\">Responsáveis</a>");
         faixa.Should().NotContain("aj-painel__divisor").And.NotContain("Trocar revisor").And.NotContain("Aprovar");
         Textos(MaisAcoes(html)).Should().Equal("Editar", "Responsáveis", "Suspender", "Cancelar atividade", "Excluir");
@@ -359,6 +369,23 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         return (criada.Valor, aberta.Valor);
     }
 
+    // Suspender, retomar, cancelar e reativar abrem um diálogo sobre a ficha (princípio 1 de docs/principios-da-aplicacao.md):
+    // as telas próprias de antes não existem mais.
+    [Theory]
+    [InlineData("suspender")]
+    [InlineData("retomar")]
+    [InlineData("cancelar")]
+    [InlineData("reativar")]
+    public async Task As_telas_de_mudanca_de_situacao_nao_existem_mais(string acao)
+    {
+        var cliente = await _app.ClienteAutenticadoAsync();
+
+        var resposta = await cliente.GetAsync($"/atividades/{_minuta}/{acao}");
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        WebUtility.HtmlDecode(await resposta.Content.ReadAsStringAsync()).Should().Contain("Página não encontrada");
+    }
+
     [Fact]
     public async Task Atividade_da_solicitacao_leva_a_diretoria_de_volta_a_ela_e_a_producao_nao_ve_o_botao()
     {
@@ -367,7 +394,8 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var diretoria = await PaginaAsync($"/atividades/{atividade}");
 
         var faixa = Faixa(diretoria);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        Textos(faixa).Should().Equal(
+            "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Suspender", "Cancelar atividade", "Excluir");
         faixa.Should().Contain($"<a href=\"/solicitacoes/{solicitacao}\" class=\"aj-botao aj-botao--fantasma\">Ver solicitação</a>");
         Textos(MaisAcoes(diretoria)).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
         MaisAcoes(diretoria).Should().Contain($"<a href=\"/solicitacoes/{solicitacao}\" class=\"aj-menu-acoes__item\">Ver solicitação</a>");

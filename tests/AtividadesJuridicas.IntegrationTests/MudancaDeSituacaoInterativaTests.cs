@@ -1,16 +1,21 @@
+using AngleSharp.Dom;
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
+using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Web.Components.Pages;
-using AtividadesJuridicas.Web.Infra;
 using Bunit;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace AtividadesJuridicas.IntegrationTests;
 
-/// <summary>As telas de suspender, retomar, cancelar e reativar a atividade.</summary>
+/// <summary>
+/// Suspender, retomar, cancelar e reativar a atividade pelo diálogo que abre sobre a ficha (princípio 1 de
+/// docs/principios-da-aplicacao.md). O diálogo em si (o showModal, o foco preso) é conferido em
+/// <see cref="DialogoInterativoTests"/> e no navegador.
+/// </summary>
 public class MudancaDeSituacaoInterativaTests : TelaInterativa
 {
     private static readonly Guid Id = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a7");
@@ -25,95 +30,123 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
 
     private static AtividadeDetalhe Atividade(
         StatusAtividade status, AcoesDaAtividade acoes, StatusAtividade? volta = null, bool comResponsavel = true,
-        DateOnly? entrega = null) => new(
-        Id, "Minuta de acordo trabalhista", "Redigir a minuta.", entrega ?? Entrega, status, false, null, null, null, null,
+        uint versao = 7u) => new(
+        Id, "Minuta de acordo trabalhista", "Redigir a minuta.", Entrega, status, false, null, null, null, null,
         null, null, null, TipoAutor.Usuario, "Diana Diretora", AtorDaDiretoria.Id, "Diana Diretora",
         comResponsavel ? [new ResponsavelDetalhe(Beatriz, "Beatriz Lins", false, null, null)] : [],
-        [], acoes, 7u, 2, null, volta);
+        [], acoes, versao, 2, null, volta);
 
-    private IRenderedComponent<ComBarraSuperior<T>> Tela<T>(AtividadeDetalhe detalhe) where T : IComponent
+    // Quem abre a ficha (a Produção, num teste).
+    private UsuarioAutenticado _ator = AtorDaDiretoria;
+
+    /// <summary>A ficha com a atividade de cada leitura (a primeira, e as releituras depois de gravar).</summary>
+    private IRenderedComponent<ComBarraSuperior<AtividadeFicha>> Ficha(params AtividadeDetalhe[] leituras)
     {
+        var lidas = 0;
         Despachante
-            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
-            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(detalhe))
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(_ator)
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ =>
+                Resultado<AtividadeDetalhe>.Ok(leituras[Math.Min(lidas++, leituras.Length - 1)]))
+            .Responde<ListarComentariosDaAtividade, Resultado<IReadOnlyList<ComentarioDetalhe>>>(
+                Resultado<IReadOnlyList<ComentarioDetalhe>>.Ok([]))
+            .Responde<ListarDocumentosDaAtividade, Resultado<Pagina<DocumentoResumo>>>(
+                Resultado<Pagina<DocumentoResumo>>.Ok(new([], 0, 1, 20)))
             .Responde<SuspenderAtividade, Resultado>(Resultado.Ok())
             .Responde<RetomarAtividade, Resultado>(Resultado.Ok())
             .Responde<CancelarAtividade, Resultado>(Resultado.Ok())
             .Responde<ReativarAtividade, Resultado>(Resultado.Ok());
-        return Desenhar<ComBarraSuperior<T>>(p => p.AddUnmatched("Id", Id));
+        return Desenhar<ComBarraSuperior<AtividadeFicha>>(p => p.AddUnmatched(nameof(AtividadeFicha.Id), Id));
     }
 
-    private IRenderedComponent<ComBarraSuperior<AtividadeRetomar>> Retomar(StatusAtividade volta = StatusAtividade.EmAndamento, bool comResponsavel = true) =>
-        Tela<AtividadeRetomar>(Atividade(StatusAtividade.Suspensa, DaSuspensa, volta, comResponsavel));
+    private static void Abrir<T>(IRenderedComponent<T> ficha, string seletor) where T : IComponent => ficha.Find(seletor).Click();
 
-    private IRenderedComponent<ComBarraSuperior<AtividadeReativar>> Reativar() =>
-        Tela<AtividadeReativar>(Atividade(StatusAtividade.Cancelada, DaCancelada, StatusAtividade.Feita));
+    private static IElement Dialogo<T>(IRenderedComponent<T> ficha) where T : IComponent => ficha.Find("dialog#mudanca-de-situacao");
 
-    private static void Escrever<T>(IRenderedComponent<T> tela, string motivo) where T : IComponent =>
-        tela.Find("textarea.aj-campo").Change(motivo);
+    private static bool Aberto<T>(IRenderedComponent<T> ficha) where T : IComponent => ficha.FindAll("dialog").Count > 0;
 
-    private static void Enviar<T>(IRenderedComponent<T> tela) where T : IComponent => tela.Find("form#formulario-da-situacao").Submit();
+    private static void Escrever<T>(IRenderedComponent<T> ficha, string motivo) where T : IComponent =>
+        ficha.Find("dialog textarea.aj-campo").Change(motivo);
 
-    private string Destino => Services.GetRequiredService<NavigationManager>().Uri;
+    private static void Enviar<T>(IRenderedComponent<T> ficha) where T : IComponent => ficha.Find("form#formulario-da-situacao").Submit();
 
-    private string? Recado => Services.GetRequiredService<Recados>().Retirar()?.Texto;
+    private static string Data<T>(IRenderedComponent<T> ficha) where T : IComponent =>
+        ficha.Find("dialog input[type=date]").GetAttribute("value") ?? "";
 
-    private static string Data<T>(IRenderedComponent<T> tela) where T : IComponent => tela.Find("input[type=date]").GetAttribute("value") ?? "";
+    private static List<string> Rodape<T>(IRenderedComponent<T> ficha) where T : IComponent =>
+        [.. ficha.FindAll("dialog .aj-dialogo__rodape button").Select(b => b.TextContent)];
 
     private const string Alterada = "A atividade foi alterada por outra pessoa. Recarregue e tente novamente.";
 
     private const string AvisoDeDataPassada = "Esta data já passou: a atividade volta atrasada.";
 
     [Fact]
-    public void Suspender_exige_motivo_e_volta_com_recado()
+    public void Suspender_abre_o_dialogo_exige_motivo_e_grava_sem_sair_da_ficha()
     {
-        var tela = Tela<AtividadeSuspender>(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
-        tela.Find("h1.aj-titulo").TextContent.Should().Be("Suspender atividade");
-        tela.FindAll("button[type=submit]").Should().HaveCount(3).And.OnlyContain(b => b.TextContent == "Suspender");
-        tela.FindAll("input[type=date]").Should().BeEmpty();
-        tela.Markup.Should().NotContain("Volta para");
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento), Atividade(StatusAtividade.Suspensa, DaSuspensa));
+        ficha.FindAll("dialog").Should().BeEmpty();
 
-        Enviar(tela);
+        Abrir(ficha, "#suspender-desktop");
 
-        tela.Markup.Should().Contain("Informe o motivo.");
+        var dialogo = Dialogo(ficha);
+        dialogo.GetAttribute("aria-labelledby").Should().Be("mudanca-de-situacao-titulo");
+        ficha.Find("#mudanca-de-situacao-titulo").TextContent.Should().Be("Suspender atividade");
+        ficha.Find("dialog .aj-dialogo__corpo .aj-ajuda").TextContent.Should().Be("Minuta de acordo trabalhista");
+        ficha.FindAll("dialog input[type=date]").Should().BeEmpty();
+        ficha.FindAll("dialog label.aj-rotulo small").Should().BeEmpty("o motivo é obrigatório ao suspender");
+        dialogo.TextContent.Should().NotContain("Volta para");
+        Rodape(ficha).Should().Equal("Voltar", "Suspender");
+        ficha.Find("dialog button[type=submit]").GetAttribute("form").Should().Be("formulario-da-situacao");
+        ficha.Find("dialog button[type=submit]").ClassName.Should().Be("aj-botao aj-botao--primario");
+
+        Enviar(ficha);
+
+        Dialogo(ficha).TextContent.Should().Contain("Informe o motivo.");
         Despachante.Recebidas.OfType<SuspenderAtividade>().Should().BeEmpty();
 
-        Escrever(tela, "  Aguardando documentos do cliente.  ");
-        Enviar(tela);
+        Escrever(ficha, "  Aguardando documentos do cliente.  ");
+        Enviar(ficha);
 
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade suspensa."));
         Despachante.Recebidas.OfType<SuspenderAtividade>().Should().ContainSingle()
             .Which.Should().Be(new SuspenderAtividade(Id, "Aguardando documentos do cliente."));
-        Recado.Should().Be("Atividade suspensa.");
+        Aberto(ficha).Should().BeFalse();
+        Despachante.Recebidas.OfType<ObterAtividade>().Should().HaveCount(2, "a ficha relê a atividade depois de gravar");
+        ficha.Find("#retomar-faixa").TextContent.Should().Be("Retomar");
     }
 
     [Fact]
-    public void Cancelar_atividade()
+    public void Cancelar_atividade_confirma_com_o_botao_destrutivo()
     {
-        var tela = Tela<AtividadeCancelar>(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
-        tela.Find("h1.aj-titulo").TextContent.Should().Be("Cancelar atividade");
-        tela.FindAll("button[type=submit]").Should().HaveCount(3).And.OnlyContain(b => b.TextContent == "Cancelar atividade");
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Abrir(ficha, "#cancelar-atividade-desktop");
 
-        Enviar(tela);
-        tela.Markup.Should().Contain("Informe o motivo.");
-        Escrever(tela, "O cliente desistiu da ação.");
-        Enviar(tela);
+        ficha.Find("#mudanca-de-situacao-titulo").TextContent.Should().Be("Cancelar atividade");
+        Rodape(ficha).Should().Equal("Voltar", "Cancelar atividade");
+        ficha.Find("dialog button[type=submit]").ClassName.Should().Be("aj-botao aj-botao--secundario aj-botao--destrutivo");
 
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
+        Enviar(ficha);
+        Dialogo(ficha).TextContent.Should().Contain("Informe o motivo.");
+        Escrever(ficha, "O cliente desistiu da ação.");
+        Enviar(ficha);
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade cancelada."));
         Despachante.Recebidas.OfType<CancelarAtividade>().Should().ContainSingle()
             .Which.Should().Be(new CancelarAtividade(Id, "O cliente desistiu da ação."));
-        Recado.Should().Be("Atividade cancelada.");
     }
 
     [Fact]
-    public void Retomar_mostra_volta_para_e_data_atual()
+    public void Retomar_mostra_volta_para_a_data_atual_e_o_motivo_opcional()
     {
-        var tela = Retomar();
+        var ficha = Ficha(Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.EmAndamento));
 
-        tela.Find("h1.aj-titulo").TextContent.Should().Be("Retomar atividade");
-        tela.Find("#volta-para").TextContent.Should().Be("Volta para: Em andamento");
-        Data(tela).Should().Be("2026-10-09");
-        tela.FindAll("button[type=submit]").Should().HaveCount(3).And.OnlyContain(b => b.TextContent == "Retomar");
+        Abrir(ficha, "#retomar-faixa");
+
+        ficha.Find("#mudanca-de-situacao-titulo").TextContent.Should().Be("Retomar atividade");
+        ficha.Find("dialog #volta-para").TextContent.Should().Be("Volta para: Em andamento");
+        Data(ficha).Should().Be("2026-10-09");
+        ficha.FindAll("dialog label.aj-rotulo").Last().QuerySelector("span")!.TextContent.Should().Be("Motivo (opcional)");
+        ficha.Find("dialog label.aj-rotulo small").TextContent.Should().Be("(opcional)");
+        Rodape(ficha).Should().Equal("Voltar", "Retomar");
     }
 
     // A volta para Criada sem responsáveis: o domínio aceita a data vazia e, com ela, apagaria a que a atividade tinha.
@@ -121,111 +154,199 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
     [Fact]
     public void Retomar_para_criada_sem_responsaveis_traz_a_data_preenchida()
     {
-        var tela = Retomar(StatusAtividade.Criada, comResponsavel: false);
+        var ficha = Ficha(Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.Criada, comResponsavel: false));
+        Abrir(ficha, "#retomar-faixa");
 
-        tela.Find("#volta-para").TextContent.Should().Be("Volta para: Criada");
-        Data(tela).Should().Be("2026-10-09");
-        Enviar(tela);
+        ficha.Find("dialog #volta-para").TextContent.Should().Be("Volta para: Criada");
+        Data(ficha).Should().Be("2026-10-09");
+        Enviar(ficha);
 
-        tela.WaitForAssertion(() => Despachante.Recebidas.OfType<RetomarAtividade>().Should().ContainSingle()
+        ficha.WaitForAssertion(() => Despachante.Recebidas.OfType<RetomarAtividade>().Should().ContainSingle()
             .Which.DataEntrega.Should().Be(Entrega));
     }
 
     [Fact]
     public void Retomar_avisa_data_passada()
     {
-        var tela = Retomar();
+        var ficha = Ficha(Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.EmAndamento));
+        Abrir(ficha, "#retomar-faixa");
 
-        tela.Find("input[type=date]").Change("2020-01-06");
-        tela.Markup.Should().Contain(AvisoDeDataPassada);
+        ficha.Find("dialog input[type=date]").Change("2020-01-06");
+        Dialogo(ficha).TextContent.Should().Contain(AvisoDeDataPassada);
 
-        tela.Find("input[type=date]").Change("2099-01-05");
-        tela.Markup.Should().NotContain(AvisoDeDataPassada);
+        ficha.Find("dialog input[type=date]").Change("2099-01-05");
+        Dialogo(ficha).TextContent.Should().NotContain(AvisoDeDataPassada);
     }
 
     [Fact]
-    public void Retomar_sem_motivo_grava()
+    public void Retomar_pela_barra_do_mobile_sem_motivo_grava_com_a_versao()
     {
-        var tela = Retomar();
-        tela.Find("input[type=date]").Change("2099-01-05");
+        var ficha = Ficha(Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.EmAndamento));
+        Abrir(ficha, "#retomar-barra");
+        ficha.Find("dialog input[type=date]").Change("2099-01-05");
 
-        Enviar(tela);
+        Enviar(ficha);
 
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade retomada."));
         Despachante.Recebidas.OfType<RetomarAtividade>().Should().ContainSingle()
             .Which.Should().Be(new RetomarAtividade(Id, new DateOnly(2099, 1, 5), null, 7u));
-        Recado.Should().Be("Atividade retomada.");
     }
 
     [Fact]
-    public void Reativar_sem_motivo_recusa()
+    public void Reativar_sem_motivo_recusa_e_com_motivo_grava_com_a_versao()
     {
-        var tela = Reativar();
-        tela.Find("h1.aj-titulo").TextContent.Should().Be("Reativar atividade");
-        tela.Find("#volta-para").TextContent.Should().Be("Volta para: Feita");
+        var ficha = Ficha(Atividade(StatusAtividade.Cancelada, DaCancelada, StatusAtividade.Feita));
+        Abrir(ficha, "#reativar-faixa");
+        ficha.Find("#mudanca-de-situacao-titulo").TextContent.Should().Be("Reativar atividade");
+        ficha.Find("dialog #volta-para").TextContent.Should().Be("Volta para: Feita");
 
-        Enviar(tela);
+        Enviar(ficha);
 
-        tela.Markup.Should().Contain("Informe o motivo.");
+        Dialogo(ficha).TextContent.Should().Contain("Informe o motivo.");
         Despachante.Recebidas.OfType<ReativarAtividade>().Should().BeEmpty();
 
-        Escrever(tela, "O cliente retomou o pedido.");
-        Enviar(tela);
+        Escrever(ficha, "O cliente retomou o pedido.");
+        Enviar(ficha);
 
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade reativada."));
         Despachante.Recebidas.OfType<ReativarAtividade>().Should().ContainSingle()
             .Which.Should().Be(new ReativarAtividade(Id, Entrega, "O cliente retomou o pedido.", 7u));
-        Recado.Should().Be("Atividade reativada.");
     }
 
     [Fact]
-    public void Retomar_com_versao_velha_mostra_conflito()
+    public void Conflito_fica_no_dialogo_com_o_texto_digitado_e_ao_fechar_a_ficha_rele()
     {
-        var tela = Retomar();
+        var ficha = Ficha(
+            Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.EmAndamento),
+            Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.EmAndamento, versao: 8u));
         Despachante.Responde<RetomarAtividade, Resultado>(Resultado.Falha(TipoErro.Conflito, Alterada));
+        Abrir(ficha, "#retomar-faixa");
+        Escrever(ficha, "O cliente mandou os documentos.");
 
-        Enviar(tela);
+        Enviar(ficha);
 
-        tela.WaitForAssertion(() => tela.Find("p.aj-aviso--erro").TextContent.Should().Contain(Alterada));
+        ficha.WaitForAssertion(() => ficha.Find("dialog p.aj-aviso--erro").TextContent.Should().Contain(Alterada));
         Despachante.Recebidas.OfType<RetomarAtividade>().Should().ContainSingle().Which.VersaoEsperada.Should().Be(7u);
-        Destino.Should().NotEndWith($"/atividades/{Id}");
+        ficha.Find("dialog textarea").GetAttribute("value").Should().Be("O cliente mandou os documentos.");
+        ficha.FindAll("p.aj-aviso--sucesso").Should().BeEmpty();
+        Despachante.Recebidas.OfType<ObterAtividade>().Should().ContainSingle("enquanto o diálogo está aberto, a ficha não relê");
+
+        ficha.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+
+        Aberto(ficha).Should().BeFalse();
+        ficha.WaitForAssertion(() => Despachante.Recebidas.OfType<ObterAtividade>().Should().HaveCount(2));
+
+        // Aberto de novo depois da releitura, o diálogo começa do zero e envia a versão nova.
+        Despachante.Responde<RetomarAtividade, Resultado>(Resultado.Ok());
+        Abrir(ficha, "#retomar-faixa");
+        ficha.Find("dialog textarea").GetAttribute("value").Should().BeNullOrEmpty();
+        Enviar(ficha);
+        ficha.WaitForAssertion(() => Despachante.Recebidas.OfType<RetomarAtividade>().Last().VersaoEsperada.Should().Be(8u));
+    }
+
+    [Theory]
+    [InlineData("Voltar")]
+    [InlineData("Fechar")]
+    [InlineData("Esc")]
+    public void Voltar_fechar_e_Esc_fecham_sem_gravar_e_devolvem_o_foco(string como)
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Rascunho que não vai.");
+
+        switch (como)
+        {
+            case "Voltar":
+                ficha.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+                break;
+            case "Fechar":
+                ficha.Find("dialog button[aria-label='Fechar']").Click();
+                break;
+            default:
+                Dialogo(ficha).KeyDown(new KeyboardEventArgs { Key = "Escape" });
+                break;
+        }
+
+        Aberto(ficha).Should().BeFalse();
+        Despachante.Recebidas.OfType<SuspenderAtividade>().Should().BeEmpty();
+        Despachante.Recebidas.OfType<ObterAtividade>().Should().ContainSingle("fechar sem recusa não relê a ficha");
+        UltimoSeletorFocado().Should().Be(
+            "#suspender-desktop, .aj-painel__botoes--faixa .aj-menu-acoes > [aria-label=\"Mais ações\"], .aj-barra-superior .aj-menu-acoes > [aria-label=\"Mais ações\"]");
+
+        // Aberto de novo, o motivo começa vazio.
+        Abrir(ficha, "#suspender-desktop");
+        ficha.Find("dialog textarea").GetAttribute("value").Should().BeNullOrEmpty();
+    }
+
+    [Theory]
+    [InlineData("#retomar-faixa", "#retomar-faixa, #retomar-barra")]
+    [InlineData("#reativar-faixa", "#reativar-faixa, #reativar-barra")]
+    [InlineData("#cancelar-atividade-desktop",
+        "#cancelar-atividade-desktop, .aj-painel__botoes--faixa .aj-menu-acoes > [aria-label=\"Mais ações\"], .aj-barra-superior .aj-menu-acoes > [aria-label=\"Mais ações\"]")]
+    public void O_foco_volta_ao_botao_que_abriu(string botao, string seletor)
+    {
+        var ficha = botao switch
+        {
+            "#retomar-faixa" => Ficha(Atividade(StatusAtividade.Suspensa, DaSuspensa, StatusAtividade.EmAndamento)),
+            "#reativar-faixa" => Ficha(Atividade(StatusAtividade.Cancelada, DaCancelada, StatusAtividade.Feita)),
+            _ => Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento)),
+        };
+        Abrir(ficha, botao);
+
+        ficha.Find("dialog button[aria-label='Fechar']").Click();
+
+        UltimoSeletorFocado().Should().Be(seletor);
+    }
+
+    [Theory]
+    [InlineData(".aj-painel__botoes--faixa", "Suspender", "Suspender atividade")]
+    [InlineData(".aj-painel__botoes--faixa", "Cancelar atividade", "Cancelar atividade")]
+    [InlineData(".aj-barra-superior", "Suspender", "Suspender atividade")]
+    [InlineData(".aj-barra-superior", "Cancelar atividade", "Cancelar atividade")]
+    public void O_mais_acoes_do_tablet_e_o_do_mobile_abrem_o_mesmo_dialogo(string onde, string item, string titulo)
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+
+        ficha.Find($"{onde} button[aria-label='Mais ações']").Click();
+        ficha.FindAll($"{onde} .aj-menu-acoes__item").Single(b => b.TextContent == item).Click();
+
+        ficha.Find("#mudanca-de-situacao-titulo").TextContent.Should().Be(titulo);
     }
 
     [Fact]
-    public void Acao_que_nao_vale_mais()
+    public void Abrir_o_dialogo_fecha_a_confirmacao_aberta_e_tira_o_recado()
     {
-        // Retomar uma atividade que já está em andamento.
-        var tela = Tela<AtividadeRetomar>(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        ficha.Find("#excluir-atividade-desktop").Click();
+        ficha.FindAll("[role=alertdialog]").Should().ContainSingle();
 
-        tela.Markup.Should().Contain("Esta atividade não permite mais essa ação.");
-        tela.FindAll("form#formulario-da-situacao").Should().BeEmpty();
-        tela.FindAll("button[type=submit]").Should().BeEmpty();
+        Abrir(ficha, "#suspender-desktop");
+
+        ficha.FindAll("[role=alertdialog]").Should().BeEmpty();
+        Aberto(ficha).Should().BeTrue();
     }
 
     [Fact]
-    public void Producao_ve_acesso_negado_sem_consultar_a_atividade()
+    public void Acesso_encerrado_ao_gravar_tira_a_ficha_e_o_dialogo()
     {
-        Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao);
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Despachante.Responde<SuspenderAtividade, Resultado>(Resultado.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Aguardando o cliente.");
 
-        var tela = Desenhar<ComBarraSuperior<AtividadeSuspender>>(p => p.AddUnmatched("Id", Id));
+        Enviar(ficha);
 
-        tela.Markup.Should().Contain("Acesso negado.");
-        Despachante.Recebidas.Should().ContainSingle().Which.Should().BeOfType<ObterMeuAcesso>();
+        ficha.WaitForAssertion(() => ficha.Markup.Should().Contain("Seu acesso foi encerrado. Entre novamente."));
+        Aberto(ficha).Should().BeFalse();
     }
 
     [Fact]
-    public void Cancelar_aberto_de_produtores_volta_para_a_ficha_com_a_origem()
+    public void Producao_nao_ve_as_acoes_nem_o_dialogo()
     {
-        var produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/cancelar?de=produtores&produtor={produtor}");
-        var tela = Tela<AtividadeCancelar>(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
-        var ficha = $"/atividades/{Id}?de=produtores&produtor={produtor}";
-        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Voltar").Should().HaveCount(3)
-            .And.OnlyContain(a => a.GetAttribute("href") == ficha);
-        Escrever(tela, "O cliente desistiu da ação.");
+        _ator = AtorDaProducao;
+        var ficha = Ficha(Atividade(StatusAtividade.Suspensa, new(false, false, false, false, false, false, false, false, false, false, false)));
 
-        Enviar(tela);
-
-        tela.WaitForAssertion(() => Destino.Should().EndWith(ficha));
+        ficha.FindAll("#retomar-faixa, #suspender-desktop, #cancelar-atividade-desktop, #reativar-faixa").Should().BeEmpty();
+        Aberto(ficha).Should().BeFalse();
     }
 }

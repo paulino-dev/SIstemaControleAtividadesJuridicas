@@ -1,78 +1,61 @@
 @using System.ComponentModel.DataAnnotations
 @inject IDespachante Despachante
-@inject NavigationManager Navegacao
-@inject Recados Recados
 @inject FusoDoEscritorio Fuso
 
-@* As telas de suspender, retomar, cancelar e reativar a atividade: o motivo e, ao retomar e ao reativar, a data de
-   entrega com que ela volta. As quatro páginas só passam o identificador da rota e qual das ações é. *@
-<PageTitle>@Titulo</PageTitle>
-
-<CabecalhoDeDetalhe Titulo="@Titulo" Subtitulo="@Subtitulo" VoltarPara="@Voltar" Origem="@Origem"
-                    RotuloDoVoltarNoMobile="@RotuloDoVoltarNoMobile" />
-
-<CargaDoFormulario Estado="_estado" Erro="@_erroDaConsulta" TextoNaoEncontrado="Atividade não encontrada." TentarDeNovo="CarregarAsync">
-    @if (!Permitida)
-    {
-        <Aviso Tipo="TipoDeAviso.Atencao">Esta atividade não permite mais essa ação.</Aviso>
-    }
-    else
-    {
+@* O diálogo de suspender, retomar, cancelar e reativar a atividade, aberto sobre a ficha (princípio 1 de
+   docs/principios-da-aplicacao.md): o motivo e, ao retomar e ao reativar, a data de entrega com que ela volta. A ficha
+   só mostra o botão de uma ação que a atividade permite, diz qual abriu (Acao; nula, o diálogo fica fechado) e decide o
+   que vem depois: o resultado na ficha, o foco de volta, a releitura depois de uma recusa. *@
+<Dialogo Id="mudanca-de-situacao" Titulo="@Titulo" Aberto="@(Acao is not null)" Ocupado="_enviando" AoFechar="AoFechar">
+    <ChildContent>
         @if (_mensagem is not null)
         {
             <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
         }
-
-        @* A barra de voltar do mobile não tem subtítulo: o título da atividade vira a ajuda no topo. *@
-        <div class="aj-so-mobile">
-            <span class="aj-ajuda">@_detalhe!.Titulo</span>
-        </div>
-
-        <EditForm Model="_form" OnSubmit="EnviarAsync" FormName="@NomeDoFormulario" id="formulario-da-situacao" class="aj-painel aj-painel--principal aj-painel--medio">
+        <span class="aj-ajuda">@Detalhe.Titulo</span>
+        <EditForm Model="_form" OnSubmit="EnviarAsync" FormName="mudanca-de-situacao" id="formulario-da-situacao">
             <DataAnnotationsValidator />
             @if (Volta)
             {
-                <p class="aj-ajuda" id="volta-para">Volta para: @RotulosDeAtividade.Status(_detalhe!.SituacaoDeVolta ?? _detalhe.Status)</p>
+                <p class="aj-ajuda" id="volta-para">Volta para: @RotulosDeAtividade.Status(Detalhe.SituacaoDeVolta ?? Detalhe.Status)</p>
                 <label class="aj-rotulo">Data de entrega<InputDate @bind-Value="_form.DataEntrega" disabled="@_enviando" class="aj-campo" /></label>
                 @if (DataPassada)
                 {
                     <Aviso Tipo="TipoDeAviso.Atencao">Esta data já passou: a atividade volta atrasada.</Aviso>
                 }
             }
-            <RotuloDeCampo Texto="@RotuloDoMotivo" Para="() => _form.Motivo"><InputTextArea @bind-Value="_form.Motivo" rows="4" maxlength="@AtividadeHistoricoStatus.TamanhoMaximoMotivo" disabled="@_enviando" class="aj-campo" /></RotuloDeCampo>
+            <RotuloDeCampo Texto="Motivo" Complemento="@(MotivoObrigatorio ? null : "(opcional)")" Para="() => _form.Motivo"><InputTextArea @bind-Value="_form.Motivo" rows="4" maxlength="@AtividadeHistoricoStatus.TamanhoMaximoMotivo" disabled="@_enviando" class="aj-campo" /></RotuloDeCampo>
         </EditForm>
-
-        @* As barras de ação ficam fora do formulário e o enviam pelo atributo form, como nas telas de devolver e reabrir.
-           O link de saída é "Voltar", e não "Cancelar", para não se confundir com "Cancelar atividade". *@
-        <div class="aj-so-desktop">
-            <div class="aj-acoes aj-acoes--medio"><a href="@Voltar" class="aj-botao aj-botao--fantasma">Voltar</a><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></div>
-        </div>
-        <div class="aj-so-tablet">
-            <div class="aj-acoes aj-acoes--fixa"><a href="@Voltar" class="aj-botao aj-botao--secundario">Voltar</a><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></div>
-        </div>
-        <div class="aj-so-mobile">
-            <div class="aj-acoes aj-acoes--fixa"><a href="@Voltar" class="aj-botao aj-botao--secundario">Voltar</a><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></div>
-        </div>
-    }
-</CargaDoFormulario>
+    </ChildContent>
+    @* O rodapé fica fora do formulário e o envia pelo atributo form. "Voltar", e não "Cancelar", para não se confundir
+       com "Cancelar atividade", que é destrutivo. *@
+    <Rodape><button type="button" class="aj-botao aj-botao--secundario" disabled="@_enviando" @onclick="VoltarAsync">Voltar</button><button type="submit" class="@ClasseDoConfirmar" form="formulario-da-situacao" disabled="@_enviando">@Verbo</button></Rodape>
+</Dialogo>
 
 @code {
     public enum AcaoDeSituacao { Suspender, Retomar, Cancelar, Reativar }
 
-    [Parameter, EditorRequired] public Guid Id { get; set; }
+    /// <summary>A atividade como a ficha a mostra; a versão é a do momento em que o diálogo abriu.</summary>
+    [Parameter, EditorRequired] public AtividadeDetalhe Detalhe { get; set; } = default!;
 
-    [Parameter, EditorRequired] public AcaoDeSituacao Acao { get; set; }
+    /// <summary>A ação aberta; nula, o diálogo fica fechado.</summary>
+    [Parameter] public AcaoDeSituacao? Acao { get; set; }
 
-    /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c>), repassado pela página da rota.</summary>
-    [Parameter] public string? De { get; set; }
+    /// <summary>Voltar, Esc ou o botão de fechar, sem gravar.</summary>
+    [Parameter] public EventCallback AoFechar { get; set; }
 
-    /// <summary>O produtor do painel de onde se veio (<c>?produtor=</c>), repassado pela página da rota.</summary>
-    [Parameter] public string? Produtor { get; set; }
+    /// <summary>Gravou: o texto do resultado ("Atividade suspensa.").</summary>
+    [Parameter] public EventCallback<string> AoConcluir { get; set; }
 
-    private EstadoDeCarga _estado = EstadoDeCarga.Carregando;
-    private string? _erroDaConsulta;
-    private AtividadeDetalhe? _detalhe;
+    /// <summary>O servidor recusou (a mensagem fica no diálogo, com o que foi digitado).</summary>
+    [Parameter] public EventCallback AoRecusar { get; set; }
+
+    /// <summary>O acesso foi encerrado: a ficha sai da tela.</summary>
+    [Parameter] public EventCallback AoPerderOAcesso { get; set; }
+
     private Formulario _form = new();
+    private AcaoDeSituacao? _acaoAberta;
+    private uint _versao;
     private string? _mensagem;
     private bool _enviando;
 
@@ -95,7 +78,7 @@
         _ => "Reativar",
     };
 
-    private string Recado => Acao switch
+    private string Resultado => Acao switch
     {
         AcaoDeSituacao.Suspender => "Atividade suspensa.",
         AcaoDeSituacao.Retomar => "Atividade retomada.",
@@ -103,7 +86,10 @@
         _ => "Atividade reativada.",
     };
 
-    private string NomeDoFormulario => Acao.ToString().ToLowerInvariant();
+    // Cancelar a atividade é a ação destrutiva: o secundário com o texto em erro, como o Excluir das barras fixas.
+    private string ClasseDoConfirmar => Acao == AcaoDeSituacao.Cancelar
+        ? "aj-botao aj-botao--secundario aj-botao--destrutivo"
+        : "aj-botao aj-botao--primario";
 
     // Retomar e reativar levam a atividade de volta: mostram a situação de volta e a data de entrega.
     private bool Volta => Acao is AcaoDeSituacao.Retomar or AcaoDeSituacao.Reativar;
@@ -111,114 +97,72 @@
     // Só ao retomar o motivo é opcional.
     private bool MotivoObrigatorio => Acao != AcaoDeSituacao.Retomar;
 
-    private string RotuloDoMotivo => MotivoObrigatorio ? "Motivo" : "Motivo (opcional)";
-
     private bool DataPassada => _form.DataEntrega is { } data && data < DateOnly.FromDateTime(Fuso.ParaLocal(DateTime.UtcNow));
 
-    // A permissão vem da atividade carregada, pelo flag da ação.
-    private bool Permitida =>
-        _estado == EstadoDeCarga.Pronto && _detalhe is { Acoes: var a } && Acao switch
-        {
-            AcaoDeSituacao.Suspender => a.Suspender,
-            AcaoDeSituacao.Retomar => a.Retomar,
-            AcaoDeSituacao.Cancelar => a.Cancelar,
-            _ => a.Reativar,
-        };
-
-    private string? Subtitulo => Permitida ? _detalhe!.Titulo : null;
-
-    // Sem a atividade para voltar a ela, o voltar vai para a lista.
-    private string Voltar => _estado == EstadoDeCarga.NaoEncontrado ? "/atividades" : OrigemDaAtividade.Ficha(Id, De, Produtor);
-    private string Origem => _estado == EstadoDeCarga.NaoEncontrado ? "Atividades" : _detalhe?.Titulo ?? "Atividade";
-    private string? RotuloDoVoltarNoMobile => _estado == EstadoDeCarga.NaoEncontrado ? null : "Voltar para a atividade";
-
-    protected override Task OnInitializedAsync() => CarregarAsync();
-
-    // A carga inteira, também pelo "Tentar de novo": o perfil e a atividade.
-    private async Task CarregarAsync()
+    // Cada abertura começa do zero: o motivo vazio, a data que a atividade tem (também na volta para Criada sem
+    // responsáveis, em que o servidor aceita a data vazia e, com ela, apagaria a data que havia) e a versão de agora.
+    // Enquanto o diálogo fica aberto, o que foi digitado fica, mesmo que a ficha releia a atividade.
+    protected override void OnParametersSet()
     {
-        _estado = EstadoDeCarga.Carregando;
-        _erroDaConsulta = null;
+        if (Acao == _acaoAberta) return;
+
+        _acaoAberta = Acao;
         _mensagem = null;
-        _detalhe = null;
+        _enviando = false;
+        if (Acao is null) return;
 
-        // O perfil vem antes de tudo: a Produção não consulta a atividade.
-        if (await Despachante.EnviarAsync(new ObterMeuAcesso()) is not { EhDiretoria: true })
-        {
-            _estado = EstadoDeCarga.AcessoNegado;
-            return;
-        }
-
-        var atividade = await Despachante.EnviarAsync(new ObterAtividade(Id));
-        if (atividade.Erro == TipoErro.AcessoNegado)
-        {
-            _estado = EstadoDeCarga.AcessoNegado;
-            return;
-        }
-
-        if (atividade.Erro == TipoErro.NaoEncontrado)
-        {
-            _estado = EstadoDeCarga.NaoEncontrado;
-            return;
-        }
-
-        if (atividade.Valor is not { } detalhe)
-        {
-            _erroDaConsulta = atividade.Mensagem ?? "Não foi possível consultar a atividade.";
-            _estado = EstadoDeCarga.Falhou;
-            return;
-        }
-
-        // O motivo começa vazio; a data, com a que a atividade tem (também na volta para Criada sem responsáveis, em
-        // que o servidor aceita a data vazia e, com ela, apagaria a data que havia).
-        _form = new Formulario { DataEntrega = detalhe.DataEntrega, MotivoObrigatorio = MotivoObrigatorio };
-        _detalhe = detalhe;
-        _estado = EstadoDeCarga.Pronto;
+        _form = new Formulario { DataEntrega = Detalhe.DataEntrega, MotivoObrigatorio = MotivoObrigatorio };
+        _versao = Detalhe.Versao;
     }
+
+    private Task VoltarAsync() => AoFechar.InvokeAsync();
 
     private async Task EnviarAsync(EditContext contexto)
     {
-        if (_enviando || _detalhe is not { } detalhe) return;
+        if (_enviando || Acao is not { } acao) return;
         if (!contexto.Validate()) return;
 
         _enviando = true;
-        var navegou = false;
+        var concluiu = false;
         try
         {
             _mensagem = null;
             var motivo = _form.Motivo.Trim();
-            // Retomar e reativar enviam a versão carregada: se outra pessoa mudou a atividade, o servidor recusa.
-            var resultado = Acao switch
+            var id = Detalhe.Id;
+            // Retomar e reativar enviam a versão de quando o diálogo abriu: se outra pessoa mudou a atividade, o servidor
+            // recusa.
+            var resultado = acao switch
             {
-                AcaoDeSituacao.Suspender => await Despachante.EnviarAsync(new SuspenderAtividade(Id, motivo)),
-                AcaoDeSituacao.Cancelar => await Despachante.EnviarAsync(new CancelarAtividade(Id, motivo)),
+                AcaoDeSituacao.Suspender => await Despachante.EnviarAsync(new SuspenderAtividade(id, motivo)),
+                AcaoDeSituacao.Cancelar => await Despachante.EnviarAsync(new CancelarAtividade(id, motivo)),
                 AcaoDeSituacao.Retomar => await Despachante.EnviarAsync(new RetomarAtividade(
-                    Id, _form.DataEntrega, motivo.Length == 0 ? null : motivo, detalhe.Versao)),
-                _ => await Despachante.EnviarAsync(new ReativarAtividade(Id, _form.DataEntrega, motivo, detalhe.Versao)),
+                    id, _form.DataEntrega, motivo.Length == 0 ? null : motivo, _versao)),
+                _ => await Despachante.EnviarAsync(new ReativarAtividade(id, _form.DataEntrega, motivo, _versao)),
             };
 
             if (resultado.Erro == TipoErro.AcessoNegado)
             {
-                _estado = EstadoDeCarga.AcessoNegado;
+                await AoPerderOAcesso.InvokeAsync();
                 return;
             }
 
             if (!resultado.Sucesso)
             {
-                // O aviso no topo com a mensagem do servidor; o que foi digitado fica.
-                _mensagem = resultado.Mensagem;
+                // O aviso no topo do diálogo com a mensagem do servidor; o que foi digitado fica.
+                _mensagem = resultado.Mensagem ?? "Não foi possível concluir a ação.";
                 _versaoDoErro++;
+                await AoRecusar.InvokeAsync();
                 return;
             }
 
-            Recados.Deixar(Recado);
-            navegou = true;
-            Navegacao.NavigateTo(Voltar);
+            concluiu = true;
+            await AoConcluir.InvokeAsync(Resultado);
         }
         finally
         {
-            // Depois do sucesso a página vai embora: o botão fica travado para um clique tardio não enviar de novo.
-            if (!navegou) _enviando = false;
+            // Depois do sucesso a ficha fecha o diálogo: os botões ficam travados até lá para um clique tardio não
+            // enviar de novo.
+            if (!concluiu) _enviando = false;
         }
     }
 

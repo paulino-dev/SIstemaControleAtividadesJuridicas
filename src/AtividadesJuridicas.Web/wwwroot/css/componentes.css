@@ -1599,6 +1599,8 @@ a.aj-evento{text-decoration:none}
 .aj-dialogo__cabeca{display:flex;align-items:center;justify-content:space-between;gap:var(--espaco-12);padding:var(--espaco-14) var(--espaco-14) 0 var(--espaco-24)}
 .aj-dialogo__titulo{margin:0;font:700 17px/1.35 var(--font-sans);overflow-wrap:anywhere}
 .aj-dialogo__corpo{display:flex;flex-direction:column;gap:var(--espaco-14);min-height:0;overflow:auto;padding:var(--espaco-12) var(--espaco-24) var(--espaco-18)}
+/* O formulário dentro do corpo não tem caixa: os campos dele seguem o espaçamento do corpo. */
+.aj-dialogo__corpo>form{display:contents}
 .aj-dialogo__rodape{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--espaco-8);padding:var(--espaco-14) var(--espaco-24);border-top:1px solid var(--borda-suave)}
 @media (max-width:760.98px){
   .aj-dialogo{width:100%;height:100%;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none}

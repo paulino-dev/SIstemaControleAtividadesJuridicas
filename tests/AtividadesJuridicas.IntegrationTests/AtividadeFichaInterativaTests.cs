@@ -664,7 +664,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     [Theory]
     [InlineData("Concluir minha parte", "#concluir-minha-parte-faixa, #concluir-minha-parte-barra")]
     [InlineData("Aprovar", "#aprovar-faixa, #aprovar-barra")]
-    [InlineData("Excluir", "#excluir-atividade-desktop, #excluir-atividade-tablet, .aj-menu-acoes > [aria-label=\"Mais ações\"]")]
+    [InlineData("Excluir", "#excluir-atividade-desktop, #excluir-atividade-tablet, .aj-barra-superior .aj-menu-acoes > [aria-label=\"Mais ações\"]")]
     public void Cancelar_devolve_o_foco_ao_botao_que_abriu_a_confirmacao(string acao, string seletor)
     {
         var acoes = acao switch
@@ -722,24 +722,29 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     private static readonly AcoesDaAtividade DaSuspensa = new(true, false, true, false, false, false, true, false, true, true, false);
     private static readonly AcoesDaAtividade DaCancelada = new(false, false, false, false, false, false, true, false, false, false, true);
 
+    // A faixa sem o "Mais ações" do tablet (o que o desktop mostra) e só ele (o que vai para o menu no tablet).
+    private static List<string> FaixaDoDesktop<T>(IRenderedComponent<T> tela) where T : IComponent =>
+        Textos(tela.FindAll(".aj-painel__botoes--faixa :is(a, button)").Where(e => e.Closest(".aj-so-tablet") is null));
+
+    private static List<string> MenuDaFaixa<T>(IRenderedComponent<T> tela) where T : IComponent =>
+        Textos(tela.FindAll(".aj-painel__botoes--faixa .aj-so-tablet .aj-menu-acoes__item"));
+
     [Fact]
-    public void Faixa_com_suspender_e_cancelar_atividade()
+    public void Faixa_com_suspender_e_cancelar_atividade_e_no_tablet_o_mais_acoes()
     {
         var solicitacao = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d9");
         Combinar(Detalhe(StatusAtividade.EmAndamento, DaEmAndamento) with { SolicitacaoId = solicitacao });
 
         var ficha = FichaComBarra();
 
-        Textos(ficha.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal(
-            "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
-        ficha.FindAll(".aj-painel__botoes--faixa a").Single(a => a.TextContent == "Suspender").GetAttribute("href")
-            .Should().Be($"/atividades/{Id}/suspender");
-        ficha.FindAll(".aj-painel__botoes--faixa a").Single(a => a.TextContent == "Cancelar atividade").ClassName
-            .Should().Be("aj-botao aj-botao--fantasma");
+        FaixaDoDesktop(ficha).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        ficha.Find("#suspender-desktop").ClassName.Should().Be("aj-botao aj-botao--fantasma");
+        ficha.Find("#cancelar-atividade-desktop").ClassName.Should().Be("aj-botao aj-botao--fantasma");
+        ficha.FindAll(".aj-painel__botoes--faixa .aj-so-tablet button[aria-label='Mais ações']").Should().ContainSingle();
+        MenuDaFaixa(ficha).Should().Equal("Suspender", "Cancelar atividade");
         Textos(ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item")).Should().Equal(
             "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
-        ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item").Single(a => a.TextContent == "Cancelar atividade")
-            .GetAttribute("href").Should().Be($"/atividades/{Id}/cancelar");
+        ficha.FindAll("a[href$='/suspender'], a[href$='/cancelar']").Should().BeEmpty();
     }
 
     [Fact]
@@ -748,13 +753,12 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Combinar(Detalhe(StatusAtividade.Suspensa, DaSuspensa));
         var suspensa = FichaComBarra();
 
-        Textos(suspensa.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal(
-            "Retomar", "Editar", "Trocar revisor", "Cancelar atividade", "Excluir");
-        suspensa.FindAll(".aj-painel__botoes--faixa a").First(a => a.TextContent == "Retomar").ClassName
-            .Should().Be("aj-botao aj-botao--secundario");
-        suspensa.FindAll(".aj-painel__botoes--faixa a").First(a => a.TextContent == "Retomar").GetAttribute("href")
-            .Should().Be($"/atividades/{Id}/retomar");
+        FaixaDoDesktop(suspensa).Should().Equal("Retomar", "Editar", "Trocar revisor", "Cancelar atividade", "Excluir");
+        MenuDaFaixa(suspensa).Should().Equal("Cancelar atividade");
+        suspensa.Find("#retomar-faixa").ClassName.Should().Be("aj-botao aj-botao--secundario");
+        suspensa.Find("#retomar-faixa").TagName.Should().Be("BUTTON");
         Textos(suspensa.FindAll(".aj-acoes--fixa a, .aj-acoes--fixa button")).Should().Equal("Retomar");
+        suspensa.Find("#retomar-barra").TextContent.Should().Be("Retomar");
         suspensa.Markup.Should().NotContain(">Suspender<");
     }
 
@@ -764,12 +768,35 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Combinar(Detalhe(StatusAtividade.Cancelada, DaCancelada));
         var cancelada = FichaComBarra();
 
-        Textos(cancelada.FindAll(".aj-painel__botoes--faixa a, .aj-painel__botoes--faixa button")).Should().Equal(
-            "Reativar", "Excluir");
-        cancelada.FindAll(".aj-painel__botoes--faixa a").First(a => a.TextContent == "Reativar").GetAttribute("href")
-            .Should().Be($"/atividades/{Id}/reativar");
+        FaixaDoDesktop(cancelada).Should().Equal("Reativar", "Excluir");
+        cancelada.FindAll(".aj-painel__botoes--faixa .aj-menu-acoes").Should().BeEmpty("sem Suspender nem Cancelar, o tablet não tem o menu");
+        cancelada.Find("#reativar-faixa").TextContent.Should().Be("Reativar");
         Textos(cancelada.FindAll(".aj-acoes--fixa a, .aj-acoes--fixa button")).Should().Equal("Reativar");
         cancelada.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<");
+    }
+
+    // O caso de sete ações (Feita, Diretoria revisora): no tablet, a faixa fica com Aprovar, Devolver, Editar, Trocar
+    // revisor, o "Mais ações" (Suspender e Cancelar atividade) e o Excluir só com o ícone.
+    [Fact]
+    public void Sete_acoes_no_tablet_cabem_com_o_mais_acoes()
+    {
+        Combinar(Detalhe(StatusAtividade.Feita,
+            new(true, false, true, false, true, false, true, true, false, true, false)));
+
+        var ficha = FichaComBarra();
+
+        FaixaDoDesktop(ficha).Should().Equal(
+            "Aprovar", "Devolver", "Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Excluir");
+        // O que o tablet mostra: os filhos da faixa sem os blocos do desktop; de cada bloco do tablet, o primeiro botão (o
+        // do "Mais ações", não os itens dele). Botão só de ícone conta pelo aria-label.
+        var tablet = new List<string>();
+        foreach (var filho in ficha.Find(".aj-painel__botoes--faixa").Children)
+        {
+            if (filho.ClassList.Contains("aj-so-desktop")) continue;
+            var alvo = filho.ClassList.Contains("aj-so-tablet") ? filho.QuerySelector("button")! : filho;
+            tablet.Add(alvo.TextContent.Trim() is { Length: > 0 } texto ? texto : alvo.GetAttribute("aria-label")!);
+        }
+        tablet.Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Mais ações", "Excluir atividade");
     }
 
     [Fact]
