@@ -265,7 +265,9 @@ O endpoint segue o modelo de `DocumentosEndpoints`:
 - **Sem sessão: 401, e não o redirecionamento ao login.** O cookie redirecionaria com 302 para `/conta/entrar`, e o
   navegador, por causa do `download`, salvaria a página de login como arquivo. O evento `OnRedirectToLogin` do cookie
   passa a responder 401 sem corpo (e sem reexecução) quando o caminho começa com `/relatorios/`. Os demais caminhos
-  continuam redirecionando. O `OnRedirectToAccessDenied` recebe o mesmo tratamento por coerência.
+  continuam redirecionando. O `OnRedirectToAccessDenied` recebe o mesmo tratamento por coerência, com 403 (hoje
+  inalcançável: a rota só exige sessão). Um middleware logo depois das páginas de status as desliga para todo o
+  prefixo, então nem uma rota que não casa (um Id que não é Guid) devolve a página "não encontrada".
 - **Parâmetros.** `mes` e `formato` são lidos como texto opcional e repassados ao caso de uso, que valida. Assim um
   usuário sem acesso recebe 403, nunca 400, e a tentativa fica registrada.
 
@@ -535,6 +537,11 @@ colapsados) e pelo número de páginas, **nunca pelos bytes**.
 - entrar como diretor, baixar o PDF e o Excel de um mês com atividades e abrir os dois;
 - se a biblioteca nativa da QuestPDF pedir pacote de sistema que a imagem não tem, isso é um achado: vai para a
   spec e para o relatório de entrega, com o pacote exato.
+- **Resultado (14/12/2026):** feito com `relatorio8-app` sobre `aspnet:10.0` (Ubuntu 24.04.5) e `relatorio8-banco`
+  (postgres:17-alpine), nas portas 5197 e 5599. PDF e Excel responderam 200, com nome, tipo, `nosniff` e `no-store`;
+  nenhum pacote de sistema foi preciso. O PDF saiu com a logo, as duas famílias, o atraso pelo dia local da parte
+  (23:30 no dia 5 contou como dia 5) e "No prazo"; o Excel, com as duas abas, a tabela com filtro, o cabeçalho
+  congelado e nenhuma fórmula. O painel foi conferido em 1440, 834 e 390 px, sem transbordo, com os links à vista.
 
 ## 14. Emendas em outras specs
 
