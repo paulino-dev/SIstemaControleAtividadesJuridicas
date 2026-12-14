@@ -1,6 +1,6 @@
 @page "/atividades/{Id:guid}/devolver"
 
-<MotivoComResponsaveis Id="Id" Reabrir="false" De="@De" Produtor="@Produtor" />
+<MotivoComResponsaveis Id="Id" Reabrir="false" De="@De" Produtor="@Produtor" Mes="@Mes" />
 
 @code {
     [Parameter] public Guid Id { get; set; }
@@ -8,4 +8,6 @@
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
     [SupplyParameterFromQuery(Name = "produtor")] public string? Produtor { get; set; }
+
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 }

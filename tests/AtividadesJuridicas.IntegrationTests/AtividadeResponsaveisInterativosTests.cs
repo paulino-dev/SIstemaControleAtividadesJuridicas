@@ -250,9 +250,9 @@ public class AtividadeResponsaveisInterativosTests : TelaInterativa
     public void Aberta_de_produtores_salva_e_volta_para_a_ficha_com_a_origem()
     {
         var produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/responsaveis?de=produtores&produtor={produtor}");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/responsaveis?de=produtores&produtor={produtor}&mes=2026-10");
         var tela = Tela(Completa);
-        var ficha = $"/atividades/{Id}?de=produtores&produtor={produtor}";
+        var ficha = $"/atividades/{Id}?de=produtores&produtor={produtor}&mes=2026-10";
         tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
 
         tela.Find("form#formulario-de-responsaveis").Submit();

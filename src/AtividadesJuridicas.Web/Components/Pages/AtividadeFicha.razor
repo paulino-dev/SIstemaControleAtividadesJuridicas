@@ -138,8 +138,11 @@ else
     /// <summary>De onde se veio (<c>?de=produtores</c>): decide o voltar.</summary>
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
-    /// <summary>O produtor do painel de onde se veio (<c>?produtor=</c>). Texto que não é um id volta a <c>/produtores</c>.</summary>
+    /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>). Texto que não é um id volta a <c>/produtores</c>.</summary>
     [SupplyParameterFromQuery(Name = "produtor")] public string? Produtor { get; set; }
+
+    /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>): o voltar devolve a ele.</summary>
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 
     private bool _carregado;
     private UsuarioAutenticado? _ator;
@@ -160,13 +163,9 @@ else
     private bool _ocupado;
     private string? _mensagem;
     private bool _falhou;
-    private bool DeProdutores => string.Equals(De, "produtores", StringComparison.Ordinal);
+    private string Voltar => OrigemDaAtividade.Voltar(De, Produtor, Mes).Endereco;
 
-    private string Voltar => !DeProdutores
-        ? "/atividades"
-        : Guid.TryParse(Produtor, out var produtor) ? $"/produtores?produtor={produtor}" : "/produtores";
-
-    private string Origem => DeProdutores ? "Produtores" : "Atividades";
+    private string Origem => OrigemDaAtividade.Voltar(De, Produtor, Mes).Origem;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -244,7 +243,7 @@ else
         _mensagem = null;
     }
 
-    private string Rota(string acao) => $"/atividades/{Id}/{acao}{OrigemDaAtividade.Consulta(De, Produtor)}";
+    private string Rota(string acao) => $"/atividades/{Id}/{acao}{OrigemDaAtividade.Consulta(De, Produtor, Mes)}";
 
     private static bool TemAcaoPrincipal(AcoesDaAtividade a) =>
         a.ConcluirMinhaParte || a.AprovarOuDevolver || a.Reabrir || a.Retomar || a.Reativar;

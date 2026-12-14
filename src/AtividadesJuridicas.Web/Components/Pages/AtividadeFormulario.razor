@@ -151,8 +151,10 @@
     /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c>): a edição devolve essa origem à ficha.</summary>
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
-    /// <summary>O produtor do painel de onde se veio (<c>?produtor=</c>).</summary>
+    /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>).</summary>
     [SupplyParameterFromQuery(Name = "produtor")] public string? Produtor { get; set; }
+    /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>), levado de volta à ficha.</summary>
+    [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 
     /// <summary>A solicitação do cliente de onde a atividade nova nasce (<c>?solicitacao=</c>); na edição, não vale.</summary>
     [SupplyParameterFromQuery(Name = "solicitacao")] public Guid? Solicitacao { get; set; }
@@ -223,7 +225,7 @@
 
     // O cancelar: a nova volta à lista (a da solicitação, à ficha dela); a edição, à ficha (com a origem de Produtores, se
     // veio de lá). Depois de salvar, as duas vão à ficha (a nova, à que acabou de ser criada).
-    private string Voltar => Id is { } id ? OrigemDaAtividade.Ficha(id, De, Produtor)
+    private string Voltar => Id is { } id ? OrigemDaAtividade.Ficha(id, De, Produtor, Mes)
         : SolicitacaoDaNova is { } solicitacao ? $"/solicitacoes/{solicitacao}"
         : "/atividades";
 
@@ -547,7 +549,7 @@
 
             Recados.Deixar("Atividade salva.");
             navegou = true;
-            Navegacao.NavigateTo(Id is null ? OrigemDaAtividade.Ficha(resultado.Valor, De, Produtor) : Voltar);
+            Navegacao.NavigateTo(Id is null ? OrigemDaAtividade.Ficha(resultado.Valor, De, Produtor, Mes) : Voltar);
         }
         finally
         {
