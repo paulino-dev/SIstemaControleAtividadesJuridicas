@@ -6,5 +6,12 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="ClosedXML" />
+  </ItemGroup>
+  <!-- Relatórios: as fontes da marca (OFL, licenças ao lado) e a logo do wwwroot, sem cópia, embutidas no assembly. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Relatorios\Fontes\*.ttf" LogicalName="Relatorios.Fontes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\AtividadesJuridicas.Web\wwwroot\img\logo-horizontal-compacta-claro.svg" Link="Relatorios\logo.svg" LogicalName="Relatorios.logo.svg" />
   </ItemGroup>
 </Project>
