@@ -197,18 +197,26 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
 
         var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/produtores"));
 
-        html.Should().Contain("<p class=\"aj-subtitulo\">2 produtores</p>").And.NotContain("Acesso negado");
+        html.Should().Contain("<p class=\"aj-subtitulo\">2 produtores · 1 inativo</p>").And.NotContain("Acesso negado");
+        html.Should().NotContain("aj-lado-a-lado").And.NotContain("Em acompanhamento").And.NotContain("<select")
+            .And.NotContain("Produtividade —").And.NotContain("Escolha o produtor");
         var tabela = BlocoDeVisao.De(html, "aj-so-desktop");
         // As linhas, em ordem de nome: nome, perfil, OAB e situação. A diretora não está entre elas.
         Regex.Matches(tabela, "<tr[^>]*>\\s*<td class=\"aj-tabela__principal\">([^<]+)</td>\\s*<td>([^<]+)</td>\\s*<td class=\"aj-tabela__data\">([^<]+)</td>\\s*<td>([^<]+)</td>")
             .Select(m => $"{m.Groups[1].Value}|{m.Groups[2].Value}|{m.Groups[3].Value}|{m.Groups[4].Value}")
             .Should().Equal("Iara Inativa|Produção|—|Inativo", "Pedro Produção|Produção|—|Ativo");
         Regex.Matches(tabela, "<tr class=\"aj-tabela__linha--inativa\"").Count.Should().Be(1);
-        tabela.Should().MatchRegex($"<a href=\"/produtores\\?produtor={_pedro}\" class=\"aj-botao aj-botao--fantasma aj-botao--seta\">Acompanhar\\s*<svg");
-        // Sem produtor no endereço não há painel: a consulta de produtividade só acontece por escolha.
-        html.Should().NotContain("Produtividade —").And.NotContain("Em acompanhamento");
-        BlocoDeVisao.De(html, "aj-tablet-mobile").Should().MatchRegex("<select class=\"aj-campo-filtro__controle\"[^>]*>\\s*<option value(?:=\"\")?>Escolha o produtor</option>")
-            .And.Contain(">Iara Inativa (inativo)</option>");
+        tabela.Should().MatchRegex($"<a href=\"/produtores/{_pedro}\" class=\"aj-botao aj-botao--fantasma aj-botao--seta\" aria-label=\"Ver produtividade de Pedro Produção\">Ver produtividade\\s*<svg");
+        // Tablet e celular: um cartão por produtor, que leva à tela dele.
+        var cartoes = BlocoDeVisao.De(html, "aj-tablet-mobile");
+        Regex.Matches(cartoes, "<a href=\"/produtores/[0-9a-f-]{36}\" class=\"aj-cartao[^\"]*\" aria-label=\"Ver produtividade de [^\"]+\">").Count.Should().Be(2);
+        cartoes.Should().MatchRegex($"<a href=\"/produtores/{iara.Valor}\" class=\"aj-cartao aj-cartao--inativo\" aria-label=\"Ver produtividade de Iara Inativa\">")
+            .And.Contain("<span class=\"aj-cartao__meta\">Produção · sem OAB</span>")
+            .And.Contain("<span class=\"aj-cartao__nota\">Ver produtividade</span>")
+            .And.Contain("<span class=\"aj-cartao__situacao\">Inativo</span>");
+        // A linha de ajuda fica no desktop e no tablet; o celular fica sem ela.
+        BlocoDeVisao.De(html, "aj-desktop-tablet").Should()
+            .Contain("Produtividade: atividades concluídas no mês em que a pessoa é responsável, separadas por complexidade.");
     }
 
     [Fact]
@@ -218,7 +226,7 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
 
         var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/produtores"));
 
-        html.Should().Contain("<h1 class=\"aj-titulo\">Produtores</h1>").And.Contain("Acesso negado").And.NotContain("Acompanhar");
+        html.Should().Contain("<h1 class=\"aj-titulo\">Produtores</h1>").And.Contain("Acesso negado").And.NotContain("Ver produtividade");
         (await _app.EventosAsync(EventosDeSeguranca.AcessoNegado)).Should().BeEmpty(
             "a página confere o perfil antes de pedir a lista de usuários");
     }
@@ -234,17 +242,11 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
             .Responde<ListarUsuarios, Resultado<IReadOnlyList<UsuarioResumo>>>(
                 Resultado<IReadOnlyList<UsuarioResumo>>.Falha(TipoErro.Validacao, "Falha de teste."));
 
-        // O produtor do endereço (?produtor=) chega por um valor em cascata que o desenho estático não tem: o teste o põe
-        // na propriedade e deixa a tela ler o endereço de novo, como ao mudar o parâmetro.
-        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarEAgirAsync<ProdutoresPagina>(despachante, [], tela =>
-        {
-            tela.ProdutorNoEndereco = pedro.Id.ToString();
-            return TelaDeTeste.ChamarAsync(tela, "OnParametersSet");
-        }));
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<ProdutoresPagina>(despachante, []));
 
         html.Should().Contain("Falha de teste.").And.Contain(">Tentar de novo</button>").And.Contain("<h1 class=\"aj-titulo\">Produtores</h1>");
         html.Should().NotContain("Acesso negado").And.NotContain("Nenhum produtor.").And.NotContain("<table")
-            .And.NotContain("<select").And.NotContain("aj-subtitulo\">").And.NotContain("Produtividade —");
+            .And.NotContain("aj-subtitulo\">");
 
         // O "Tentar de novo" refaz a consulta da lista: com a resposta certa, a lista aparece no lugar do erro.
         var depois = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarEAgirAsync<ProdutoresPagina>(despachante, [], async tela =>
@@ -257,37 +259,34 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
         depois.Should().NotContain("Falha de teste.").And.NotContain("Tentar de novo");
     }
 
-    [Fact]
-    public async Task Produtor_no_endereco_abre_o_painel_e_marca_a_linha()
-    {
-        await ConcluidaAgoraAsync("Petição simples", 1);
-        var cliente = await _app.ClienteAutenticadoAsync();
-
-        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync($"/produtores?produtor={_pedro}"));
-
-        html.Should().MatchRegex("<div class=\"aj-lado-a-lado aj-lado-a-lado--painel-largo\">")
-            .And.MatchRegex("<section class=\"aj-painel aj-painel--principal aj-lado-a-lado__painel\">")
-            .And.Contain("<h2>Produtividade — Pedro Produção</h2>");
-        BlocoDeVisao.De(html, "aj-so-desktop").Should()
-            .MatchRegex("(?s)<tr class=\"aj-tabela__linha--selecionada\">.*?Pedro Produção.*?<span class=\"aj-tabela__marca\">Em acompanhamento</span>");
-        BlocoDeVisao.De(html, "aj-tablet-mobile").Should()
-            .MatchRegex($"<option value=\"{_pedro}\" selected[^>]*>Pedro Produção</option>")
-            .And.NotContain("Escolha o produtor");
-    }
+    private Task<int> RegistrosDeAcessoAsync() => _app.EmEscopoAsync(null, sp =>
+        sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking().CountAsync());
 
     [Theory]
-    [InlineData("lixo")]
-    [InlineData("00000000-0000-0000-0000-000000000000")]
-    [InlineData("admin")]
-    public async Task Produtor_que_nao_vale_no_endereco_nao_abre_painel_nem_consulta(string valor)
+    [InlineData("D")]
+    [InlineData("N")]
+    [InlineData("MAIUSCULO")]
+    public async Task Endereco_antigo_com_guid_redireciona_antes_de_qualquer_consulta(string formato)
     {
-        var produtor = valor == "admin" ? _admin.ToString() : valor;
+        var cliente = await _app.ClienteAutenticadoAsync();
+        var antes = await RegistrosDeAcessoAsync();
+        var valor = formato == "MAIUSCULO" ? _pedro.ToString().ToUpperInvariant() : _pedro.ToString(formato);
+
+        var resposta = await cliente.GetAsync($"/produtores?produtor={valor}");
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        resposta.Headers.Location!.ToString().Should().EndWith($"/produtores/{_pedro}");
+        (await RegistrosDeAcessoAsync()).Should().Be(antes, "o redirecionamento vem antes de qualquer consulta");
+    }
+
+    [Fact]
+    public async Task Endereco_antigo_com_texto_abre_a_lista()
+    {
         var cliente = await _app.ClienteAutenticadoAsync();
 
-        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync($"/produtores?produtor={produtor}"));
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/produtores?produtor=lixo"));
 
         html.Should().Contain("<p class=\"aj-subtitulo\">1 produtor</p>").And.Contain("Pedro Produção");
-        html.Should().NotContain("Produtividade —").And.NotContain("Em acompanhamento");
         var acessos = await _app.EmEscopoAsync(null, sp =>
             sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking().CountAsync(a => a.TipoRecurso == "Produtividade"));
         acessos.Should().Be(0);
