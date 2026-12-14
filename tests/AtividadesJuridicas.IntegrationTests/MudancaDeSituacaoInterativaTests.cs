@@ -93,6 +93,8 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
         dialogo.GetAttribute("aria-labelledby").Should().Be("mudanca-de-situacao-titulo");
         ficha.Find("#mudanca-de-situacao-titulo").TextContent.Should().Be("Suspender atividade");
         ficha.Find("dialog .aj-dialogo__corpo .aj-ajuda").TextContent.Should().Be("Minuta de acordo trabalhista");
+        dialogo.GetAttribute("aria-describedby").Should().Be("mudanca-de-situacao-atividade");
+        ficha.Find("#mudanca-de-situacao-atividade").TextContent.Should().Be("Minuta de acordo trabalhista");
         ficha.FindAll("dialog input[type=date]").Should().BeEmpty();
         ficha.FindAll("dialog label.aj-rotulo small").Should().BeEmpty("o motivo é obrigatório ao suspender");
         dialogo.TextContent.Should().NotContain("Volta para");

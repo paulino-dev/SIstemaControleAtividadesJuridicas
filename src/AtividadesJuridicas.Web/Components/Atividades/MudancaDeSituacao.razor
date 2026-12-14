@@ -6,13 +6,13 @@
    docs/principios-da-aplicacao.md): o motivo e, ao retomar e ao reativar, a data de entrega com que ela volta. A ficha
    só mostra o botão de uma ação que a atividade permite, diz qual abriu (Acao; nula, o diálogo fica fechado) e decide o
    que vem depois: o resultado na ficha, o foco de volta, a releitura depois de uma recusa. *@
-<Dialogo Id="mudanca-de-situacao" Titulo="@Titulo" Aberto="@(Acao is not null)" Ocupado="_enviando" AoFechar="AoFechar">
+<Dialogo Id="mudanca-de-situacao" Titulo="@Titulo" DescritoPor="mudanca-de-situacao-atividade" Aberto="@(Acao is not null)" Ocupado="_enviando" AoFechar="AoFechar">
     <ChildContent>
         @if (_mensagem is not null)
         {
             <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
         }
-        <span class="aj-ajuda">@Detalhe.Titulo</span>
+        <span class="aj-ajuda" id="mudanca-de-situacao-atividade">@Detalhe.Titulo</span>
         <EditForm Model="_form" OnSubmit="EnviarAsync" FormName="mudanca-de-situacao" id="formulario-da-situacao">
             <DataAnnotationsValidator />
             @if (Volta)

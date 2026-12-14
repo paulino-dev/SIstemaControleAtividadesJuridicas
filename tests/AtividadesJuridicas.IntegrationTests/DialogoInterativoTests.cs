@@ -56,6 +56,27 @@ public class DialogoInterativoTests : TelaInterativa
     }
 
     [Fact]
+    public void Sem_descricao_nao_tem_aria_describedby()
+    {
+        var dialogo = Dialogo();
+
+        dialogo.Find("dialog").HasAttribute("aria-describedby").Should().BeFalse();
+    }
+
+    [Fact]
+    public void DescritoPor_aponta_a_descricao_do_dialogo()
+    {
+        var dialogo = Desenhar<Dialogo>(p => p
+            .Add(d => d.Id, "suspender")
+            .Add(d => d.Titulo, "Suspender atividade")
+            .Add(d => d.Aberto, true)
+            .Add(d => d.DescritoPor, "suspender-ajuda")
+            .AddChildContent("<span class=\"aj-ajuda\" id=\"suspender-ajuda\">Petição inicial</span>"));
+
+        dialogo.Find("dialog").GetAttribute("aria-describedby").Should().Be("suspender-ajuda");
+    }
+
+    [Fact]
     public void Abrir_pede_ao_modulo_uma_vez()
     {
         var dialogo = Dialogo();

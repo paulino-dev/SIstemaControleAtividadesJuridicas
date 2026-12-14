@@ -12,7 +12,7 @@
    aberto por vez. Fechado, não desenha nada. *@
 @if (Aberto)
 {
-    <dialog class="aj-dialogo" id="@Id" aria-modal="true" aria-labelledby="@IdDoTitulo" @ref="_caixa">
+    <dialog class="aj-dialogo" id="@Id" aria-modal="true" aria-labelledby="@IdDoTitulo" aria-describedby="@DescritoPor" @ref="_caixa">
         <div class="aj-dialogo__cabeca"><h2 class="aj-dialogo__titulo" id="@IdDoTitulo">@Titulo</h2><button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="Fechar" disabled="@Ocupado" @onclick="PedirParaFecharAsync"><Icone Nome="fechar" /></button></div>
         <div class="aj-dialogo__corpo">@ChildContent</div>
         <div class="aj-dialogo__rodape">@Rodape</div>
@@ -25,6 +25,12 @@
 
     /// <summary>O título, em caixa de frase e começando pelo verbo ("Suspender atividade").</summary>
     [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>
+    /// O id de um elemento do corpo que descreve o diálogo (a ajuda, o título do item): vira <c>aria-describedby</c>. Sem
+    /// ele, o atributo não aparece.
+    /// </summary>
+    [Parameter] public string? DescritoPor { get; set; }
 
     [Parameter] public bool Aberto { get; set; }
 
