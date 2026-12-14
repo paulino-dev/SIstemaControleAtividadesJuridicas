@@ -334,19 +334,69 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
         Aberto(ficha).Should().BeTrue();
     }
 
-    // O navegador fechou a caixa sozinho (o voltar do Android repetido, por exemplo): o módulo avisa e a ficha fecha o
-    // diálogo de verdade; o botão volta a abri-lo.
+    // O navegador fechou a caixa sozinho (o Esc ou o voltar do Android repetidos): antes do close vem o cancel, que pede
+    // para fechar, e a ficha fecha o diálogo de verdade; o close que chega depois não faz nada, e o botão volta a abri-lo.
     [Fact]
     public void Fechado_pelo_navegador_a_ficha_fecha_e_o_botao_abre_de_novo()
     {
         var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
         Abrir(ficha, "#suspender-desktop");
+        var dialogo = ficha.FindComponent<Dialogo>();
 
-        ficha.InvokeAsync(() => ficha.FindComponent<Dialogo>().Instance.FechouPeloNavegadorAsync());
+        ficha.InvokeAsync(() => dialogo.Instance.PedirParaFecharAsync());
+        ficha.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
 
         Aberto(ficha).Should().BeFalse();
         Abrir(ficha, "#suspender-desktop");
         Aberto(ficha).Should().BeTrue();
+    }
+
+    // Durante o envio, nem o cancel nem o close fecham: a caixa volta a abrir, com o texto digitado.
+    [Fact]
+    public void Fechado_pelo_navegador_durante_o_envio_volta_a_abrir()
+    {
+        var modulo = JSInterop.SetupModule("./Components/Layout/Dialogo.razor.js");
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        var envio = new TaskCompletionSource<Resultado>();
+        Despachante.RespondeDepois<SuspenderAtividade, Resultado>(envio.Task);
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Aguardando o cliente.");
+        Enviar(ficha);
+        var dialogo = ficha.FindComponent<Dialogo>();
+
+        ficha.InvokeAsync(() => dialogo.Instance.PedirParaFecharAsync());
+        ficha.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
+
+        Aberto(ficha).Should().BeTrue();
+        ficha.Find("dialog textarea").GetAttribute("value").Should().Be("Aguardando o cliente.");
+        modulo.Invocations["reabrir"].Should().ContainSingle();
+    }
+
+    // Fechar depois de uma recusa relê a atividade: os botões ficam travados enquanto isso, e o foco só volta ao botão que
+    // abriu depois da releitura (um botão desabilitado não recebe foco).
+    [Fact]
+    public void Fechar_depois_de_uma_recusa_trava_os_botoes_ate_reler()
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Despachante.Responde<SuspenderAtividade, Resultado>(Resultado.Falha(TipoErro.Validacao, "Não deu."));
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Aguardando o cliente.");
+        Enviar(ficha);
+        ficha.WaitForAssertion(() => ficha.Find("dialog .aj-aviso--erro").TextContent.Should().Contain("Não deu."));
+        var focadosAntes = SeletoresFocados.Count;
+        var releitura = new TaskCompletionSource<Resultado<AtividadeDetalhe>>();
+        Despachante.RespondeDepois<ObterAtividade, Resultado<AtividadeDetalhe>>(releitura.Task);
+
+        ficha.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+
+        Aberto(ficha).Should().BeFalse();
+        ficha.Find("#suspender-desktop").HasAttribute("disabled").Should().BeTrue();
+        SeletoresFocados.Skip(focadosAntes).Should().NotContain(s => s.Contains("#suspender-desktop"));
+
+        ficha.InvokeAsync(() => releitura.SetResult(Resultado<AtividadeDetalhe>.Ok(Atividade(StatusAtividade.EmAndamento, DaEmAndamento))));
+
+        ficha.WaitForAssertion(() => ficha.Find("#suspender-desktop").HasAttribute("disabled").Should().BeFalse());
+        ficha.WaitForAssertion(() => UltimoSeletorFocado().Should().Contain("#suspender-desktop"));
     }
 
     // O "voltar" do aparelho ou do navegador fecha só o diálogo: a pessoa continua na ficha (sem reler a atividade), como

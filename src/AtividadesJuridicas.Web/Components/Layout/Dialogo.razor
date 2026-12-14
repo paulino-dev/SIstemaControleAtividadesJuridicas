@@ -7,9 +7,9 @@
    inerte, o foco fica preso na caixa e vai ao primeiro campo do corpo. O título é o nome acessível. Esc (pelo cancel do
    <dialog>, que o módulo recusa e repassa) e o botão de fechar pedem para fechar (AoFechar), exceto com Ocupado; o
    "Voltar" do rodapé é de quem usa, que também decide para onde o foco volta depois de fechar. Se o navegador fechar a
-   caixa sozinho, ela volta a abrir com Ocupado e, sem ele, conta como pedido de fechar. O "voltar" do aparelho ou do
-   navegador fecha só o diálogo (o módulo empilha uma entrada no histórico ao abrir), exceto com Ocupado. Um diálogo
-   aberto por vez. Fechado, não desenha nada. *@
+   caixa sozinho e o diálogo continuar aberto aqui, ela volta a abrir. O "voltar" do aparelho ou do navegador fecha só o
+   diálogo (o módulo empilha uma entrada no histórico ao abrir, com uma marca por abertura), exceto com Ocupado.
+   Fechado, não desenha nada. *@
 @if (Aberto)
 {
     <dialog class="aj-dialogo" id="@Id" aria-modal="true" aria-labelledby="@IdDoTitulo" aria-describedby="@DescritoPor" @ref="_caixa">
@@ -50,35 +50,69 @@
     private ElementReference _caixa;
     private bool _abertoAntes;
     private bool _abrir;
-    private bool _soltar;
+    private bool _descartado;
     private IJSObjectReference? _modulo;
     private DotNetObjectReference<Dialogo>? _referencia;
 
+    // A marca da abertura atual, que o módulo põe na entrada do histórico; a da abertura que acabou de fechar, para o
+    // módulo soltar só a entrada dela; e o Ocupado que o módulo já conhece.
+    private string? _marca;
+    private string? _marcaASoltar;
+    private bool? _ocupadoNoModulo;
+
     protected override void OnParametersSet()
     {
-        if (Aberto && !_abertoAntes) _abrir = true;
-        if (!Aberto && _abertoAntes) _soltar = true;
+        if (Aberto && !_abertoAntes)
+        {
+            _abrir = true;
+            _marca = Guid.NewGuid().ToString("N");
+            _ocupadoNoModulo = null;
+        }
+        if (!Aberto && _abertoAntes)
+        {
+            _marcaASoltar = _marca;
+            _marca = null;
+            _ocupadoNoModulo = null;
+        }
         _abertoAntes = Aberto;
     }
 
     // Só na passagem de fechado para aberto: um desenho de novo com o diálogo aberto não tira o foco de onde está. Na
-    // passagem de aberto para fechado, o módulo tira a entrada que empilhou no histórico.
+    // passagem de aberto para fechado, o módulo tira a entrada que empilhou no histórico. Aberto, o módulo acompanha o
+    // Ocupado (para repor a entrada do histórico na hora, durante o envio).
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_soltar)
+        if (_marcaASoltar is { } marcaASoltar)
         {
-            _soltar = false;
-            await SoltarAsync();
+            _marcaASoltar = null;
+            await SoltarAsync(marcaASoltar);
         }
 
-        if (!_abrir || !Aberto) return;
+        if (!Aberto || _marca is not { } marca) return;
 
-        _abrir = false;
         try
         {
-            _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/Dialogo.razor.js");
-            _referencia ??= DotNetObjectReference.Create(this);
-            await _modulo.InvokeVoidAsync("abrir", _caixa, _referencia);
+            if (_abrir)
+            {
+                _abrir = false;
+                _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/Dialogo.razor.js");
+                if (_descartado)
+                {
+                    await _modulo.DisposeAsync();
+                    return;
+                }
+
+                _referencia ??= DotNetObjectReference.Create(this);
+                var ocupado = Ocupado;
+                await _modulo.InvokeVoidAsync("abrir", _caixa, _referencia, marca, ocupado);
+                if (_marca == marca) _ocupadoNoModulo = ocupado;
+            }
+            else if (_modulo is not null && _ocupadoNoModulo is { } conhecido && conhecido != Ocupado)
+            {
+                var ocupado = Ocupado;
+                _ocupadoNoModulo = ocupado;
+                await _modulo.InvokeVoidAsync("ocupar", marca, ocupado);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
         {
@@ -87,11 +121,11 @@
         }
     }
 
-    private async Task SoltarAsync()
+    private async Task SoltarAsync(string marca)
     {
         try
         {
-            if (_modulo is not null) await _modulo.InvokeVoidAsync("soltar");
+            if (_modulo is not null) await _modulo.InvokeVoidAsync("soltar", marca);
         }
         catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
         {
@@ -108,7 +142,8 @@
 
     /// <summary>
     /// O "voltar" do aparelho ou do navegador consumiu a entrada que o módulo empilhou ao abrir: fecha só o diálogo, e a
-    /// pessoa continua na tela. Com uma ação em curso, não fecha e devolve falso, para o módulo repor a entrada.
+    /// pessoa continua na tela. Com uma ação em curso, não fecha e devolve falso, para o módulo repor a entrada (o módulo
+    /// já repõe sozinho quando sabe do Ocupado; esta é a rede para a corrida do início do envio).
     /// </summary>
     [JSInvokable("VoltouPeloHistorico")]
     public async Task<bool> VoltouPeloHistoricoAsync()
@@ -122,19 +157,14 @@
 
     /// <summary>
     /// O navegador fechou a caixa sem passar pelo componente (o cancel que ele não deixa recusar, como o Esc repetido sem
-    /// outro gesto no meio). Com uma ação em curso, a caixa volta a abrir; sem ela, conta como pedido de fechar. Assim o
-    /// diálogo nunca fica "aberto" sem aparecer.
+    /// outro gesto no meio). O cancel que vem antes já pediu para fechar, e quem usa fechou se podia: se o diálogo ainda
+    /// está aberto aqui (uma ação em curso, ou quem usa recusou fechar), a caixa volta a abrir. Assim o diálogo nunca fica
+    /// "aberto" sem aparecer.
     /// </summary>
     [JSInvokable("FechouPeloNavegador")]
     public async Task FechouPeloNavegadorAsync()
     {
         if (!Aberto) return;
-
-        if (!Ocupado)
-        {
-            await AoFechar.InvokeAsync();
-            return;
-        }
 
         try
         {
@@ -146,12 +176,14 @@
         }
     }
 
-    // Descartado aberto (a tela trocou o conteúdo ou saiu), a entrada do histórico sai junto, se ainda for a atual.
+    // Descartado aberto (a tela trocou o conteúdo ou saiu), a entrada do histórico sai junto, se ainda for a atual. Um
+    // import ainda pendente libera o módulo quando chegar (_descartado).
     public async ValueTask DisposeAsync()
     {
+        _descartado = true;
         if (_modulo is not null)
         {
-            if (_abertoAntes) await SoltarAsync();
+            if (_marca is { } marca) await SoltarAsync(marca);
             try
             {
                 await _modulo.DisposeAsync();

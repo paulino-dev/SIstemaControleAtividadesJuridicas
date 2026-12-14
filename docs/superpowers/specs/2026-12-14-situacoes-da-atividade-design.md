@@ -398,9 +398,14 @@ deles.
 >   - O "voltar" do aparelho ou do navegador fecha só o diálogo, e a pessoa continua na ficha, como no "Voltar" do
 >     diálogo. Ao abrir, o diálogo põe no histórico uma entrada com a mesma URL; o voltar a consome. Fechado de outro
 >     jeito, a entrada sai do histórico.
->   - Durante o envio, nada fecha o diálogo. O Esc e o voltar são ignorados, e a entrada do histórico volta. Se o
->     navegador fechar a caixa sozinho (o Esc repetido), ela abre de novo. Fora do envio, esse fechamento conta como
->     pedido de fechar.
+>   - Durante o envio, nada fecha o diálogo. O Esc e o voltar são ignorados, e a entrada do histórico volta na hora,
+>     então dois toques rápidos no voltar não saem da ficha. Se o navegador fechar a caixa sozinho (o Esc repetido),
+>     ela abre de novo sempre que o diálogo continua aberto para a tela. O `cancel` que vem antes desse fechamento já
+>     pediu para fechar, e a tela fecha se puder.
+>   - Limitações conhecidas: recarregar a página ou ir para outra tela com o diálogo aberto deixa a entrada dele no
+>     histórico (um voltar a mais na mesma tela). Uma tela com `NavigationLock` não deve usar o diálogo, porque o
+>     Blazor desfaz a navegação pelo índice da entrada, que é o mesmo da tela. A restauração de rolagem do
+>     `history.back()` ao fechar não foi conferida no celular.
 >   - Enquanto a ficha relê a atividade depois do diálogo, os botões dela ficam travados.
 >   - No celular, o diálogo ocupa a tela, com os botões no rodapé.
 > - **Campos, regras, textos, recados e versão esperada.** Os mesmos de antes.

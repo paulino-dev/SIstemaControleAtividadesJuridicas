@@ -136,29 +136,21 @@ public class DialogoInterativoTests : TelaInterativa
         dialogo.Find("button[aria-label='Fechar']").HasAttribute("disabled").Should().BeTrue();
     }
 
-    // O navegador fechou a caixa sozinho (o Esc repetido sem outro gesto no meio, que ele não deixa recusar): com uma
-    // ação em curso, o diálogo volta a abrir; sem ela, conta como pedido de fechar. Nunca fica "aberto" sem aparecer.
-    [Fact]
-    public void Fechado_pelo_navegador_com_acao_em_curso_volta_a_abrir()
+    // O navegador fechou a caixa sozinho (o Esc repetido sem outro gesto no meio, que ele não deixa recusar). O cancel
+    // que vem antes já pediu para fechar, e quem usa fechou se podia: se o diálogo ainda está aberto (uma ação em curso,
+    // ou quem usa recusou fechar), a caixa volta a abrir. Nunca fica "aberto" sem aparecer.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Fechado_pelo_navegador_ainda_aberto_volta_a_abrir(bool ocupado)
     {
-        var dialogo = Dialogo(ocupado: true);
+        var dialogo = Dialogo(ocupado: ocupado);
 
         dialogo.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
 
         _pedidosDeFechar.Should().Be(0);
         _modulo.Invocations["reabrir"].Should().ContainSingle()
             .Which.Arguments[0].ShouldBeElementReferenceTo(dialogo.Find("dialog"));
-    }
-
-    [Fact]
-    public void Fechado_pelo_navegador_sem_acao_em_curso_pede_para_fechar()
-    {
-        var dialogo = Dialogo();
-
-        dialogo.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
-
-        _pedidosDeFechar.Should().Be(1);
-        _modulo.Invocations["reabrir"].Should().BeEmpty();
     }
 
     [Fact]
@@ -222,6 +214,47 @@ public class DialogoInterativoTests : TelaInterativa
         _modulo.Invocations["soltar"].Should().ContainSingle("só na passagem de aberto para fechado");
     }
 
+    // Cada abertura leva uma marca própria, e o soltar leva a marca de quem abriu: com dois diálogos na tela, fechar um
+    // não mexe na entrada do outro.
+    [Fact]
+    public void Soltar_leva_a_marca_da_abertura()
+    {
+        var dialogo = Dialogo();
+        dialogo.Render(p => p.Add(d => d.Aberto, false));
+        dialogo.Render(p => p.Add(d => d.Aberto, true));
+        dialogo.Render(p => p.Add(d => d.Aberto, false));
+
+        var marcas = _modulo.Invocations["abrir"].Select(i => i.Arguments[2]).ToList();
+        marcas.Should().HaveCount(2).And.OnlyHaveUniqueItems().And.AllBeOfType<string>();
+        _modulo.Invocations["soltar"].Select(i => i.Arguments[0]).Should().Equal(marcas);
+    }
+
+    // Com uma ação em curso, o módulo repõe a entrada do histórico na hora, sem esperar o .NET: dois toques rápidos no
+    // voltar não tiram a pessoa da tela. Para isso ele sabe do Ocupado desde a abertura e a cada mudança.
+    [Fact]
+    public void O_modulo_sabe_da_acao_em_curso()
+    {
+        var dialogo = Dialogo();
+        var abertura = _modulo.Invocations["abrir"].Single();
+        abertura.Arguments[3].Should().Be(false);
+
+        dialogo.Render(p => p.Add(d => d.Ocupado, true));
+        dialogo.Render(p => p.Add(d => d.Ocupado, true));
+        dialogo.Render(p => p.Add(d => d.Ocupado, false));
+
+        _modulo.Invocations["ocupar"].Select(i => (i.Arguments[0], i.Arguments[1])).Should().Equal(
+            (abertura.Arguments[2], true), (abertura.Arguments[2], false));
+    }
+
+    [Fact]
+    public void Aberto_ja_ocupado_avisa_na_abertura()
+    {
+        Dialogo(ocupado: true);
+
+        _modulo.Invocations["abrir"].Single().Arguments[3].Should().Be(true);
+        _modulo.Invocations["ocupar"].Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Descartado_aberto_tira_a_entrada_do_historico()
     {
@@ -229,7 +262,8 @@ public class DialogoInterativoTests : TelaInterativa
 
         await DisposeComponentsAsync();
 
-        _modulo.Invocations["soltar"].Should().ContainSingle();
+        _modulo.Invocations["soltar"].Should().ContainSingle()
+            .Which.Arguments[0].Should().Be(_modulo.Invocations["abrir"].Single().Arguments[2]);
     }
 
     [Fact]
