@@ -54,6 +54,12 @@ public sealed class EventoRepositorio(AppDbContext db) : IEventoRepositorio
                 .Order(StringComparer.CurrentCultureIgnoreCase)]))];
     }
 
+    public Task<IReadOnlyDictionary<TipoEvento, int>> ContarPorTipoAsync(
+        DateTime deUtc, DateTime ateUtc, Guid? visivelPara, CancellationToken ct) => throw new NotImplementedException();
+
+    public Task<ProximaAudiencia?> ProximoAsync(TipoEvento tipo, DateTime aPartirDeUtc, Guid? visivelPara, CancellationToken ct) =>
+        throw new NotImplementedException();
+
     public async Task<IReadOnlyList<SobreposicaoDeAgenda>> SobreposicoesAsync(
         Guid? excetoEventoId, IReadOnlyCollection<Guid> usuarioIds, DateTime inicioUtc, DateTime fimUtc, CancellationToken ct)
     {
