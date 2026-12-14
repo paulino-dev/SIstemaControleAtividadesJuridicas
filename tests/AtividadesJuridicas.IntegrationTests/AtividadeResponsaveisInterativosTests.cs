@@ -43,7 +43,7 @@ public class AtividadeResponsaveisInterativosTests : TelaInterativa
     ];
 
     private static AtividadeDetalhe Atividade(AcoesDaAtividade acoes, Guid revisorId, string revisorNome) => new(
-        Id, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), StatusAtividade.Direcionada, false,
+        Id, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), StatusAtividade.EmAndamento, false,
         null, null, null, null, null, null, null, TipoAutor.Usuario, "Marina Couto", revisorId, revisorNome,
         [
             new ResponsavelDetalhe(Beatriz, "Beatriz Lins", true, "Redigir a minuta com as condições discutidas na audiência.", null),

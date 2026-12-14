@@ -27,7 +27,7 @@ public sealed class Atividade : Entidade
         "Uma atividade criada a partir de uma solicitação precisa ter cliente.";
 
     private const string SoAlteraResponsaveis =
-        "Os responsáveis só podem ser alterados enquanto a atividade está criada, direcionada, em correção ou reaberta.";
+        "Os responsáveis só podem ser alterados enquanto a atividade está criada, em andamento, em correção ou reaberta.";
     private const string SoAguardandoRevisao =
         "A atividade só pode ser aprovada ou devolvida quando está feita ou corrigida.";
 
@@ -75,12 +75,12 @@ public sealed class Atividade : Entidade
     public IReadOnlyCollection<AtividadeHistoricoStatus> Historico => _historico;
 
     public bool PodeAlterarResponsaveis => Status is
-        StatusAtividade.Criada or StatusAtividade.Direcionada or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
+        StatusAtividade.Criada or StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
 
     public bool PodeTrocarRevisor => Status != StatusAtividade.Concluida;
 
     private bool AguardaPartes => Status is
-        StatusAtividade.Direcionada or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
+        StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
 
     private bool AguardaRevisao => Status is StatusAtividade.Feita or StatusAtividade.Corrigida;
 
@@ -196,7 +196,7 @@ public sealed class Atividade : Entidade
         if (alteracao.Houve) VersaoDasPartes++;
 
         if (Status == StatusAtividade.Criada && _responsaveis.Count > 0)
-            Transicionar(StatusAtividade.Direcionada, atorId, agoraUtc, null);
+            Transicionar(StatusAtividade.EmAndamento, atorId, agoraUtc, null);
         else
             AvancarSeTodosConcluiram(
                 atorId, agoraUtc,
@@ -229,7 +229,7 @@ public sealed class Atividade : Entidade
         var usuarioId = quem.UsuarioId;
         if (!AguardaPartes)
             throw new ExcecaoDeDominio(
-                "A parte só pode ser concluída enquanto a atividade está direcionada, em correção ou reaberta.");
+                "A parte só pode ser concluída enquanto a atividade está em andamento, em correção ou reaberta.");
 
         var parte = _responsaveis.FirstOrDefault(e => e.UsuarioId == usuarioId)
             ?? throw new ExcecaoDeDominio("Você não é responsável por esta atividade.");

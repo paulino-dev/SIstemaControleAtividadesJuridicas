@@ -15,7 +15,7 @@ namespace AtividadesJuridicas.IntegrationTests;
 public class AtividadesInterativosTests : TelaInterativa
 {
     private static readonly AtividadeResumo Contestacao = new(
-        Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000f1"), "Contestação — cobrança de ISS", StatusAtividade.Direcionada,
+        Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000f1"), "Contestação — cobrança de ISS", StatusAtividade.EmAndamento,
         new DateOnly(2026, 10, 6), true, "Construtora Serra Azul Ltda.", "Serra Azul × Município — ISS", "Tributário",
         ["Pedro Produção"], "Diana Diretora", 2);
 
@@ -136,7 +136,7 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.Find(Painel).HasAttribute("hidden").Should().BeFalse();
         SeletoresFocados.Should().Equal(CamposDoPainel("filtros-de-atividades"));
         CampoDoPainel(tela, "Situação").QuerySelectorAll("option").Select(o => o.TextContent).Should().Equal(
-            "Todas", "Criada", "Direcionada", "Feita", "Para correção", "Corrigida", "Concluída", "Reaberta");
+            "Todas", "Criada", "Em andamento", "Feita", "Para correção", "Corrigida", "Concluída", "Reaberta");
         CampoDoPainel(tela, "Situação").Change("Criada");
         CampoDoPainel(tela, "Revisor").Change(Diana.Id.ToString());
         tela.Find("form#filtros-de-atividades").Submit();

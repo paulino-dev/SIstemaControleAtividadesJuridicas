@@ -216,6 +216,8 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
     {
         var id = await CriarAsync("Petição inicial", _maria, descricao: "DESCRICAO-QUE-SO-A-EQUIPE-LE-7Q3");
         await DirecionarAsync(id, "DIRECIONAMENTO-INTERNO-9K2");
+        // Feita: uma situação só da equipe. ("EmAndamento" é também o nome do total do portal e não serve aqui.)
+        (await ExecutarAsync(_pedro, new ConcluirMinhaParte(id))).Sucesso.Should().BeTrue();
 
         var andamento = await AndamentoAsync(_carla);
         var json = JsonSerializer.Serialize(andamento, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -225,7 +227,7 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
         json.Should().NotContain("DIRECIONAMENTO-INTERNO-9K2");
         json.Should().NotContain("Pedro");
         json.Should().NotContain(id.ToString());
-        json.Should().NotContain("Direcionada", "o status interno não sai: só a situação simplificada");
+        json.Should().NotContain("Feita", "o status interno não sai: só a situação simplificada");
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class AtividadeTests
     private static ResponsavelInformado R(PessoaDaAtividade pessoa, string? direcionamento = null) => new(pessoa, direcionamento);
 
     /// <summary>Direcionada a Pedro e Paula, com Diana de revisora.</summary>
-    private Atividade Direcionada()
+    private Atividade EmAndamento()
     {
         var atividade = Nova();
         atividade.DefinirResponsaveis([R(_pedro, "Redigir"), R(_paula, "Juntar documentos")], _diana, T0.AddMinutes(1), _diana.UsuarioId);
@@ -37,7 +37,7 @@ public class AtividadeTests
     /// <summary>Feita: Pedro e Paula concluíram.</summary>
     private Atividade Feita()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
         atividade.ConcluirParte(_pedro, T0.AddHours(1));
         atividade.ConcluirParte(_paula, T0.AddHours(2));
         return atividade;
@@ -55,6 +55,9 @@ public class AtividadeTests
         [.. atividade.Historico.OrderBy(h => h.Ordem).Select(h => (h.StatusAnterior, h.StatusNovo))];
 
     // ---- Criação e dados ----
+
+    [Fact]
+    public void Membro_2_e_EmAndamento() => ((int)StatusAtividade.EmAndamento).Should().Be(2);
 
     [Fact]
     public void Nasce_criada_com_uma_linha_de_historico_e_sem_responsaveis()
@@ -130,7 +133,7 @@ public class AtividadeTests
         var criada = Nova(semEntrega: true);
         criada.DataEntrega.Should().BeNull();
 
-        var direcionada = Direcionada();
+        var direcionada = EmAndamento();
         var acao = () => direcionada.Alterar(Dados(semEntrega: true), VinculoDaAtividade.Avulsa);
 
         acao.Should().Throw<ExcecaoDeDominio>().WithMessage("A data de entrega é obrigatória depois que a atividade é direcionada.");
@@ -140,7 +143,7 @@ public class AtividadeTests
     [Fact]
     public void Alterar_troca_dados_e_vinculo_sem_mexer_no_status()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
         var cliente = Guid.CreateVersion7();
         var area = Guid.CreateVersion7();
 
@@ -151,7 +154,7 @@ public class AtividadeTests
         atividade.ClienteId.Should().Be(cliente);
         atividade.ProcessoId.Should().BeNull();
         atividade.AreaAtuacaoId.Should().Be(area);
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
         atividade.Historico.Should().HaveCount(2);
     }
 
@@ -362,14 +365,14 @@ public class AtividadeTests
 
         var alteracao = atividade.DefinirResponsaveis([R(_pedro, " Redigir "), R(_paula)], _diana, T0.AddMinutes(1), _diana.UsuarioId);
 
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
         atividade.RevisorId.Should().Be(_diana.UsuarioId);
         atividade.Responsaveis.Select(r => (r.UsuarioId, r.Direcionamento, r.Pendente)).Should().BeEquivalentTo(
             [(_pedro.UsuarioId, (string?)"Redigir", true), (_paula.UsuarioId, (string?)null, true)]);
         atividade.Responsaveis.Should().OnlyContain(r => r.AtividadeId == atividade.Id);
         alteracao.Adicionados.Should().BeEquivalentTo([_pedro.UsuarioId, _paula.UsuarioId]);
         alteracao.Houve.Should().BeTrue();
-        Percurso(atividade).Should().Equal((null, StatusAtividade.Criada), (StatusAtividade.Criada, StatusAtividade.Direcionada));
+        Percurso(atividade).Should().Equal((null, StatusAtividade.Criada), (StatusAtividade.Criada, StatusAtividade.EmAndamento));
         atividade.Historico.Last().UsuarioId.Should().Be(_diana.UsuarioId);
         atividade.VersaoDasPartes.Should().Be(1);
     }
@@ -417,7 +420,7 @@ public class AtividadeTests
     [Fact]
     public void Usuario_inativo_nao_entra_como_responsavel_mas_quem_ja_estava_permanece()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
         var pedroInativo = _pedro with { Ativo = false };
         var esterInativa = _ester with { Ativo = false };
 
@@ -442,7 +445,7 @@ public class AtividadeTests
     [Fact]
     public void Redefinir_responsaveis_preserva_quem_fica_e_conta_o_que_mudou()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
         atividade.ConcluirParte(_pedro, T0.AddHours(1));
         var entradaDoPedro = atividade.Responsaveis.Single(r => r.UsuarioId == _pedro.UsuarioId);
 
@@ -455,13 +458,13 @@ public class AtividadeTests
         entradaDoPedro.Direcionamento.Should().Be("Redigir e revisar");
         entradaDoPedro.Pendente.Should().BeFalse("a conclusão de quem fica é preservada");
         atividade.Responsaveis.Single(r => r.UsuarioId == _ester.UsuarioId).Pendente.Should().BeTrue();
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
     }
 
     [Fact]
     public void Atividade_direcionada_nao_fica_sem_responsavel()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
 
         var acao = () => atividade.DefinirResponsaveis([], _diana, T0, _diana.UsuarioId);
 
@@ -472,7 +475,7 @@ public class AtividadeTests
     [Fact]
     public void Remover_o_ultimo_pendente_avanca_a_atividade()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
         atividade.ConcluirParte(_pedro, T0.AddHours(1));
 
         atividade.DefinirResponsaveis([R(_pedro, "Redigir")], _diana, T0.AddHours(2), _diana.UsuarioId);
@@ -491,7 +494,7 @@ public class AtividadeTests
         var acao = () => atividade.DefinirResponsaveis([R(_pedro), R(_paula), R(_ester)], _diana, T0, _diana.UsuarioId);
 
         acao.Should().Throw<ExcecaoDeDominio>()
-            .WithMessage("Os responsáveis só podem ser alterados enquanto a atividade está criada, direcionada, em correção ou reaberta.");
+            .WithMessage("Os responsáveis só podem ser alterados enquanto a atividade está criada, em andamento, em correção ou reaberta.");
         atividade.PodeAlterarResponsaveis.Should().BeFalse();
         atividade.Responsaveis.Should().HaveCount(2);
     }
@@ -552,7 +555,7 @@ public class AtividadeTests
     [Fact]
     public void Quando_a_reavaliacao_trava_o_revisor_passa_a_ser_o_responsavel_de_diretoria()
     {
-        var atividade = Direcionada();   // revisora Diana, responsáveis Pedro e Paula
+        var atividade = EmAndamento();   // revisora Diana, responsáveis Pedro e Paula
 
         atividade.DefinirResponsaveis([R(_pedro), R(_paula), R(_davi)], null, T0, _diana.UsuarioId);
 
@@ -601,7 +604,7 @@ public class AtividadeTests
     [Fact]
     public void Trocar_revisor_exige_a_lista_atual_de_responsaveis()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
 
         var acao = () => atividade.TrocarRevisor(_davi, [_pedro]);
 
@@ -613,17 +616,17 @@ public class AtividadeTests
     [Fact]
     public void A_atividade_so_fica_feita_quando_o_ultimo_responsavel_conclui()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
 
         atividade.ConcluirParte(_pedro, T0.AddHours(1));
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
         atividade.Responsaveis.Single(r => r.UsuarioId == _pedro.UsuarioId).ConcluidoEm.Should().Be(T0.AddHours(1));
 
         atividade.ConcluirParte(_paula, T0.AddHours(2));
         atividade.Status.Should().Be(StatusAtividade.Feita);
         atividade.ConcluidaEm.Should().BeNull();
         var linha = atividade.Historico.Last();
-        linha.StatusAnterior.Should().Be(StatusAtividade.Direcionada);
+        linha.StatusAnterior.Should().Be(StatusAtividade.EmAndamento);
         linha.UsuarioId.Should().Be(_paula.UsuarioId, "a transição leva quem a provocou");
         linha.DataHora.Should().Be(T0.AddHours(2));
         atividade.VersaoDasPartes.Should().Be(3);
@@ -632,7 +635,7 @@ public class AtividadeTests
     [Fact]
     public void Quem_nao_e_responsavel_ou_ja_concluiu_nao_conclui()
     {
-        var atividade = Direcionada();
+        var atividade = EmAndamento();
         atividade.ConcluirParte(_pedro, T0.AddHours(1));
 
         var deFora = () => atividade.ConcluirParte(_ester, T0.AddHours(2));
@@ -660,7 +663,7 @@ public class AtividadeTests
         var acao = () => atividade.ConcluirParte(_pedro, T0.AddDays(1));
 
         acao.Should().Throw<ExcecaoDeDominio>()
-            .WithMessage("A parte só pode ser concluída enquanto a atividade está direcionada, em correção ou reaberta.");
+            .WithMessage("A parte só pode ser concluída enquanto a atividade está em andamento, em correção ou reaberta.");
         atividade.Status.Should().Be(status);
     }
 
@@ -676,8 +679,8 @@ public class AtividadeTests
         atividade.ConcluidaEm.Should().Be(T0.AddHours(1));
         Percurso(atividade).Should().Equal(
             (null, StatusAtividade.Criada),
-            (StatusAtividade.Criada, StatusAtividade.Direcionada),
-            (StatusAtividade.Direcionada, StatusAtividade.Feita),
+            (StatusAtividade.Criada, StatusAtividade.EmAndamento),
+            (StatusAtividade.EmAndamento, StatusAtividade.Feita),
             (StatusAtividade.Feita, StatusAtividade.Concluida));
         atividade.Historico.Select(h => h.Ordem).Should().Equal(1, 2, 3, 4);
         atividade.Historico.TakeLast(2).Should().OnlyContain(h => h.DataHora == T0.AddHours(1) && h.UsuarioId == _diana.UsuarioId);
@@ -728,14 +731,14 @@ public class AtividadeTests
 
     [Theory]
     [InlineData(StatusAtividade.Criada)]
-    [InlineData(StatusAtividade.Direcionada)]
+    [InlineData(StatusAtividade.EmAndamento)]
     [InlineData(StatusAtividade.Concluida)]
     public void Aprovar_e_devolver_so_valem_para_atividade_feita_ou_corrigida(StatusAtividade status)
     {
         var atividade = status switch
         {
             StatusAtividade.Criada => Nova(),
-            StatusAtividade.Direcionada => Direcionada(),
+            StatusAtividade.EmAndamento => EmAndamento(),
             _ => Concluida(),
         };
 
@@ -782,7 +785,7 @@ public class AtividadeTests
 
         atividade.Status.Should().Be(StatusAtividade.Concluida);
         Percurso(atividade).Select(p => p.Para).Should().Equal(
-            StatusAtividade.Criada, StatusAtividade.Direcionada, StatusAtividade.Feita, StatusAtividade.ParaCorrecao,
+            StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Feita, StatusAtividade.ParaCorrecao,
             StatusAtividade.Corrigida, StatusAtividade.ParaCorrecao, StatusAtividade.Corrigida, StatusAtividade.Concluida);
     }
 
@@ -861,14 +864,14 @@ public class AtividadeTests
 
     [Theory]
     [InlineData(StatusAtividade.Criada)]
-    [InlineData(StatusAtividade.Direcionada)]
+    [InlineData(StatusAtividade.EmAndamento)]
     [InlineData(StatusAtividade.Feita)]
     public void So_atividade_concluida_e_reaberta(StatusAtividade status)
     {
         var atividade = status switch
         {
             StatusAtividade.Criada => Nova(),
-            StatusAtividade.Direcionada => Direcionada(),
+            StatusAtividade.EmAndamento => EmAndamento(),
             _ => Feita(),
         };
 
@@ -883,7 +886,7 @@ public class AtividadeTests
     [Fact]
     public void Atrasada_e_data_de_entrega_passada_em_atividade_nao_concluida()
     {
-        var direcionada = Direcionada();   // entrega em 20/10/2026
+        var direcionada = EmAndamento();   // entrega em 20/10/2026
         var concluida = Concluida();
         var semData = Nova(semEntrega: true);
 
@@ -943,7 +946,7 @@ public class AtividadeTests
     private Atividade Em(StatusAtividade status) => status switch
     {
         StatusAtividade.Criada => Nova(),
-        StatusAtividade.Direcionada => Direcionada(),
+        StatusAtividade.EmAndamento => EmAndamento(),
         StatusAtividade.Feita => Feita(),
         StatusAtividade.ParaCorrecao => ParaCorrecao(),
         StatusAtividade.Corrigida => Corrigida(),
@@ -1009,7 +1012,7 @@ public class AtividadeTests
     [Fact]
     public void Informar_o_revisor_atual_quando_a_reavaliacao_trava_passa_o_cargo_ao_diretor_responsavel()
     {
-        var atividade = Direcionada();   // revisora Diana
+        var atividade = EmAndamento();   // revisora Diana
 
         var acao = () => atividade.DefinirResponsaveis([R(_pedro), R(_paula), R(_davi)], _diana, T0, _diana.UsuarioId);
 
@@ -1020,7 +1023,7 @@ public class AtividadeTests
     [Fact]
     public void Informar_um_terceiro_quando_a_reavaliacao_trava_continua_recusado()
     {
-        var atividade = Direcionada();   // revisora Diana
+        var atividade = EmAndamento();   // revisora Diana
         var ester = _ester with { Tipo = TipoPerfil.Diretoria };
 
         var acao = () => atividade.DefinirResponsaveis([R(_pedro), R(_paula), R(_davi)], ester, T0, _diana.UsuarioId);
@@ -1082,7 +1085,7 @@ public class AtividadeTests
     public void Horario_que_nao_e_utc_e_recusado_em_todas_as_operacoes(DateTimeKind tipo)
     {
         var agora = DateTime.SpecifyKind(T0.AddHours(5), tipo);
-        var direcionada = Direcionada();
+        var direcionada = EmAndamento();
         var feitaParaAprovar = Feita();
         var feitaParaDevolver = Feita();
         var concluida = Concluida();
@@ -1098,7 +1101,7 @@ public class AtividadeTests
         };
 
         foreach (var acao in acoes) acao.Should().Throw<ArgumentException>();
-        direcionada.Status.Should().Be(StatusAtividade.Direcionada);
+        direcionada.Status.Should().Be(StatusAtividade.EmAndamento);
         feitaParaAprovar.Status.Should().Be(StatusAtividade.Feita);
         feitaParaDevolver.Status.Should().Be(StatusAtividade.Feita);
         concluida.Status.Should().Be(StatusAtividade.Concluida);
@@ -1109,15 +1112,15 @@ public class AtividadeTests
     [Fact]
     public void Versao_das_partes_so_sobe_quando_os_responsaveis_ou_as_partes_mudam()
     {
-        var igual = Direcionada();
+        var igual = EmAndamento();
         igual.DefinirResponsaveis([R(_pedro, "Redigir"), R(_paula, "Juntar documentos")], _diana, T0, _diana.UsuarioId);
         igual.VersaoDasPartes.Should().Be(1);
 
-        var direcionamento = Direcionada();
+        var direcionamento = EmAndamento();
         direcionamento.DefinirResponsaveis([R(_pedro, "Redigir com calma"), R(_paula, "Juntar documentos")], _diana, T0, _diana.UsuarioId);
         direcionamento.VersaoDasPartes.Should().Be(2);
 
-        var remocao = Direcionada();
+        var remocao = EmAndamento();
         remocao.DefinirResponsaveis([R(_pedro, "Redigir")], _diana, T0, _diana.UsuarioId);
         remocao.VersaoDasPartes.Should().Be(2);
 
@@ -1157,7 +1160,7 @@ public class AtividadeTests
         var acao = () => atividade.ConcluirParte(_pedro, T0.AddDays(5));
 
         acao.Should().Throw<ExcecaoDeDominio>()
-            .WithMessage("A parte só pode ser concluída enquanto a atividade está direcionada, em correção ou reaberta.");
+            .WithMessage("A parte só pode ser concluída enquanto a atividade está em andamento, em correção ou reaberta.");
         atividade.Status.Should().Be(StatusAtividade.Corrigida);
     }
 
@@ -1183,7 +1186,7 @@ public class AtividadeTests
         var acao = () => atividade.DefinirResponsaveis([R(_pedro), R(_paula), R(_ester)], _diana, T0.AddDays(5), _diana.UsuarioId);
 
         acao.Should().Throw<ExcecaoDeDominio>()
-            .WithMessage("Os responsáveis só podem ser alterados enquanto a atividade está criada, direcionada, em correção ou reaberta.");
+            .WithMessage("Os responsáveis só podem ser alterados enquanto a atividade está criada, em andamento, em correção ou reaberta.");
         atividade.PodeAlterarResponsaveis.Should().BeFalse();
         atividade.Responsaveis.Should().HaveCount(2);
     }
@@ -1276,7 +1279,7 @@ public class AtividadeTests
         var atividade = Nova();
         atividade.DefinirResponsaveis([R(_diana), R(_pedro)], null, T0, _diana.UsuarioId);
         atividade.ConcluirParte(_diana, T0.AddHours(1));
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
 
         atividade.DefinirResponsaveis([R(_diana)], null, T0.AddHours(2), _diana.UsuarioId);
 
@@ -1284,7 +1287,7 @@ public class AtividadeTests
         atividade.ConcluidaEm.Should().Be(T0.AddHours(2));
         atividade.Historico.TakeLast(2).Should().OnlyContain(h => h.UsuarioId == _diana.UsuarioId && h.DataHora == T0.AddHours(2));
         Percurso(atividade).TakeLast(2).Should().Equal(
-            (StatusAtividade.Direcionada, StatusAtividade.Feita),
+            (StatusAtividade.EmAndamento, StatusAtividade.Feita),
             (StatusAtividade.Feita, StatusAtividade.Concluida));
     }
 
@@ -1410,7 +1413,7 @@ public class AtividadeTests
     {
         var carla = new PessoaDaAtividade(Guid.CreateVersion7(), TipoPerfil.Cliente, true);
         var criada = Nova();
-        var direcionada = Direcionada();
+        var direcionada = EmAndamento();
         var responsaveisAntes = direcionada.Responsaveis.Select(r => r.UsuarioId).ToArray();
         var versaoAntes = direcionada.VersaoDasPartes;
 
@@ -1423,7 +1426,7 @@ public class AtividadeTests
         criada.Status.Should().Be(StatusAtividade.Criada);
         criada.VersaoDasPartes.Should().Be(0);
         direcionada.Responsaveis.Select(r => r.UsuarioId).Should().BeEquivalentTo(responsaveisAntes);
-        direcionada.Status.Should().Be(StatusAtividade.Direcionada);
+        direcionada.Status.Should().Be(StatusAtividade.EmAndamento);
         direcionada.VersaoDasPartes.Should().Be(versaoAntes);
     }
 

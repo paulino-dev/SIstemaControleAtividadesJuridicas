@@ -104,7 +104,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         detalhe.Should().BeEquivalentTo(new
         {
             Id = id, Titulo = "Elaborar contestação", Descricao = "Prazo de 15 dias.", DataEntrega = (DateOnly?)Entrega,
-            Status = StatusAtividade.Direcionada, Atrasada = false, ClienteId = (Guid?)_maria, ClienteNome = "Maria Silva",
+            Status = StatusAtividade.EmAndamento, Atrasada = false, ClienteId = (Guid?)_maria, ClienteNome = "Maria Silva",
             ProcessoId = (Guid?)_processo, ProcessoTitulo = "Reclamação trabalhista", AreaAtuacaoId = (Guid?)_trabalhista,
             AreaNome = "Trabalhista", TipoAutor = TipoAutor.Usuario, AutorNome = "Diana Diretora",
             RevisorId = (Guid?)_diana, RevisorNome = "Diana Diretora",
@@ -117,7 +117,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         ], opcoes => opcoes.WithStrictOrdering());
         detalhe.Historico.Select(h => (h.StatusAnterior, h.StatusNovo, h.UsuarioNome)).Should().Equal(
             ((StatusAtividade?)null, StatusAtividade.Criada, "Diana Diretora"),
-            (StatusAtividade.Criada, StatusAtividade.Direcionada, "Diana Diretora"));
+            (StatusAtividade.Criada, StatusAtividade.EmAndamento, "Diana Diretora"));
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
 
         var historico = await HistoricoNoBancoAsync(id);
         historico.Select(h => h.StatusNovo).Should().Equal(
-            StatusAtividade.Criada, StatusAtividade.Direcionada, StatusAtividade.Feita, StatusAtividade.ParaCorrecao,
+            StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Feita, StatusAtividade.ParaCorrecao,
             StatusAtividade.Corrigida, StatusAtividade.Concluida, StatusAtividade.Reaberta);
         historico.Select(h => h.Motivo).Should().Equal(
             null, null, null, "Faltou a procuração", null, null, "Cliente pediu ajuste");
@@ -172,7 +172,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         await ConcluirAsync(_pedro, id);
 
         var depois = await AtividadeNoBancoAsync(id);
-        depois.Status.Should().Be(StatusAtividade.Direcionada);
+        depois.Status.Should().Be(StatusAtividade.EmAndamento);
         depois.AtualizadoEm.Should().NotBeNull();
         depois.AtualizadoPor.Should().Be(_pedro);
         depois.VersaoDasPartes.Should().BeGreaterThan(antes.VersaoDasPartes);
@@ -199,14 +199,14 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
             return 0;
         });
 
-        (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.Direcionada);
+        (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.EmAndamento);
 
         // A conclusão de Pedro, refeita pelo caso de uso, passa e fecha a rodada.
         (await ExecutarAsync(_pedro, new ConcluirMinhaParte(id))).Sucesso.Should().BeTrue();
         (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.Feita);
         (await ResponsaveisNoBancoAsync(id)).Should().OnlyContain(r => r.ConcluidoEm != null);
         (await HistoricoNoBancoAsync(id)).Select(h => h.StatusNovo).Should().Equal(
-            StatusAtividade.Criada, StatusAtividade.Direcionada, StatusAtividade.Feita);
+            StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Feita);
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         (await IdsAsync(new ListarAtividades(Busca: "contestacao"))).Should().Equal(atrasada);
         (await IdsAsync(new ListarAtividades(ClienteId: _maria))).Should().Equal(datadas[0]);
         (await IdsAsync(new ListarAtividades(ProcessoId: _processo))).Should().Equal(datadas[0]);
-        (await IdsAsync(new ListarAtividades(Status: StatusAtividade.Direcionada))).Should().Equal(datadas[1]);
+        (await IdsAsync(new ListarAtividades(Status: StatusAtividade.EmAndamento))).Should().Equal(datadas[1]);
         (await IdsAsync(new ListarAtividades(ResponsavelId: _pedro))).Should().Equal(datadas[1]);
         (await ExecutarAsync(_diana, new ListarAtividades(Status: StatusAtividade.Criada))).Valor!.Total.Should().Be(21);
 
@@ -364,6 +364,25 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         var erro = await apagar.Should().ThrowAsync<Exception>();
         PostgresDe(erro.Which).SqlState.Should().Be(PostgresErrorCodes.ForeignKeyViolation);
         (await ExecutarAsync(_diana, new ObterAtividade(id))).Sucesso.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Linha_gravada_com_status_2_e_lida_como_EmAndamento()
+    {
+        // O valor gravado de "Direcionada" continua 2: as linhas de antes da mudança de nome são lidas como EmAndamento.
+        var id = await CriarAsync();
+        await EmEscopoAsync(null, async sp =>
+        {
+            var db = sp.GetRequiredService<AppDbContext>().Database;
+            await db.ExecuteSqlInterpolatedAsync($"UPDATE atividades SET status = 2 WHERE id = {id}");
+            await db.ExecuteSqlInterpolatedAsync(
+                $"UPDATE atividades_historico_status SET status_novo = 2 WHERE atividade_id = {id}");
+            return 0;
+        });
+
+        (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.EmAndamento);
+        var detalhe = (await ExecutarAsync(_diana, new ObterAtividade(id))).Valor!;
+        detalhe.Historico.Single().StatusNovo.Should().Be(StatusAtividade.EmAndamento);
     }
 
     [Fact]
@@ -618,7 +637,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
 
         var daDiretoria = (await ExecutarAsync(_diana, new ListarAtividades())).Valor!;
         var daDiretoriaFiltrada = (await ExecutarAsync(_diana, new ListarAtividades(
-            Status: StatusAtividade.Direcionada, ResponsavelId: _ester, SomenteAtrasadas: true, Busca: "Ester"))).Valor!;
+            Status: StatusAtividade.EmAndamento, ResponsavelId: _ester, SomenteAtrasadas: true, Busca: "Ester"))).Valor!;
         var doPedro = (await ExecutarAsync(_pedro, new ListarAtividades())).Valor!;
         var doPedroFiltrada = (await ExecutarAsync(_pedro, new ListarAtividades(Status: StatusAtividade.Criada, ResponsavelId: _ester))).Valor!;
         var daPaula = (await ExecutarAsync(_paula, new ListarAtividades())).Valor!;

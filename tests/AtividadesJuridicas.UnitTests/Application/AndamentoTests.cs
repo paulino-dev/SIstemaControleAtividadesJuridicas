@@ -69,7 +69,7 @@ public class AndamentoTests
 
     [Theory]
     [InlineData(StatusAtividade.Criada, SituacaoDoAndamento.EmAndamento)]
-    [InlineData(StatusAtividade.Direcionada, SituacaoDoAndamento.EmAndamento)]
+    [InlineData(StatusAtividade.EmAndamento, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.Feita, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.ParaCorrecao, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.Corrigida, SituacaoDoAndamento.EmAndamento)]

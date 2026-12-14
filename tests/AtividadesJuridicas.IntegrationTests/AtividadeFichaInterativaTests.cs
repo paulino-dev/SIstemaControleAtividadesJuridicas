@@ -115,8 +115,8 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Combinar(Detalhe(StatusAtividade.ParaCorrecao, historico:
         [
             new(null, StatusAtividade.Criada, null, new DateTime(2026, 10, 1, 13, 2, 0, DateTimeKind.Utc), null),
-            new(StatusAtividade.Criada, StatusAtividade.Direcionada, "Marina Couto", new DateTime(2026, 10, 1, 13, 20, 0, DateTimeKind.Utc), null),
-            new(StatusAtividade.Direcionada, StatusAtividade.Feita, "Otávio Brandão", new DateTime(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.Criada, StatusAtividade.EmAndamento, "Marina Couto", new DateTime(2026, 10, 1, 13, 20, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.EmAndamento, StatusAtividade.Feita, "Otávio Brandão", new DateTime(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc), null),
             new(StatusAtividade.Feita, StatusAtividade.ParaCorrecao, "Marina Couto", new DateTime(2026, 10, 8, 14, 0, 0, DateTimeKind.Utc),
                 "Conferir os valores da cláusula terceira."),
         ]));
@@ -125,7 +125,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
         // O desktop vem antes na marcação; o tablet e o mobile repetem o mesmo painel.
         ficha.FindAll(".aj-so-desktop .aj-historico__mudanca").Select(e => e.TextContent).Should()
-            .Equal("Criada", "Criada → Direcionada", "Direcionada → Feita", "Feita → Para correção");
+            .Equal("Criada", "Criada → Em andamento", "Em andamento → Feita", "Feita → Para correção");
         ficha.FindAll(".aj-so-desktop .aj-historico__autor").Select(e => e.TextContent).Should()
             .Equal("Sistema · 01/10/2026 10:02", "Marina Couto · 01/10/2026 10:20", "Otávio Brandão · 08/10/2026 09:15",
                 "Marina Couto · 08/10/2026 11:00");
@@ -134,7 +134,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
             .Equal(null, null, null, "Conferir os valores da cláusula terceira.");
         ficha.FindAll(".aj-so-desktop .aj-historico__ponto").Select(p => p.ClassName).Should().Equal(
             "aj-historico__ponto",
-            "aj-historico__ponto aj-historico__ponto--direcionada",
+            "aj-historico__ponto aj-historico__ponto--andamento",
             "aj-historico__ponto aj-historico__ponto--feita",
             "aj-historico__ponto aj-historico__ponto--correcao aj-historico__ponto--atual");
         ficha.FindAll(".aj-so-desktop .aj-historico__linha").Should().HaveCount(3);
@@ -316,7 +316,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Despachante
             .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => Resultado<AtividadeDetalhe>.Ok(concluida
                 ? Detalhe(StatusAtividade.Feita)
-                : Detalhe(StatusAtividade.Direcionada, Acoes(concluir: true))))
+                : Detalhe(StatusAtividade.EmAndamento, Acoes(concluir: true))))
             .Responde<ConcluirMinhaParte, Resultado>(_ =>
             {
                 concluida = true;
@@ -493,7 +493,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     public void Clique_duplo_em_concluir_minha_parte_envia_uma_vez()
     {
         var resposta = new TaskCompletionSource<Resultado>();
-        Combinar(Detalhe(StatusAtividade.Direcionada, Acoes(concluir: true)), ator: AtorDaProducao);
+        Combinar(Detalhe(StatusAtividade.EmAndamento, Acoes(concluir: true)), ator: AtorDaProducao);
         Despachante.RespondeDepois<ConcluirMinhaParte, Resultado>(resposta.Task);
         var ficha = Ficha();
         Clicar(ficha, NaFaixa, "Concluir minha parte");
@@ -701,7 +701,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     [Fact]
     public void Concluir_minha_parte_leva_o_foco_ao_aviso_de_resultado()
     {
-        Combinar(Detalhe(StatusAtividade.Direcionada, Acoes(concluir: true)), ator: AtorDaProducao);
+        Combinar(Detalhe(StatusAtividade.EmAndamento, Acoes(concluir: true)), ator: AtorDaProducao);
         Despachante.Responde<ConcluirMinhaParte, Resultado>(Resultado.Ok());
         var ficha = Ficha();
         Clicar(ficha, NaFaixa, "Concluir minha parte");

@@ -212,7 +212,7 @@ public class AtividadesTests
 
         resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
         var atividade = NoRepositorio(id);
-        atividade.Status.Should().Be(StatusAtividade.Direcionada);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
         atividade.RevisorId.Should().Be(Diana.Id);
         var evento = _c.Auditoria.Eventos.Should().ContainSingle().Subject;
         evento.Evento.Should().Be(EventosDeAtividade.ResponsaveisAlterados);
@@ -291,7 +291,7 @@ public class AtividadesTests
         atividade.Status.Should().Be(StatusAtividade.Concluida);
         atividade.ConcluidaEm.Should().Be(_c.Relogio.AgoraUtc);
         atividade.Historico.Select(h => h.StatusNovo).Should().Equal(
-            StatusAtividade.Criada, StatusAtividade.Direcionada, StatusAtividade.Feita, StatusAtividade.Concluida);
+            StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Feita, StatusAtividade.Concluida);
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public class AtividadesTests
         var atual = await manipulador.ManipularAsync(new DefinirResponsaveisDaAtividade(id, pedido, Diana.Id, 0u), default);
 
         atual.Sucesso.Should().BeTrue(atual.Mensagem);
-        NoRepositorio(id).Status.Should().Be(StatusAtividade.Direcionada);
+        NoRepositorio(id).Status.Should().Be(StatusAtividade.EmAndamento);
     }
 
     [Fact]
@@ -594,7 +594,7 @@ public class AtividadesTests
         detalhe.Should().BeEquivalentTo(new
         {
             Id = id, Titulo = "Elaborar contestação", Descricao = "Prazo de 15 dias.", DataEntrega = (DateOnly?)Entrega,
-            Status = StatusAtividade.Direcionada, Atrasada = false, ClienteNome = "Maria Silva",
+            Status = StatusAtividade.EmAndamento, Atrasada = false, ClienteNome = "Maria Silva",
             ProcessoTitulo = "Reclamação trabalhista", AreaNome = "Trabalhista", TipoAutor = TipoAutor.Usuario,
             AutorNome = "Diana Diretora", RevisorNome = "Diana Diretora",
         });
@@ -604,7 +604,7 @@ public class AtividadesTests
             new ResponsavelDetalhe(_pedro.Id, "Pedro", true, "Redigir", null),
         ], opcoes => opcoes.WithStrictOrdering());
         detalhe.Historico.Select(h => (h.StatusNovo, h.UsuarioNome)).Should().Equal(
-            (StatusAtividade.Criada, "Diana Diretora"), (StatusAtividade.Direcionada, "Diana Diretora"));
+            (StatusAtividade.Criada, "Diana Diretora"), (StatusAtividade.EmAndamento, "Diana Diretora"));
         detalhe.Acoes.Should().Be(new AcoesDaAtividade(
             Editar: true, DefinirResponsaveis: true, TrocarRevisor: true, ConcluirMinhaParte: false,
             AprovarOuDevolver: false, Reabrir: false, Excluir: true));
@@ -781,7 +781,7 @@ public class AtividadesTests
 
         var daDiretoria = (await Listar(Diana)).Valor!;
         var filtrada = (await Listar(Diana, new ListarAtividades(
-            Status: StatusAtividade.Direcionada, ResponsavelId: _ester.Id, RevisorId: Diana.Id, Busca: "Ester"))).Valor!;
+            Status: StatusAtividade.EmAndamento, ResponsavelId: _ester.Id, RevisorId: Diana.Id, Busca: "Ester"))).Valor!;
         var soAtrasadasDoDavi = (await Listar(Diana, new ListarAtividades(SomenteAtrasadas: true, RevisorId: _davi.Id))).Valor!;
         var doPedro = (await Listar(_pedro, new ListarAtividades(ResponsavelId: _ester.Id))).Valor!;
         var daEsterSo = (await Listar(_ester)).Valor!;

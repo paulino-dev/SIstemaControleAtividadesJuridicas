@@ -86,7 +86,7 @@ public sealed class ObterAtividadeManipulador(
             DefinirResponsaveis: ator.EhDiretoria && atividade.PodeAlterarResponsaveis,
             TrocarRevisor: ator.EhDiretoria && atividade.PodeTrocarRevisor,
             ConcluirMinhaParte: parteAberta && atividade.Status is
-                StatusAtividade.Direcionada or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta,
+                StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta,
             AprovarOuDevolver: ator.EhDiretoria && atividade.RevisorId == ator.Id && atividade.Status is
                 StatusAtividade.Feita or StatusAtividade.Corrigida,
             Reabrir: ator.EhDiretoria && atividade.Status == StatusAtividade.Concluida,

@@ -99,11 +99,11 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
             .And.Contain("<span class=\"aj-responsavel__direcionamento\">Conferir os cálculos das verbas rescisórias.</span>");
         // Histórico em linha do tempo, na ordem do servidor: o primeiro registro só com a situação nova; o último cheio e sem traço.
         Grupos(desktop, "<span class=\"aj-historico__mudanca\">([^<]+)</span>")
-            .Should().Equal("Criada", "Criada → Direcionada", "Direcionada → Feita");
+            .Should().Equal("Criada", "Criada → Em andamento", "Em andamento → Feita");
         Grupos(desktop, "<span class=\"aj-historico__autor\">([^<]+) · \\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}</span>")
             .Should().Equal("Diana Diretora", "Diana Diretora", "Pedro Produção");
         desktop.Should().Contain("<span class=\"aj-historico__ponto\"></span><span class=\"aj-historico__linha\"></span>")
-            .And.Contain("<span class=\"aj-historico__ponto aj-historico__ponto--direcionada\"></span><span class=\"aj-historico__linha\"></span>")
+            .And.Contain("<span class=\"aj-historico__ponto aj-historico__ponto--andamento\"></span><span class=\"aj-historico__linha\"></span>")
             .And.Contain("<span class=\"aj-historico__ponto aj-historico__ponto--feita aj-historico__ponto--atual\"></span></div>");
 
         // Tablet e mobile: a grade Descrição | Dados (sem Entrega e sem Área), e as datas curtas dos responsáveis.

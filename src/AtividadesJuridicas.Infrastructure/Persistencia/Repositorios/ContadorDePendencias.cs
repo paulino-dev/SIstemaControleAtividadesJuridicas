@@ -12,7 +12,7 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Repositorios;
 public sealed class ContadorDePendencias(AppDbContext db) : IPendenciasDoUsuario
 {
     private static readonly StatusAtividade[] StatusQueAguardamPartes =
-        [StatusAtividade.Direcionada, StatusAtividade.ParaCorrecao, StatusAtividade.Reaberta];
+        [StatusAtividade.EmAndamento, StatusAtividade.ParaCorrecao, StatusAtividade.Reaberta];
 
     public async Task<PendenciasDoUsuario> ContarAsync(
         Guid usuarioId, DateTime agoraUtc, CancellationToken ct)

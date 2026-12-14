@@ -149,7 +149,7 @@ public class ComentariosTests
             .ManipularAsync(new AprovarAtividade(id), default)).Sucesso.Should().BeTrue();
         await ComentaAsync(); // Concluida
 
-        vistos.Should().Equal(StatusAtividade.Direcionada, StatusAtividade.Feita, StatusAtividade.Concluida);
+        vistos.Should().Equal(StatusAtividade.EmAndamento, StatusAtividade.Feita, StatusAtividade.Concluida);
         _c.Comentarios.Itens.Should().HaveCount(3);
     }
 

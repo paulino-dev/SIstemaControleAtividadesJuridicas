@@ -56,7 +56,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/atividades"));
 
         html.Should().Contain("Atividades").And.Contain("Elaborar contestação").And.Contain("Recurso interno")
-            .And.Contain("Direcionada").And.Contain("Criada").And.Contain("Atrasada").And.Contain("15/01/2020")
+            .And.Contain("Em andamento").And.Contain("Criada").And.Contain("Atrasada").And.Contain("15/01/2020")
             .And.Contain("Pedro Produção");
         // O cabeçalho conta o escopo da Diretoria (o escritório inteiro), com as atrasadas à parte, e traz a ação.
         html.Should().MatchRegex("<p class=\"aj-subtitulo\">2 atividades\\s*·\\s*<strong class=\"aj-subtitulo__alerta\">1 atrasada</strong></p>")
@@ -74,7 +74,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
             .And.Contain("<thead><tr><th scope=\"col\">Título</th><th scope=\"col\">Situação</th><th scope=\"col\">Entrega</th><th scope=\"col\">Complexidade</th><th scope=\"col\">Cliente</th><th scope=\"col\">Processo</th><th scope=\"col\">Responsáveis</th><th scope=\"col\">Revisor</th><th scope=\"col\"><span class=\"aj-so-leitor\">Ações</span></th></tr></thead>")
             .And.MatchRegex(
                 "(?s)<td class=\"aj-tabela__principal\">Elaborar contestação</td>\\s*" +
-                "<td>\\s*<div class=\"aj-etiquetas\">\\s*<span class=\"aj-etiqueta aj-etiqueta--direcionada\">Direcionada</span>\\s*" +
+                "<td>\\s*<div class=\"aj-etiquetas\">\\s*<span class=\"aj-etiqueta aj-etiqueta--andamento\">Em andamento</span>\\s*" +
                 "<span class=\"aj-etiqueta aj-etiqueta--atrasada\"><svg[^>]*>.*?</svg>Atrasada</span>\\s*</div>\\s*</td>\\s*" +
                 "<td class=\"aj-tabela__data aj-tabela__data--atrasada\">15/01/2020</td>\\s*<td>2</td>\\s*" +
                 "<td class=\"aj-tabela__vazia\">—</td>\\s*<td class=\"aj-tabela__vazia\">—</td>\\s*" +
@@ -100,7 +100,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
                 "(?s)<div class=\"aj-chips\" role=\"group\" aria-label=\"Filtrar por situação\">\\s*" +
                 "<button type=\"button\" class=\"aj-chip\" aria-pressed=\"true\"[^>]*>Todas · 2</button>\\s*" +
                 "<button type=\"button\" class=\"aj-chip aj-chip--alerta\" aria-pressed=\"false\"[^>]*>Atrasadas · 1</button>\\s*" +
-                "<button type=\"button\" class=\"aj-chip\" aria-pressed=\"false\"[^>]*>Direcionadas</button>\\s*" +
+                "<button type=\"button\" class=\"aj-chip\" aria-pressed=\"false\"[^>]*>Em andamento</button>\\s*" +
                 "<button[^>]*>Feitas</button>\\s*<button[^>]*>Para correção</button>\\s*<button[^>]*>Corrigidas</button>\\s*<button[^>]*>Concluídas</button>\\s*</div>")
             .And.Contain("Página 1 de 1 · 2 atividades");
 
@@ -114,7 +114,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         cartoes.Should().MatchRegex(
             $"(?s)<a href=\"/atividades/{_contestacao}\" class=\"aj-cartao aj-cartao--atividade\">\\s*" +
             "<span class=\"aj-cartao__topo\">\\s*<span class=\"aj-cartao__etiquetas\">\\s*" +
-            "<span class=\"aj-etiqueta aj-etiqueta--direcionada\">Direcionada</span>\\s*" +
+            "<span class=\"aj-etiqueta aj-etiqueta--andamento\">Em andamento</span>\\s*" +
             "<span class=\"aj-etiqueta aj-etiqueta--atrasada aj-etiqueta--com-ponto\">Atrasada</span>\\s*</span>\\s*" +
             "<span class=\"aj-so-mobile\"><svg class=\"aj-cartao__seta\"[^>]*>.*?</svg></span>\\s*</span>\\s*" +
             "<span class=\"aj-cartao__titulo\">Elaborar contestação</span>\\s*" +
@@ -138,6 +138,16 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
             .And.MatchRegex("(?s)<div class=\"aj-chips aj-chips--barra\" role=\"group\" aria-label=\"Filtrar por situação\">.*?>Todas · 2</button>.*?>Atrasadas · 1</button>.*?>Concluídas</button>\\s*</div>");
         // O mobile não tem o chip "Corrigidas" (o quadro).
         barra.Should().NotContain("Corrigidas");
+    }
+
+    [Fact]
+    public async Task Lista_nao_mostra_Direcionada()
+    {
+        var cliente = await _app.ClienteAutenticadoAsync();
+
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/atividades"));
+
+        html.Should().Contain("Em andamento").And.NotContain("Direcionada").And.NotContain("direcionada\"");
     }
 
     [Fact]

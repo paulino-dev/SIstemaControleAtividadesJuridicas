@@ -641,7 +641,7 @@ public class RotulosDeAtividadeTests
 {
     [Theory]
     [InlineData(StatusAtividade.Criada, "Criadas")]
-    [InlineData(StatusAtividade.Direcionada, "Direcionadas")]
+    [InlineData(StatusAtividade.EmAndamento, "Direcionadas")]
     [InlineData(StatusAtividade.Feita, "Feitas")]
     [InlineData(StatusAtividade.ParaCorrecao, "Para correção")]
     [InlineData(StatusAtividade.Corrigida, "Corrigidas")]
@@ -750,7 +750,7 @@ public class TextosDeAtividadeTests
     public void Mudanca_do_primeiro_registro_e_so_a_situacao()
     {
         TextosDeAtividade.Mudanca(null, StatusAtividade.Criada).Should().Be("Criada");
-        TextosDeAtividade.Mudanca(StatusAtividade.Criada, StatusAtividade.Direcionada).Should().Be("Criada → Direcionada");
+        TextosDeAtividade.Mudanca(StatusAtividade.Criada, StatusAtividade.EmAndamento).Should().Be("Criada → Em andamento");
         TextosDeAtividade.Mudanca(StatusAtividade.Feita, StatusAtividade.ParaCorrecao).Should().Be("Feita → Para correção");
     }
 
