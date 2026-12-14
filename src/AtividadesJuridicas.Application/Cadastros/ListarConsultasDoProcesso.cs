@@ -24,7 +24,7 @@ public sealed class ListarConsultasDoProcessoManipulador(
         if (await contexto.ObterAsync(ct) is not { EhInterno: true } ator)
             return Resultado<ConsultasDoProcesso>.Falha(TipoErro.AcessoNegado, "Acesso negado.");
 
-        if (await processos.ObterPorIdAsync(requisicao.ProcessoId, ct) is null)
+        if (!await processos.ExisteAsync(requisicao.ProcessoId, ct))
             return Resultado<ConsultasDoProcesso>.Falha(TipoErro.NaoEncontrado, "Processo não encontrado.");
 
         var lista = await consultas.ListarDoProcessoAsync(

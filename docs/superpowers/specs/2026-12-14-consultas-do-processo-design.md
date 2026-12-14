@@ -546,6 +546,11 @@ acrescentar "consultas processuais".
   `Conflito`, com a mesma mensagem.
 - **Conflito com a consulta fora das 10 mais recentes.** Se a releitura do conflito não traz a consulta (ela saiu das
   10 mais recentes), o painel passa a mostrar todas, para a versão vigente aparecer acima do formulário.
+- **Conflito com falha na releitura.** A lista anterior continua à vista, com o formulário e o texto digitado, e o
+  aviso diz "Esta consulta foi corrigida por outra pessoa. Confira a versão atual. Não foi possível carregar a versão
+  atual.". No conflito bem-sucedido, as versões abertas da consulta também são relidas.
+- **Existência do processo.** Registrar e listar conferem só que o processo existe (`IProcessoRepositorio.ExisteAsync`),
+  sem carregar o agregado.
 - **Ficha.** A ficha do processo passou a usar `aj-lado-a-lado--painel-primeiro`, como a da atividade: Dados e
   Situação vêm primeiro na marcação e o CSS os leva para a direita no desktop.
 - **Design system.** Peças novas em `componentes.css`, ainda fora do `bundle.css` do artifact: o balão da consulta

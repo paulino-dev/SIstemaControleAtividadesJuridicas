@@ -271,8 +271,16 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
     /// <summary>As consultas do cenário: dão a última consulta e o filtro dos sem consulta recente.</summary>
     public ProcessoConsultaRepositorioFalso? Consultas { get; set; }
 
-    public Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
-        Task.FromResult(Itens.FirstOrDefault(p => p.Id == id));
+    /// <summary>Quantas vezes o agregado foi carregado (<see cref="ObterPorIdAsync"/>).</summary>
+    public int Carregamentos { get; private set; }
+
+    public Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct)
+    {
+        Carregamentos++;
+        return Task.FromResult(Itens.FirstOrDefault(p => p.Id == id));
+    }
+
+    public Task<bool> ExisteAsync(Guid id, CancellationToken ct) => Task.FromResult(Itens.Any(p => p.Id == id));
 
     public Task<bool> ExisteNumeroCnjAsync(NumeroCnj numero, Guid? excetoId, CancellationToken ct) =>
         Task.FromResult(Itens.Any(p => p.NumeroCnj == numero && p.Id != excetoId));

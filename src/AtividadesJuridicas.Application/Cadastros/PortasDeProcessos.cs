@@ -20,6 +20,9 @@ public interface IProcessoRepositorio
     /// <summary>O processo com os seus vínculos de cliente.</summary>
     Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Se o processo existe (e não foi excluído), sem carregar o agregado.</summary>
+    Task<bool> ExisteAsync(Guid id, CancellationToken ct);
+
     Task<bool> ExisteNumeroCnjAsync(NumeroCnj numero, Guid? excetoId, CancellationToken ct);
 
     /// <summary>

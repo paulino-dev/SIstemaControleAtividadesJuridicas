@@ -23,7 +23,7 @@ public sealed class RegistrarConsultaDoProcessoManipulador(
         if (await contexto.ObterAsync(ct) is not { EhInterno: true } ator)
             return Resultado<Guid>.Falha(TipoErro.AcessoNegado, "Acesso negado.");
 
-        if (await processos.ObterPorIdAsync(requisicao.ProcessoId, ct) is null)
+        if (!await processos.ExisteAsync(requisicao.ProcessoId, ct))
             return Resultado<Guid>.Falha(TipoErro.NaoEncontrado, "Processo não encontrado.");
 
         if (requisicao.ConsultadaEm.Kind != DateTimeKind.Utc)

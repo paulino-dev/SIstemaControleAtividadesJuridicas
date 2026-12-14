@@ -384,6 +384,49 @@ public class ConsultasDoProcessoInterativasTests : TelaInterativa
         Consultas(painel)[0].QuerySelector(".aj-comentario__texto")!.TextContent.Should().Be("Minha correção.");
     }
 
+    // A releitura do conflito falhou: o formulário (com o texto digitado) continua à vista, com como sair dele.
+    [Fact]
+    public void Conflito_com_falha_na_releitura_mantem_o_formulario_a_vista()
+    {
+        var chamadas = 0;
+        Despachante.Responde<ListarConsultasDoProcesso, Resultado<ListaDeConsultas>>(_ => ++chamadas == 1
+            ? Resultado<ListaDeConsultas>.Ok(new ListaDeConsultas([.. _noServidor], _noServidor.Count))
+            : Resultado<ListaDeConsultas>.Falha(TipoErro.Validacao, "Falhou."));
+        var painel = Painel();
+        BotaoEm(Consultas(painel)[0], "Corrigir").Click();
+        Campo(painel, "andamento").Input("Minha correção.");
+        _noServidor[0] = DaAna with { Texto = "Texto do colega.", NumeroDaVersao = 2 };
+
+        Botao(painel, "Salvar correção").Click();
+
+        painel.WaitForAssertion(() => painel.Markup.Should().Contain("Esta consulta foi corrigida por outra pessoa"));
+        Valor(Campo(painel, "andamento")).Should().Be("Minha correção.");
+        Botao(painel, "Cancelar").Click();
+        painel.FindAll(".aj-consulta__formulario").Should().BeEmpty();
+        Botao(painel, "Registrar consulta").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    // No conflito, a correção do colega virou versão anterior: as versões abertas daquela consulta são relidas.
+    [Fact]
+    public void Versoes_abertas_sao_relidas_no_conflito()
+    {
+        _noServidor[1] = DaCarla with { PodeCorrigir = true };
+        var painel = Painel();
+        BotaoEm(ConsultaComTexto(painel, "Sem movimentação nova."), "Ver versões anteriores (2)").Click();
+        painel.WaitForAssertion(() => painel.FindAll(".aj-consulta__versoes > li").Should().HaveCount(2));
+        BotaoEm(ConsultaComTexto(painel, "Sem movimentação nova."), "Corrigir").Click();
+        Campo(painel, "andamento").Input("Minha correção.");
+        // Outra pessoa corrige antes: a versão 3 vira anterior.
+        _versoes[DaCarla.Id].Insert(0, new VersaoDaConsultaDetalhe(3, DaCarla.ConsultadaEm, null, DaCarla.Texto,
+            DaCarla.VersaoEscritaPorNome, DaCarla.VersaoEscritaEm));
+        _noServidor[1] = _noServidor[1] with { Texto = "Texto do colega.", NumeroDaVersao = 4 };
+
+        Botao(painel, "Salvar correção").Click();
+
+        painel.WaitForAssertion(() => painel.FindAll(".aj-consulta__versoes > li").Should().HaveCount(3));
+        Valor(Campo(painel, "andamento")).Should().Be("Minha correção.");
+    }
+
     [Fact]
     public void Descartar_minha_correcao_fecha_o_formulario()
     {

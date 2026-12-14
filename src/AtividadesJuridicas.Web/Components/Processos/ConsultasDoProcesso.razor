@@ -349,10 +349,14 @@
 
     /// <summary>
     /// Outra pessoa corrigiu antes: relê a lista e mostra a versão vigente acima do formulário, que fica com o que a
-    /// pessoa digitou. Se a consulta saiu das 10 mais recentes, a lista passa a mostrar todas para que ela apareça.
+    /// pessoa digitou. Se a consulta saiu das 10 mais recentes, a lista passa a mostrar todas para que ela apareça. As
+    /// versões abertas dela são relidas: a correção do colega virou uma versão anterior.
     /// </summary>
     private async Task ConflitoAsync(FormularioDaConsulta form, Guid consultaId, string? mensagem)
     {
+        var (anteriores, totalAnterior, todasAntes) = (_consultas, _total, _todas);
+        var conflito = mensagem ?? ConsultasDoProcessoOpcoes.Alterada;
+
         var atualizada = await CarregarAsync();
         if (_naoEncontrado || _acessoEncerrado) return;
 
@@ -363,8 +367,19 @@
             if (_naoEncontrado || _acessoEncerrado) return;
         }
 
-        if (atualizada) form.AtualNoConflito = _consultas.FirstOrDefault(c => c.Id == consultaId);
-        Avisar(mensagem ?? ConsultasDoProcessoOpcoes.Alterada, TipoDeAviso.Atencao);
+        if (!atualizada)
+        {
+            // A releitura falhou: a lista anterior fica, para o formulário com o texto digitado continuar à vista.
+            (_consultas, _total, _todas, _erroDaLista) = (anteriores, totalAnterior, todasAntes, null);
+            Avisar($"{conflito} Não foi possível carregar a versão atual.", TipoDeAviso.Atencao);
+            return;
+        }
+
+        form.AtualNoConflito = _consultas.FirstOrDefault(c => c.Id == consultaId);
+        if (_versoes.ContainsKey(consultaId)) await CarregarVersoesAsync(consultaId);
+        if (_acessoEncerrado) return;
+
+        Avisar(conflito, TipoDeAviso.Atencao);
     }
 
     private async Task AlternarVersoesAsync(Guid consultaId)

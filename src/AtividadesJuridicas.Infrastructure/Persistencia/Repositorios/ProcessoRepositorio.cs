@@ -10,6 +10,9 @@ public sealed class ProcessoRepositorio(AppDbContext db) : IProcessoRepositorio
     public Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
         db.Processos.Include(p => p.Clientes).FirstOrDefaultAsync(p => p.Id == id, ct);
 
+    public Task<bool> ExisteAsync(Guid id, CancellationToken ct) =>
+        db.Processos.AnyAsync(p => p.Id == id, ct);
+
     public Task<bool> ExisteNumeroCnjAsync(NumeroCnj numero, Guid? excetoId, CancellationToken ct) =>
         db.Processos.AnyAsync(p => p.NumeroCnj == numero && p.Id != excetoId, ct);
 

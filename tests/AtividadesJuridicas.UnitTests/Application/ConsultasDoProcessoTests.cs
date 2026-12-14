@@ -58,6 +58,16 @@ public class ConsultasDoProcessoTests
         return registrada.Valor;
     }
 
+    // Restrição do plano: registrar e listar só conferem que o processo existe; o agregado não é carregado.
+    [Fact]
+    public async Task Registrar_e_listar_nao_carregam_o_processo()
+    {
+        await RegistradaPor(_pedro);
+        (await Listar(_pedro)).Sucesso.Should().BeTrue();
+
+        _c.Processos.Carregamentos.Should().Be(0);
+    }
+
     [Fact]
     public async Task Diretoria_e_Producao_registram()
     {
