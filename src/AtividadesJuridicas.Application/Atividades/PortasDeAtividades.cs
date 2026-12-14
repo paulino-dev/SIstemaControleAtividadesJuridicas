@@ -82,13 +82,21 @@ public sealed record ProdutividadeDoProdutor(
     public int Total => Grupos.Sum(g => g.Total);
 }
 
-/// <summary>A situação que o cliente enxerga: os sete status internos se resumem a duas.</summary>
-public enum SituacaoDoAndamento { EmAndamento = 1, Concluida = 2 }
+/// <summary>
+/// A situação que o cliente enxerga: os nove status internos se resumem a três. <see cref="EmAndamento"/> agrupa as
+/// não encerradas (Criada, EmAndamento, Feita, ParaCorrecao, Corrigida, Reaberta e Suspensa); não é a situação
+/// <see cref="StatusAtividade.EmAndamento"/> da equipe.
+/// </summary>
+public enum SituacaoDoAndamento { EmAndamento = 1, Concluida = 2, Cancelada = 3 }
 
 public static class Andamento
 {
-    public static SituacaoDoAndamento SituacaoDe(StatusAtividade status) =>
-        status == StatusAtividade.Concluida ? SituacaoDoAndamento.Concluida : SituacaoDoAndamento.EmAndamento;
+    public static SituacaoDoAndamento SituacaoDe(StatusAtividade status) => status switch
+    {
+        StatusAtividade.Concluida => SituacaoDoAndamento.Concluida,
+        StatusAtividade.Cancelada => SituacaoDoAndamento.Cancelada,
+        _ => SituacaoDoAndamento.EmAndamento,
+    };
 }
 
 /// <summary>
@@ -99,8 +107,12 @@ public static class Andamento
 public sealed record AtividadeDoAndamento(
     string Titulo, string? AreaNome, string? Processo, SituacaoDoAndamento Situacao, DateTime? ConcluidaEm);
 
-/// <summary><paramref name="EmAndamento"/> e <paramref name="Concluidas"/>: todas as atividades do cliente, qualquer que seja o filtro.</summary>
-public sealed record AndamentoDoCliente(Pagina<AtividadeDoAndamento> Atividades, int EmAndamento, int Concluidas);
+/// <summary>
+/// <paramref name="EmAndamento"/>, <paramref name="Concluidas"/> e <paramref name="Canceladas"/>: todas as atividades do
+/// cliente, qualquer que seja o filtro.
+/// </summary>
+public sealed record AndamentoDoCliente(
+    Pagina<AtividadeDoAndamento> Atividades, int EmAndamento, int Concluidas, int Canceladas);
 
 public interface IAtividadeRepositorio
 {

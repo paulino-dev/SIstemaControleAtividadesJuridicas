@@ -30,6 +30,8 @@ public sealed class SolicitacaoRepositorio(AppDbContext db) : ISolicitacaoReposi
                 Situacao =
                     db.Atividades.Any(a => a.Id == s.AtividadeId && a.Status == StatusAtividade.Concluida)
                         ? SituacaoParaOCliente.Concluida
+                    : db.Atividades.Any(a => a.Id == s.AtividadeId && a.Status == StatusAtividade.Cancelada)
+                        ? SituacaoParaOCliente.Cancelada
                     : db.Atividades.Any(a => a.Id == s.AtividadeId)
                         ? SituacaoParaOCliente.EmAndamento
                     : s.CanceladaEm != null

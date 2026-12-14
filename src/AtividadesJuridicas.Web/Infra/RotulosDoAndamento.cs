@@ -9,6 +9,7 @@ public static class RotulosDoAndamento
     {
         SituacaoDoAndamento.EmAndamento => "Em andamento",
         SituacaoDoAndamento.Concluida => "Concluída",
+        SituacaoDoAndamento.Cancelada => "Cancelada",
         _ => throw new ArgumentOutOfRangeException(nameof(situacao), situacao, "Situação desconhecida."),
     };
 }

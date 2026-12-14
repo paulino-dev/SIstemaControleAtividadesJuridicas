@@ -33,12 +33,13 @@ public static class RotulosDeSolicitacao
         _ => situacao.ToString(),
     };
 
-    /// <summary>A etiqueta da situação do portal: a que aguarda chama a atenção; a cancelada é neutra.</summary>
+    /// <summary>A etiqueta da situação do portal: a que aguarda chama a atenção; a cancelada tem a cor das canceladas.</summary>
     public static string Etiqueta(SituacaoParaOCliente situacao) => situacao switch
     {
         SituacaoParaOCliente.AguardandoAnalise => "aj-etiqueta aj-etiqueta--correcao",
         SituacaoParaOCliente.EmAndamento => "aj-etiqueta aj-etiqueta--andamento",
         SituacaoParaOCliente.Concluida => "aj-etiqueta aj-etiqueta--concluida",
+        SituacaoParaOCliente.Cancelada => "aj-etiqueta aj-etiqueta--cancelada",
         _ => "aj-etiqueta aj-etiqueta--criada",
     };
 
@@ -47,6 +48,7 @@ public static class RotulosDeSolicitacao
     {
         SituacaoDaSolicitacao.Aguardando => "aj-etiqueta aj-etiqueta--correcao",
         SituacaoDaSolicitacao.EmAtividade => "aj-etiqueta aj-etiqueta--andamento",
+        SituacaoDaSolicitacao.Cancelada => "aj-etiqueta aj-etiqueta--cancelada",
         _ => "aj-etiqueta aj-etiqueta--criada",
     };
 }

@@ -125,18 +125,22 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         var doCliente = db.Atividades.AsNoTracking().Where(a => a.ClienteId == clienteId);
 
         // Os totais são do cliente, não do filtro.
+        var naoEncerradas = doCliente.Where(a => SituacoesDaAtividade.NaoEncerradas.Contains(a.Status));
         var concluidas = await doCliente.CountAsync(a => a.Status == StatusAtividade.Concluida, ct);
-        var emAndamento = await doCliente.CountAsync(a => a.Status != StatusAtividade.Concluida, ct);
+        var canceladas = await doCliente.CountAsync(a => a.Status == StatusAtividade.Cancelada, ct);
+        var emAndamento = await naoEncerradas.CountAsync(ct);
 
         var (consulta, total) = situacao switch
         {
             SituacaoDoAndamento.Concluida => (doCliente.Where(a => a.Status == StatusAtividade.Concluida), concluidas),
-            SituacaoDoAndamento.EmAndamento => (doCliente.Where(a => a.Status != StatusAtividade.Concluida), emAndamento),
-            _ => (doCliente, concluidas + emAndamento),
+            SituacaoDoAndamento.Cancelada => (doCliente.Where(a => a.Status == StatusAtividade.Cancelada), canceladas),
+            SituacaoDoAndamento.EmAndamento => (naoEncerradas, emAndamento),
+            _ => (doCliente, emAndamento + concluidas + canceladas),
         };
 
+        // Em andamento primeiro, depois as concluídas e, por último, as canceladas.
         var linhas = await consulta
-            .OrderBy(a => a.Status == StatusAtividade.Concluida)
+            .OrderBy(a => a.Status == StatusAtividade.Concluida ? 1 : a.Status == StatusAtividade.Cancelada ? 2 : 0)
             .ThenByDescending(a => a.Status == StatusAtividade.Concluida ? a.ConcluidaEm : (DateTime?)a.CriadoEm)
             .ThenByDescending(a => a.Id)
             .Skip((pagina - 1) * tamanho).Take(tamanho)
@@ -165,7 +169,8 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
                 situacaoDaLinha == SituacaoDoAndamento.Concluida ? a.ConcluidaEm : null);
         }).ToList();
 
-        return new AndamentoDoCliente(new Pagina<AtividadeDoAndamento>(itens, total, pagina, tamanho), emAndamento, concluidas);
+        return new AndamentoDoCliente(
+            new Pagina<AtividadeDoAndamento>(itens, total, pagina, tamanho), emAndamento, concluidas, canceladas);
     }
 
     public void Adicionar(Atividade atividade) => db.Atividades.Add(atividade);

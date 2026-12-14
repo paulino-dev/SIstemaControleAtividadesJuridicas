@@ -29,7 +29,7 @@ Entram duas áreas de documentos:
 | Identidade do cliente | Usuário comum, com um terceiro tipo de perfil. Não há tabela, login ou cookie próprios |
 | Vínculo | Cada usuário-cliente pertence a exatamente um cliente; um cliente pode ter vários usuários |
 | Isolamento | Portão central no executor de requisições: o perfil Cliente só roda o que está marcado como aberto a ele |
-| Andamento | Lista de atividades com situação simplificada: "Em andamento" ou "Concluída" |
+| Andamento | Lista de atividades com situação simplificada: "Em andamento", "Concluída" ou "Cancelada" (a terceira desde 2026-12-14) |
 | Documentos | Duas categorias novas do agregado `Documento`, sem lista de acesso (as solicitações trouxeram uma terceira, `DocumentoDaSolicitacao`) |
 | Alerta dos Documentos comuns | Confirmação antes do envio, exigida também pelo caso de uso |
 | Cliente inativo | Os usuários dele perdem o acesso até a reativação |
@@ -186,12 +186,12 @@ Um Documento Geral nasce liberado para todos os perfis **internos** ativos (tipo
 - Traz as atividades vivas cujo `ClienteId` é o do ator. Atividade avulsa não aparece; atividade excluída não aparece.
 - Aparece desde a criação, em qualquer status.
 - Campos de cada linha: título, nome da área de atuação, processo (número CNJ; na falta dele, o título do processo; vazio sem processo), situação e data de conclusão. A linha não leva identificador: o cliente não tem ficha da atividade nem precisa de um.
-- Situação: `Concluída` quando o status é `Concluida`; `Em andamento` em todos os demais (`Criada`, `Direcionada`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`). Uma atividade reaberta volta a `Em andamento` e perde a data de conclusão.
-- A resposta traz os dois totais do cliente: em andamento e concluídas. Eles não dependem do filtro de situação.
-- Filtro por situação; um valor fora das duas situações responde `Validacao` ("Situação inválida."). Paginada. Ordem: em andamento primeiro, pela criação mais recente; depois as concluídas, da conclusão mais recente para a mais antiga; o desempate final é pelo identificador.
+- Situação (três faces desde 2026-12-14): `Concluída` quando o status é `Concluida`; `Cancelada` quando é `Cancelada`; `Em andamento` nas não encerradas (`Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`, `Suspensa`). O `Em andamento` do portal agrupa várias situações internas e não é a situação `EmAndamento` da equipe. Uma atividade reaberta volta a `Em andamento` e perde a data de conclusão; a cancelada não leva data.
+- A resposta traz os três totais do cliente: em andamento, concluídas e canceladas. Eles não dependem do filtro de situação. O início do cliente mostra só os dois primeiros.
+- Filtro por situação; um valor fora das três situações responde `Validacao` ("Situação inválida."). Paginada. Ordem: em andamento primeiro, pela criação mais recente; depois as concluídas, da conclusão mais recente para a mais antiga; por último as canceladas, pela criação mais recente; o desempate final é pelo identificador.
 - O ator de perfil `Cliente` sem cliente vinculado recebe `AcessoNegado`.
 
-Não chegam ao cliente: descrição, data de entrega, condição de atrasada, responsáveis, revisor, direcionamentos, comentários, histórico de status, motivos de devolução e de reabertura e documentos da atividade. Não há ficha da atividade para o cliente.
+Não chegam ao cliente: descrição, data de entrega, condição de atrasada, responsáveis, revisor, direcionamentos, comentários, histórico de status, motivos de devolução, reabertura, suspensão, retomada, cancelamento e reativação e documentos da atividade. Não há ficha da atividade para o cliente.
 
 Consequência: o título de toda atividade com cliente passa a ser lido por esse cliente. O formulário de atividade mostra, quando há cliente selecionado, o lembrete "O título aparece para o cliente no portal." Não há opção de ocultar uma atividade do cliente.
 

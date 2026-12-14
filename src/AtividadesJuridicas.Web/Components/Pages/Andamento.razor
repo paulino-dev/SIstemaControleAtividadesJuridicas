@@ -16,6 +16,11 @@ else
         <button type="button" class="aj-chip" aria-pressed="@Pressionado(null)" @onclick="() => FiltrarAsync(null)">@Chip("Todas", _totais?.Todas)</button>
         <button type="button" class="aj-chip" aria-pressed="@Pressionado(SituacaoDoAndamento.EmAndamento)" @onclick="() => FiltrarAsync(SituacaoDoAndamento.EmAndamento)">@Chip("Em andamento", _totais?.EmAndamento)</button>
         <button type="button" class="aj-chip" aria-pressed="@Pressionado(SituacaoDoAndamento.Concluida)" @onclick="() => FiltrarAsync(SituacaoDoAndamento.Concluida)">@Chip("Concluídas", _totais?.Concluidas)</button>
+        @* As canceladas só ganham chip quando existem, ou quando são o filtro escolhido. *@
+        @if (_totais is { Canceladas: > 0 } || _situacao == SituacaoDoAndamento.Cancelada)
+        {
+            <button type="button" class="aj-chip" aria-pressed="@Pressionado(SituacaoDoAndamento.Cancelada)" @onclick="() => FiltrarAsync(SituacaoDoAndamento.Cancelada)">@Chip("Canceladas", _totais?.Canceladas)</button>
+        }
     </div>
 
     <EstadoDaLista Erro="@_erro" Carregando="@(_pagina is null)" Vazio="@(_pagina is { Itens.Count: 0 })"
@@ -70,7 +75,10 @@ else
 }
 
 @code {
-    private readonly record struct Totais(int EmAndamento, int Concluidas) { public int Todas => EmAndamento + Concluidas; }
+    private readonly record struct Totais(int EmAndamento, int Concluidas, int Canceladas)
+    {
+        public int Todas => EmAndamento + Concluidas + Canceladas;
+    }
 
     private bool _encerrado;
     private bool _carregando;
@@ -84,16 +92,20 @@ else
     protected override Task OnInitializedAsync() => CarregarAsync(1);
 
     private string? Subtitulo => _totais is { } totais
-        ? $"{totais.EmAndamento} em andamento · {Contagem.De(totais.Concluidas, "concluída", "concluídas")}"
+        ? $"{totais.EmAndamento} em andamento · {Contagem.De(totais.Concluidas, "concluída", "concluídas")}" +
+          (totais.Canceladas > 0 ? $" · {Contagem.De(totais.Canceladas, "cancelada", "canceladas")}" : "")
         : null;
 
     private string Pressionado(SituacaoDoAndamento? situacao) => _situacao == situacao ? "true" : "false";
 
     private static string Chip(string nome, int? total) => total is { } quantidade ? $"{nome} · {quantidade}" : nome;
 
-    private static string Etiqueta(SituacaoDoAndamento situacao) => situacao == SituacaoDoAndamento.Concluida
-        ? "aj-etiqueta aj-etiqueta--concluida"
-        : "aj-etiqueta aj-etiqueta--andamento";
+    private static string Etiqueta(SituacaoDoAndamento situacao) => situacao switch
+    {
+        SituacaoDoAndamento.Concluida => "aj-etiqueta aj-etiqueta--concluida",
+        SituacaoDoAndamento.Cancelada => "aj-etiqueta aj-etiqueta--cancelada",
+        _ => "aj-etiqueta aj-etiqueta--andamento",
+    };
 
     private static string Ou(string? valor, string padrao) => string.IsNullOrWhiteSpace(valor) ? padrao : valor;
 
@@ -141,7 +153,7 @@ else
                 return;
             }
 
-            _totais = new Totais(andamento.EmAndamento, andamento.Concluidas);
+            _totais = new Totais(andamento.EmAndamento, andamento.Concluidas, andamento.Canceladas);
             var lista = andamento.Atividades;
 
             // A página ficou além do fim (atividades mudaram enquanto o cliente paginava): volta à última.

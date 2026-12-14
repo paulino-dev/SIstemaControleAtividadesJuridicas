@@ -14,13 +14,13 @@ namespace AtividadesJuridicas.IntegrationTests;
 /// </summary>
 public class AndamentoInterativoTests : TelaInterativa
 {
-    // 45 atividades em páginas de 20: três páginas. Os totais do cliente (40 em andamento, 5 concluídas) não dependem
-    // do filtro.
+    // 45 atividades em páginas de 20: três páginas. Os totais do cliente (40 em andamento, 5 concluídas, nenhuma
+    // cancelada) não dependem do filtro.
     private static Resultado<AndamentoDoCliente> Resposta(int numero, string titulo) =>
         Resultado<AndamentoDoCliente>.Ok(new AndamentoDoCliente(
             new Pagina<AtividadeDoAndamento>(
                 [new AtividadeDoAndamento(titulo, "Tributário", null, SituacaoDoAndamento.EmAndamento, null)], 45, numero, 20),
-            40, 5));
+            40, 5, 0));
 
     private IRenderedComponent<TelaAndamento> Andamento()
     {
@@ -108,5 +108,52 @@ public class AndamentoInterativoTests : TelaInterativa
 
         tela.WaitForAssertion(() => tela.Markup.Should().Contain("Recurso da página 2"));
         Consultas.Select(c => c.Pagina).Should().Equal(1, 2, 2);
+    }
+
+    private static Resultado<AndamentoDoCliente> ComCanceladas(int canceladas, params AtividadeDoAndamento[] itens) =>
+        Resultado<AndamentoDoCliente>.Ok(new AndamentoDoCliente(
+            new Pagina<AtividadeDoAndamento>(itens, itens.Length, 1, 20), 2, 1, canceladas));
+
+    private IRenderedComponent<TelaAndamento> AndamentoCom(Resultado<AndamentoDoCliente> resposta)
+    {
+        Despachante.Responde<ListarMeuAndamento, Resultado<AndamentoDoCliente>>(resposta);
+        return Desenhar<TelaAndamento>();
+    }
+
+    private static string[] Chips(IRenderedComponent<TelaAndamento> tela) =>
+        [.. tela.FindAll(".aj-chips button").Select(Texto)];
+
+    [Fact]
+    public void Chip_Canceladas_so_com_canceladas()
+    {
+        var semCanceladas = AndamentoCom(ComCanceladas(0));
+
+        Chips(semCanceladas).Should().Equal("Todas · 3", "Em andamento · 2", "Concluídas · 1");
+        Texto(semCanceladas.Find(".aj-subtitulo")).Should().Be("2 em andamento · 1 concluída");
+
+        var comUma = AndamentoCom(ComCanceladas(1));
+
+        Chips(comUma).Should().Equal("Todas · 4", "Em andamento · 2", "Concluídas · 1", "Canceladas · 1");
+        Texto(comUma.Find(".aj-subtitulo")).Should().Be("2 em andamento · 1 concluída · 1 cancelada");
+
+        // Escolhido o filtro, o chip fica, mesmo que as canceladas tenham sumido nesse meio-tempo.
+        Despachante.Responde<ListarMeuAndamento, Resultado<AndamentoDoCliente>>(ComCanceladas(0));
+        comUma.FindAll(".aj-chips button").Single(b => Texto(b).StartsWith("Canceladas")).Click();
+        comUma.WaitForAssertion(() => Chips(comUma).Should().Equal(
+            "Todas · 3", "Em andamento · 2", "Concluídas · 1", "Canceladas · 0"));
+        Consultas.Last().Situacao.Should().Be(SituacaoDoAndamento.Cancelada);
+        comUma.Find(".aj-chips button[aria-pressed='true']").TextContent.Should().StartWith("Canceladas");
+    }
+
+    [Fact]
+    public void Etiqueta_cancelada_no_andamento()
+    {
+        var tela = AndamentoCom(ComCanceladas(1,
+            new AtividadeDoAndamento("Contestação", null, null, SituacaoDoAndamento.Cancelada, null)));
+
+        var etiquetas = tela.FindAll(".aj-etiqueta");
+        etiquetas.Should().HaveCount(2, "a tabela e o cartão").And.OnlyContain(e =>
+            e.ClassName == "aj-etiqueta aj-etiqueta--cancelada" && Texto(e) == "Cancelada");
+        tela.FindAll(".aj-cartao__data").Should().BeEmpty("a cancelada não leva data");
     }
 }

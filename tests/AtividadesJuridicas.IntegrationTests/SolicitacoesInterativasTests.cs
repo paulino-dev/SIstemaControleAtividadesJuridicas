@@ -44,6 +44,16 @@ public class SolicitacoesInterativasTests : TelaInterativa
     }
 
     [Fact]
+    public void Etiqueta_cancelada_na_solicitacao_do_cliente_e_na_da_Diretoria()
+    {
+        // As telas do portal e da Diretoria desenham a situação com estas duas funções.
+        RotulosDeSolicitacao.Etiqueta(SituacaoParaOCliente.Cancelada).Should().Be("aj-etiqueta aj-etiqueta--cancelada");
+        RotulosDeSolicitacao.Etiqueta(SituacaoDaSolicitacao.Cancelada).Should().Be("aj-etiqueta aj-etiqueta--cancelada");
+        RotulosDeSolicitacao.ParaOCliente(SituacaoParaOCliente.Cancelada).Should().Be("Cancelada");
+        RotulosDeSolicitacao.ParaADiretoria(SituacaoDaSolicitacao.Cancelada).Should().Be("Cancelada");
+    }
+
+    [Fact]
     public void Cliente_abre_solicitacao_com_arquivo_e_cai_na_ficha_com_o_aviso()
     {
         List<string> nomes = [];
