@@ -28,6 +28,8 @@ public sealed class Atividade : Entidade
 
     private const string SoAlteraResponsaveis =
         "Os responsáveis só podem ser alterados enquanto a atividade está criada, em andamento, em correção ou reaberta.";
+    private const string DataObrigatoriaComResponsaveis =
+        "A data de entrega é obrigatória depois que a atividade recebe responsáveis.";
     private const string SoAguardandoRevisao =
         "A atividade só pode ser aprovada ou devolvida quando está feita ou corrigida.";
 
@@ -270,6 +272,67 @@ public sealed class Atividade : Entidade
     }
 
     /// <summary>
+    /// A situação para onde a atividade suspensa ou cancelada volta: a última em aberto do histórico (a linha de maior
+    /// Ordem cujo status novo está em aberto). Nula nas outras situações. Suspensa e Cancelada nunca são volta, então a
+    /// cancelada enquanto suspensa volta direto ao trabalho.
+    /// </summary>
+    public StatusAtividade? SituacaoDeVolta =>
+        Status is not (StatusAtividade.Suspensa or StatusAtividade.Cancelada)
+            ? null
+            : _historico.Where(h => h.StatusNovo.EstaEmAberto()).MaxBy(h => h.Ordem)?.StatusNovo
+              ?? throw new InvalidOperationException("O histórico da atividade não tem nenhuma situação em aberto.");
+
+    public void Suspender(string motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (!Status.EstaEmAberto())
+            throw new ExcecaoDeDominio("Só uma atividade em aberto pode ser suspensa.");
+
+        Transicionar(StatusAtividade.Suspensa, atorId, agoraUtc, MotivoValido(motivo));
+    }
+
+    /// <summary>Volta à <see cref="SituacaoDeVolta"/> com a data de entrega informada; o motivo é opcional.</summary>
+    public void Retomar(DateOnly? dataEntrega, string? motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (Status != StatusAtividade.Suspensa)
+            throw new ExcecaoDeDominio("Só uma atividade suspensa pode ser retomada.");
+
+        var motivoValido = string.IsNullOrWhiteSpace(motivo) ? null : MotivoValido(motivo);
+        Voltar(dataEntrega, motivoValido, agoraUtc, atorId);
+    }
+
+    public void Cancelar(string motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (Status.EstaEncerrada())
+            throw new ExcecaoDeDominio("Só uma atividade em aberto ou suspensa pode ser cancelada.");
+
+        Transicionar(StatusAtividade.Cancelada, atorId, agoraUtc, MotivoValido(motivo));
+    }
+
+    /// <summary>Volta à <see cref="SituacaoDeVolta"/> com a data de entrega informada e o motivo.</summary>
+    public void Reativar(DateOnly? dataEntrega, string motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        ExigirUtc(agoraUtc);
+        if (Status != StatusAtividade.Cancelada)
+            throw new ExcecaoDeDominio("Só uma atividade cancelada pode ser reativada.");
+
+        Voltar(dataEntrega, MotivoValido(motivo), agoraUtc, atorId);
+    }
+
+    // Retomar e reativar: confere a data antes de mudar qualquer coisa; as partes ficam como estão.
+    private void Voltar(DateOnly? dataEntrega, string? motivo, DateTime agoraUtc, Guid? atorId)
+    {
+        var volta = SituacaoDeVolta!.Value;
+        if (_responsaveis.Count > 0 && dataEntrega is null)
+            throw new ExcecaoDeDominio(DataObrigatoriaComResponsaveis);
+
+        DataEntrega = dataEntrega;
+        Transicionar(volta, atorId, agoraUtc, motivo);
+    }
+
+    /// <summary>
     /// A área de uma atividade com processo é a do processo: quando ela muda, a atividade a acompanha.
     /// Vale em qualquer status e não gera histórico nem mexe nas partes.
     /// </summary>
@@ -388,7 +451,7 @@ public sealed class Atividade : Entidade
         if (dados.Complexidade is < ComplexidadeMinima or > ComplexidadeMaxima)
             throw new ExcecaoDeDominio(ComplexidadeInvalida);
         if (temResponsaveis && dados.DataEntrega is null)
-            throw new ExcecaoDeDominio("A data de entrega é obrigatória depois que a atividade recebe responsáveis.");
+            throw new ExcecaoDeDominio(DataObrigatoriaComResponsaveis);
     }
 
     private static string MotivoValido(string? motivo)

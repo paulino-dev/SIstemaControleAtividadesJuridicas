@@ -366,16 +366,16 @@ Consultas do portal, todas paginadas (20 por página), do documento mais recente
 |---|---|
 | `Titulo` | Obrigatório |
 | `Descricao` | Obrigatório |
-| `DataEntrega` | Obrigatória a partir do status `Direcionada` |
+| `DataEntrega` | Obrigatória sempre que a atividade tem responsáveis (a partir de `EmAndamento`); ao retomar ou reativar, é informada de novo |
 | `Complexidade` | Obrigatória; inteiro de 1 a 3 |
-| `Status` | Enum `StatusAtividade` (ver fluxo) |
+| `Status` | Enum `StatusAtividade` (ver fluxo). Valores gravados: `Criada` 1, `EmAndamento` 2 (até 2026-12-14 chamada `Direcionada`), `Feita` 3, `ParaCorrecao` 4, `Corrigida` 5, `Concluida` 6, `Reaberta` 7, `Suspensa` 8, `Cancelada` 9 |
 | `ConcluidaEm` | Preenchido ao entrar em `Concluida`; limpo ao reabrir |
 | `ClienteId` | Opcional |
 | `ProcessoId` | Opcional |
 | `AreaAtuacaoId` | Com processo: igual à do processo, não editável. Sem processo: opcional, informada |
 | `TipoAutor` | Enum: `Usuario` ou `Sistema` |
 | `AutorId` | Usuário de Diretoria quando `TipoAutor = Usuario`; nulo quando `Sistema` |
-| `RevisorId` | Usuário de Diretoria; obrigatório a partir de `Direcionada` |
+| `RevisorId` | Usuário de Diretoria; obrigatório a partir de `EmAndamento` |
 | `SolicitacaoId` | Opcional; a solicitação do cliente de onde a atividade nasceu. Definido só na criação e nunca alterado; só a Diretoria o recebe (a Produção recebe nulo) |
 
 Regras de vínculo:
@@ -406,19 +406,23 @@ Regras da complexidade:
 | De | Para | Gatilho | Quem |
 |---|---|---|---|
 | — | `Criada` | Criação sem responsável | Diretoria ou sistema |
-| `Criada` | `Direcionada` | Definição de ao menos um responsável, do revisor e da data de entrega | Diretoria |
-| `Direcionada` | `Feita` | Último responsável conclui sua parte | Automático |
+| `Criada` | `EmAndamento` | Definição de ao menos um responsável, do revisor e da data de entrega | Diretoria |
+| `EmAndamento` | `Feita` | Último responsável conclui sua parte | Automático |
 | `Feita`, `Corrigida` | `Concluida` | Aprovação | Revisor |
 | `Feita`, `Corrigida` | `ParaCorrecao` | Devolução com motivo e responsáveis selecionados | Revisor |
 | `ParaCorrecao` | `Corrigida` | Último responsável selecionado conclui novamente | Automático |
 | `Concluida` | `Reaberta` | Reabertura com motivo e responsáveis selecionados | Diretoria |
 | `Reaberta` | `Feita` | Último responsável selecionado conclui | Automático |
+| Situação em aberto | `Suspensa` | Suspender, com motivo | Diretoria |
+| `Suspensa` | A situação de volta | Retomar, com a data de entrega e motivo opcional | Diretoria |
+| Situação não encerrada (em aberto ou `Suspensa`) | `Cancelada` | Cancelar, com motivo | Diretoria |
+| `Cancelada` | A situação de volta | Reativar, com a data de entrega e motivo | Diretoria |
 
 ```mermaid
 stateDiagram-v2
     [*] --> Criada
-    Criada --> Direcionada
-    Direcionada --> Feita
+    Criada --> EmAndamento
+    EmAndamento --> Feita
     Feita --> Concluida
     Feita --> ParaCorrecao
     ParaCorrecao --> Corrigida
@@ -426,22 +430,41 @@ stateDiagram-v2
     Corrigida --> ParaCorrecao
     Concluida --> Reaberta
     Reaberta --> Feita
+    state "Em aberto (Criada, EmAndamento, Feita, ParaCorrecao, Corrigida, Reaberta)" as Aberta
+    Aberta --> Suspensa: suspender
+    Suspensa --> Aberta: retomar (situação de volta)
+    Aberta --> Cancelada: cancelar
+    Suspensa --> Cancelada: cancelar
+    Cancelada --> Aberta: reativar (situação de volta)
 ```
+
+Conjuntos de situações (definidos num lugar só, `SituacoesDaAtividade`; emenda de 2026-12-14, spec
+`2026-12-14-situacoes-da-atividade-design.md`):
+
+- **Em aberto**: `Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida` e `Reaberta`. Pode atrasar; é de onde
+  se suspende e para onde se volta.
+- **Não encerrada**: em aberto e `Suspensa` (nem `Concluida` nem `Cancelada`). É de onde se cancela; vale para trocar o
+  revisor, para as pendências do usuário, para o "Em andamento" do portal e para a situação da solicitação do cliente.
+
+Situação de volta: o `StatusNovo` da linha do histórico de maior `Ordem` cujo `StatusNovo` está em aberto. Só existe
+com a atividade suspensa ou cancelada; a cancelada enquanto suspensa volta direto ao trabalho. Sem linha assim, é
+defeito (`InvalidOperationException`). Retomar e reativar trocam a data de entrega (obrigatória com responsáveis) e
+não mexem nas partes.
 
 Regras do fluxo:
 
 - Qualquer transição fora da tabela é recusada pelo domínio.
-- Toda transição insere uma linha em `AtividadeHistoricoStatus`. Criar a atividade já com responsáveis insere duas: `Criada` e `Direcionada`.
+- Toda transição insere uma linha em `AtividadeHistoricoStatus`. Criar a atividade já com responsáveis insere duas: `Criada` e `EmAndamento`.
 - Na devolução e na reabertura o motivo é obrigatório e é gravado no histórico. A seleção de responsáveis vem com todos marcados por padrão e exige ao menos um; os selecionados têm `ConcluidoEm` limpo, os demais permanecem concluídos.
-- Um responsável só conclui sua parte nos status `Direcionada`, `ParaCorrecao` e `Reaberta`, e só se a parte estiver pendente.
-- "Atrasada" não é status. É uma condição calculada: `DataEntrega` anterior à data atual e status diferente de `Concluida`.
-- Não existe status de cancelamento. Atividade criada por engano é excluída logicamente pela Diretoria.
+- Um responsável só conclui sua parte nos status `EmAndamento`, `ParaCorrecao` e `Reaberta`, e só se a parte estiver pendente.
+- "Atrasada" não é status. É uma condição calculada: `DataEntrega` anterior à data atual em atividade em aberto (nunca `Concluida`, `Suspensa` ou `Cancelada`).
+- A Diretoria suspende (em aberto) e cancela (não encerrada) uma atividade, com motivo, e a retoma ou reativa com a data de entrega. Ela volta à última situação em aberto do histórico. Excluir continua valendo para a atividade criada por engano. Concluída não se cancela: reabre-se antes.
 - Uma transição marcada como "Automático" na tabela é registrada no histórico com o usuário cuja ação a provocou (quem concluiu a última parte). `UsuarioId` nulo fica reservado a transições feitas pelo próprio sistema.
-- Depois de direcionada, a atividade não fica sem responsável: a lista não pode ser esvaziada.
+- Depois de receber responsáveis, a atividade não fica sem responsável: a lista não pode ser esvaziada.
 - Se a Diretoria remove o último responsável pendente e todos os que ficaram já concluíram, a atividade avança como se o último tivesse concluído (`Feita` ou `Corrigida`), e a linha do histórico leva o motivo "Responsável pendente removido."
 - Usuário inativo não entra como responsável, mas quem já era responsável permanece até ser retirado.
 - Usuário de cliente não entra como responsável ("Usuário de cliente não pode ser responsável por atividade.").
-- Edições simultâneas: uma gravação feita sobre uma versão que já mudou é recusada como conflito ("A atividade foi alterada por outra pessoa. Recarregue e tente novamente."). Editar, definir responsáveis, trocar o revisor e excluir enviam a versão que o usuário estava vendo.
+- Edições simultâneas: uma gravação feita sobre uma versão que já mudou é recusada como conflito ("A atividade foi alterada por outra pessoa. Recarregue e tente novamente."). Editar, definir responsáveis, trocar o revisor, excluir, retomar e reativar enviam a versão que o usuário estava vendo.
 
 ### Regra do revisor
 
@@ -456,16 +479,17 @@ Regras do fluxo:
 | Ação | Quem |
 |---|---|
 | Criar, editar, excluir | Diretoria |
-| Incluir e remover responsáveis, editar direcionamentos | Diretoria, nos status `Criada`, `Direcionada`, `ParaCorrecao` e `Reaberta` |
-| Trocar revisor | Diretoria, em qualquer status exceto `Concluida` (inclui `Feita` e `Corrigida`, para a atividade não ficar presa quando o revisor deixa o escritório) |
+| Incluir e remover responsáveis, editar direcionamentos | Diretoria, nos status `Criada`, `EmAndamento`, `ParaCorrecao` e `Reaberta` |
+| Trocar revisor | Diretoria, enquanto a atividade não está encerrada (nem `Concluida` nem `Cancelada`; inclui `Feita` e `Corrigida`, para a atividade não ficar presa quando o revisor deixa o escritório) |
 | Aprovar e devolver | O revisor da atividade |
 | Reabrir | Diretoria |
+| Suspender, retomar, cancelar e reativar | Diretoria |
 | Concluir a própria parte | O responsável |
 | Comentar | Diretoria e responsáveis |
 | Ver a atividade | Diretoria e responsáveis |
 | Ver um direcionamento | Diretoria e o responsável a quem ele se destina |
 
-Um responsável de Produção vê os nomes dos demais responsáveis, mas não os direcionamentos deles. Quem vê a atividade vê também o histórico, com os motivos de devolução e de reabertura.
+Um responsável de Produção vê os nomes dos demais responsáveis, mas não os direcionamentos deles. Quem vê a atividade vê também o histórico, com os motivos de devolução, reabertura, suspensão, retomada, cancelamento e reativação.
 
 - Quem não pode ver uma atividade recebe a mesma resposta de uma atividade inexistente (seção 11), e a tentativa gera o evento de acesso negado, com a atividade.
 - A listagem de quem não é da Diretoria traz só as atividades em que ele é responsável, qualquer que seja o filtro pedido. A Diretoria filtra também por responsável e por revisor, inclusive inativos.

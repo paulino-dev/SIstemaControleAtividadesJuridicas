@@ -951,6 +951,8 @@ public class AtividadeTests
         StatusAtividade.ParaCorrecao => ParaCorrecao(),
         StatusAtividade.Corrigida => Corrigida(),
         StatusAtividade.Concluida => Concluida(),
+        StatusAtividade.Suspensa => Suspensa(),
+        StatusAtividade.Cancelada => Cancelada(),
         _ => Reaberta(),
     };
 
@@ -1440,5 +1442,354 @@ public class AtividadeTests
 
         acao.Should().Throw<ExcecaoDeDominio>().WithMessage("O revisor deve ser um usuário ativo de Diretoria.");
         atividade.RevisorId.Should().BeNull();
+    }
+
+    // ---- Suspender, retomar, cancelar e reativar ----
+
+    private const string MsgSoSuspendeEmAberto = "Só uma atividade em aberto pode ser suspensa.";
+    private const string MsgSoRetomaSuspensa = "Só uma atividade suspensa pode ser retomada.";
+    private const string MsgSoCancelaNaoEncerrada = "Só uma atividade em aberto ou suspensa pode ser cancelada.";
+    private const string MsgSoReativaCancelada = "Só uma atividade cancelada pode ser reativada.";
+    private const string MsgDataComResponsaveis = "A data de entrega é obrigatória depois que a atividade recebe responsáveis.";
+
+    private Atividade Suspensa()
+    {
+        var atividade = EmAndamento();
+        atividade.Suspender("Aguardando documentos do cliente", T0.AddDays(3), _diana.UsuarioId);
+        return atividade;
+    }
+
+    private Atividade Cancelada()
+    {
+        var atividade = EmAndamento();
+        atividade.Cancelar("O cliente desistiu", T0.AddDays(3), _diana.UsuarioId);
+        return atividade;
+    }
+
+    // Para a atividade (suspende ou cancela) e a faz voltar (retoma ou reativa): as duas voltas seguem a mesma regra.
+    private void Parar(Atividade atividade, bool cancelar)
+    {
+        if (cancelar) atividade.Cancelar("Parar", T0.AddDays(3), _diana.UsuarioId);
+        else atividade.Suspender("Parar", T0.AddDays(3), _diana.UsuarioId);
+    }
+
+    private void Voltar(Atividade atividade, bool reativar, DateOnly? data, string motivo = "Voltar")
+    {
+        if (reativar) atividade.Reativar(data, motivo, T0.AddDays(4), _diana.UsuarioId);
+        else atividade.Retomar(data, motivo, T0.AddDays(4), _diana.UsuarioId);
+    }
+
+    private static List<AtividadeHistoricoStatus> HistoricoPrivado(Atividade atividade) =>
+        (List<AtividadeHistoricoStatus>)typeof(Atividade)
+            .GetField("_historico", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(atividade)!;
+
+    [Theory]
+    [InlineData(StatusAtividade.Criada)]
+    [InlineData(StatusAtividade.EmAndamento)]
+    [InlineData(StatusAtividade.Feita)]
+    [InlineData(StatusAtividade.ParaCorrecao)]
+    [InlineData(StatusAtividade.Corrigida)]
+    [InlineData(StatusAtividade.Reaberta)]
+    public void Suspender_a_partir_de_cada_situacao_em_aberto_e_retomar_volta_a_ela(StatusAtividade origem)
+    {
+        var atividade = Em(origem);
+
+        atividade.Suspender("Aguardando o cliente", T0.AddDays(3), _diana.UsuarioId);
+        atividade.Status.Should().Be(StatusAtividade.Suspensa);
+        atividade.SituacaoDeVolta.Should().Be(origem);
+
+        atividade.Retomar(atividade.DataEntrega, null, T0.AddDays(4), _diana.UsuarioId);
+        atividade.Status.Should().Be(origem);
+        Percurso(atividade)[^2..].Should().Equal((origem, StatusAtividade.Suspensa), (StatusAtividade.Suspensa, origem));
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Concluida)]
+    [InlineData(StatusAtividade.Suspensa)]
+    [InlineData(StatusAtividade.Cancelada)]
+    public void Suspender_recusa_fora_do_aberto(StatusAtividade status)
+    {
+        var atividade = Em(status);
+
+        var acao = () => atividade.Suspender("Motivo", T0.AddDays(5), _diana.UsuarioId);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage(MsgSoSuspendeEmAberto);
+        atividade.Status.Should().Be(status);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Criada)]
+    [InlineData(StatusAtividade.EmAndamento)]
+    [InlineData(StatusAtividade.Feita)]
+    [InlineData(StatusAtividade.ParaCorrecao)]
+    [InlineData(StatusAtividade.Corrigida)]
+    [InlineData(StatusAtividade.Reaberta)]
+    [InlineData(StatusAtividade.Suspensa)]
+    public void Cancelar_a_partir_de_nao_encerrada(StatusAtividade origem)
+    {
+        var atividade = Em(origem);
+
+        atividade.Cancelar("O cliente desistiu", T0.AddDays(5), _diana.UsuarioId);
+
+        atividade.Status.Should().Be(StatusAtividade.Cancelada);
+        Percurso(atividade)[^1].Should().Be((origem, StatusAtividade.Cancelada));
+        atividade.Historico.MaxBy(h => h.Ordem)!.Motivo.Should().Be("O cliente desistiu");
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Concluida)]
+    [InlineData(StatusAtividade.Cancelada)]
+    public void Cancelar_recusa_concluida_e_cancelada(StatusAtividade status)
+    {
+        var atividade = Em(status);
+
+        var acao = () => atividade.Cancelar("Motivo", T0.AddDays(5), _diana.UsuarioId);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage(MsgSoCancelaNaoEncerrada);
+        atividade.Status.Should().Be(status);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.EmAndamento)]
+    [InlineData(StatusAtividade.Cancelada)]
+    [InlineData(StatusAtividade.Concluida)]
+    public void Retomar_recusa_fora_da_suspensa(StatusAtividade status)
+    {
+        var atividade = Em(status);
+
+        var acao = () => atividade.Retomar(Entrega, null, T0.AddDays(5), _diana.UsuarioId);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage(MsgSoRetomaSuspensa);
+        atividade.Status.Should().Be(status);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.EmAndamento)]
+    [InlineData(StatusAtividade.Suspensa)]
+    [InlineData(StatusAtividade.Concluida)]
+    public void Reativar_recusa_fora_da_cancelada(StatusAtividade status)
+    {
+        var atividade = Em(status);
+
+        var acao = () => atividade.Reativar(Entrega, "Motivo", T0.AddDays(5), _diana.UsuarioId);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage(MsgSoReativaCancelada);
+        atividade.Status.Should().Be(status);
+    }
+
+    [Fact]
+    public void Suspensa_cancelada_e_reativada_volta_ao_trabalho()
+    {
+        var atividade = Suspensa();
+        atividade.Cancelar("O cliente desistiu", T0.AddDays(4), _diana.UsuarioId);
+
+        atividade.SituacaoDeVolta.Should().Be(StatusAtividade.EmAndamento);
+        atividade.Reativar(Entrega, "O cliente voltou atrás", T0.AddDays(5), _diana.UsuarioId);
+
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
+        Percurso(atividade)[^1].Should().Be((StatusAtividade.Cancelada, StatusAtividade.EmAndamento));
+    }
+
+    [Fact]
+    public void Cadeia_longa_volta_a_ultima_em_aberto()
+    {
+        var atividade = Suspensa();                                        // Em andamento → Suspensa
+        atividade.Retomar(Entrega, null, T0.AddDays(4), _diana.UsuarioId); // → Em andamento
+        atividade.ConcluirParte(_pedro, T0.AddDays(5));
+        atividade.ConcluirParte(_paula, T0.AddDays(5));                     // → Feita
+        atividade.Suspender("Pausa", T0.AddDays(6), _diana.UsuarioId);
+        atividade.Cancelar("Desistência", T0.AddDays(7), _diana.UsuarioId);
+
+        atividade.Reativar(Entrega, "Retomada pelo cliente", T0.AddDays(8), _diana.UsuarioId);
+
+        atividade.Status.Should().Be(StatusAtividade.Feita);
+    }
+
+    [Fact]
+    public void SituacaoDeVolta_usa_a_maior_Ordem()
+    {
+        var atividade = Feita();
+        atividade.Suspender("Pausa", T0.AddDays(3), _diana.UsuarioId);
+
+        HistoricoPrivado(atividade).Reverse();
+
+        atividade.SituacaoDeVolta.Should().Be(StatusAtividade.Feita);
+        atividade.Retomar(Entrega, null, T0.AddDays(4), _diana.UsuarioId);
+        atividade.Status.Should().Be(StatusAtividade.Feita);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Criada)]
+    [InlineData(StatusAtividade.EmAndamento)]
+    [InlineData(StatusAtividade.Concluida)]
+    public void SituacaoDeVolta_nula_fora_de_suspensa_e_cancelada(StatusAtividade status) =>
+        Em(status).SituacaoDeVolta.Should().BeNull();
+
+    [Fact]
+    public void Sem_linha_em_aberto_no_historico_e_defeito()
+    {
+        var atividade = Suspensa();
+        HistoricoPrivado(atividade).RemoveAll(h => h.StatusNovo.EstaEmAberto());
+
+        var acao = () => atividade.SituacaoDeVolta;
+
+        acao.Should().Throw<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData("  ")]
+    [InlineData("")]
+    public void Motivo_obrigatorio_ao_suspender_cancelar_e_reativar(string motivo)
+    {
+        var suspender = () => EmAndamento().Suspender(motivo, T0.AddDays(3), _diana.UsuarioId);
+        var cancelar = () => EmAndamento().Cancelar(motivo, T0.AddDays(3), _diana.UsuarioId);
+        var reativar = () => Cancelada().Reativar(Entrega, motivo, T0.AddDays(4), _diana.UsuarioId);
+
+        suspender.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe o motivo.");
+        cancelar.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe o motivo.");
+        reativar.Should().Throw<ExcecaoDeDominio>().WithMessage("Informe o motivo.");
+    }
+
+    [Fact]
+    public void Motivo_opcional_ao_retomar()
+    {
+        var atividade = Suspensa();
+
+        atividade.Retomar(Entrega, "   ", T0.AddDays(4), _diana.UsuarioId);
+
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
+        atividade.Historico.MaxBy(h => h.Ordem)!.Motivo.Should().BeNull();
+    }
+
+    [Fact]
+    public void Motivo_longo_demais_e_recusado_tambem_ao_retomar()
+    {
+        var longo = new string('x', AtividadeHistoricoStatus.TamanhoMaximoMotivo + 1);
+        var atividade = Suspensa();
+
+        var acao = () => atividade.Retomar(Entrega, longo, T0.AddDays(4), _diana.UsuarioId);
+
+        acao.Should().Throw<ExcecaoDeDominio>()
+            .WithMessage($"O motivo deve ter até {AtividadeHistoricoStatus.TamanhoMaximoMotivo} caracteres.");
+        atividade.Status.Should().Be(StatusAtividade.Suspensa);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Voltar_troca_a_data_de_entrega(bool reativar)
+    {
+        var atividade = EmAndamento();
+        Parar(atividade, reativar);
+
+        Voltar(atividade, reativar, new DateOnly(2026, 11, 30));
+
+        atividade.DataEntrega.Should().Be(new DateOnly(2026, 11, 30));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Voltar_com_responsaveis_exige_data(bool reativar)
+    {
+        var atividade = EmAndamento();
+        Parar(atividade, reativar);
+
+        var acao = () => Voltar(atividade, reativar, null);
+
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage(MsgDataComResponsaveis);
+        atividade.DataEntrega.Should().Be(Entrega);
+        atividade.Status.Should().Be(reativar ? StatusAtividade.Cancelada : StatusAtividade.Suspensa);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Voltar_para_Criada_aceita_sem_data(bool reativar)
+    {
+        var atividade = Nova(semEntrega: true);
+        Parar(atividade, reativar);
+
+        Voltar(atividade, reativar, null);
+
+        atividade.Status.Should().Be(StatusAtividade.Criada);
+        atividade.DataEntrega.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Voltar_aceita_data_passada_e_a_atividade_volta_atrasada(bool reativar)
+    {
+        var atividade = EmAndamento();
+        Parar(atividade, reativar);
+
+        Voltar(atividade, reativar, new DateOnly(2026, 10, 1));
+
+        atividade.EstaAtrasada(new DateOnly(2026, 10, 15)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Acoes_nao_mexem_nas_partes()
+    {
+        var atividade = ParaCorrecao();   // as duas partes pendentes de novo
+        var versao = atividade.VersaoDasPartes;
+        var partes = atividade.Responsaveis.Select(r => (r.UsuarioId, r.ConcluidoEm)).ToList();
+        var linhas = atividade.Historico.Count;
+
+        atividade.Suspender("Pausa", T0.AddDays(6), _diana.UsuarioId);
+        atividade.Cancelar("Desistência", T0.AddDays(7), _diana.UsuarioId);
+        atividade.Reativar(Entrega, "Voltou", T0.AddDays(8), _diana.UsuarioId);
+
+        atividade.Status.Should().Be(StatusAtividade.ParaCorrecao);
+        atividade.VersaoDasPartes.Should().Be(versao);
+        atividade.Responsaveis.Select(r => (r.UsuarioId, r.ConcluidoEm)).Should().Equal(partes);
+        atividade.Historico.Should().HaveCount(linhas + 3);
+        atividade.Historico.OrderBy(h => h.Ordem).TakeLast(3).Should().OnlyContain(h => h.UsuarioId == _diana.UsuarioId);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Suspensa)]
+    [InlineData(StatusAtividade.Cancelada)]
+    public void Suspensa_e_cancelada_nao_ficam_atrasadas(StatusAtividade status) =>
+        Em(status).EstaAtrasada(Entrega.AddDays(10)).Should().BeFalse();
+
+    [Fact]
+    public void Editar_suspensa_de_Criada_sem_data_e_aceito()
+    {
+        var atividade = Nova(semEntrega: true);
+        atividade.Suspender("Pausa", T0.AddDays(1), _diana.UsuarioId);
+
+        atividade.Alterar(Dados("Outro título", semEntrega: true), VinculoDaAtividade.Avulsa);
+
+        atividade.Titulo.Should().Be("Outro título");
+    }
+
+    [Fact]
+    public void Trocar_revisor_vale_na_suspensa_e_e_recusado_na_cancelada()
+    {
+        var suspensa = Suspensa();
+        suspensa.TrocarRevisor(_davi, [_pedro, _paula]);
+        suspensa.RevisorId.Should().Be(_davi.UsuarioId);
+
+        var cancelada = Cancelada();
+        var acao = () => cancelada.TrocarRevisor(_davi, [_pedro, _paula]);
+        acao.Should().Throw<ExcecaoDeDominio>().WithMessage("O revisor não pode ser trocado em atividade concluída ou cancelada.");
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.Suspensa)]
+    [InlineData(StatusAtividade.Cancelada)]
+    public void Concluir_parte_aprovar_devolver_e_definir_responsaveis_recusados(StatusAtividade status)
+    {
+        var atividade = Em(status);
+
+        ((Action)(() => atividade.ConcluirParte(_pedro, T0.AddDays(5)))).Should().Throw<ExcecaoDeDominio>();
+        ((Action)(() => atividade.Aprovar(_diana, T0.AddDays(5)))).Should().Throw<ExcecaoDeDominio>();
+        ((Action)(() => atividade.Devolver(_diana, "Ajustar", [_pedro.UsuarioId], T0.AddDays(5)))).Should().Throw<ExcecaoDeDominio>();
+        ((Action)(() => atividade.DefinirResponsaveis([R(_pedro)], _diana, T0.AddDays(5), _diana.UsuarioId)))
+            .Should().Throw<ExcecaoDeDominio>();
+        atividade.Status.Should().Be(status);
     }
 }
