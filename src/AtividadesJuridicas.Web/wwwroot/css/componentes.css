@@ -1618,3 +1618,8 @@ a.aj-evento{text-decoration:none}
 [data-visao="desktop"] .aj-dialogo__cabeca,[data-visao="tablet"] .aj-dialogo__cabeca{padding:var(--espaco-14) var(--espaco-14) 0 var(--espaco-24)}
 [data-visao="desktop"] .aj-dialogo__corpo,[data-visao="tablet"] .aj-dialogo__corpo{flex:0 1 auto;padding:var(--espaco-12) var(--espaco-24) var(--espaco-18)}
 [data-visao="desktop"] .aj-dialogo__rodape,[data-visao="tablet"] .aj-dialogo__rodape{display:flex;gap:var(--espaco-8);padding:var(--espaco-14) var(--espaco-24);border-top-color:var(--borda-suave)}
+
+/* ---------- Produtores (redesenho de dez/2026) ---------- */
+/* Grupo de controles no cabeçalho do painel, alinhado pelo centro: o campo de filtro (Mês) é mais alto que os botões
+   ao lado dele (as ações de exportar da produtividade). Vai junto de aj-painel__botoes, dentro de aj-painel__cabecalho. */
+.aj-painel__botoes--centralizados{align-items:center}
