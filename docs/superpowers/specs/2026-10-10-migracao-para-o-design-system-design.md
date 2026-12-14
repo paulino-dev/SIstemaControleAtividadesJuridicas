@@ -197,6 +197,8 @@ O inventário abaixo vem do levantamento de 2026-10-10. O plano de cada fase rel
 | Não encontrada | `NaoEncontrada*` | `Pages/NaoEncontrada.razor` | Bloco centralizado com símbolo e botão secundário |
 | Menu aberto por "Mais" | `MaisTablet`, `MaisMobile` | `Layout/MainLayout.razor` | Já corresponde; ganha "Mais" ativo |
 
+Emenda da #13 (dezembro de 2026): no início da equipe, o cartão "Agenda da semana" deu lugar ao bloco "Audiências e reuniões da semana" (`Components/Inicio/AudienciasDaSemana.razor`, num painel `aj-painel--medio`). A tela inicial da equipe passou a ser de blocos empilhados, cada um num `ErrorBoundary`; o cartão "Minhas atividades" fica até o resumo de atividades da #12.
+
 Sem quadro, pelo design system: página de erro (bloco centralizado, como a não encontrada), faixa de erro do Blazor (`aj-faixa-erro`) e aviso de reconexão (texto em português; é o `<dialog>` do Blazor, com CSS próprio sobre os tokens e botões `aj-botao`; espera 0,3 s para aparecer, sem movimento).
 
 ### 7.2 Portal do cliente (fase 9B)
