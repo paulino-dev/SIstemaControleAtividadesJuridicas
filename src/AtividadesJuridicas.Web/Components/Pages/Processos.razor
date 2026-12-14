@@ -1,6 +1,7 @@
 @page "/processos"
 @inject IDespachante Despachante
 @inject Recados Recados
+@inject FusoDoEscritorio Fuso
 
 <PageTitle>Processos</PageTitle>
 
@@ -29,8 +30,17 @@ else
     <div class="aj-so-desktop">
         <form class="aj-barra-filtros" role="search" @onsubmit="BuscarAsync" @onsubmit:preventDefault>
             <label class="aj-campo-icone"><Icone Nome="buscar" /><span class="aj-so-leitor">Busca</span><input type="search" class="aj-campo-icone__controle" placeholder="Título, parte contrária ou número CNJ completo" @bind="_texto" /></label>
-            <label class="aj-campo-filtro"><span>Situação</span><select class="aj-campo-filtro__controle" @bind="_situacao"><option value="">Todas</option>@foreach (var situacao in Enum.GetValues<StatusProcesso>())
-                {<option value="@situacao">@RotulosDeProcesso.Situacao(situacao)</option>}</select></label>
+            @if (_semConsultaRecente)
+            {
+                @* O filtro só vale para os ativos: o seletor fica preso em "Ativo" enquanto a caixa estiver marcada. *@
+                <label class="aj-campo-filtro"><span>Situação</span><select class="aj-campo-filtro__controle" disabled><option>Ativo</option></select></label>
+            }
+            else
+            {
+                <label class="aj-campo-filtro"><span>Situação</span><select class="aj-campo-filtro__controle" @bind="_situacao"><option value="">Todas</option>@foreach (var situacao in Enum.GetValues<StatusProcesso>())
+                    {<option value="@situacao">@RotulosDeProcesso.Situacao(situacao)</option>}</select></label>
+            }
+            <label class="aj-opcao aj-opcao--filtro"><input type="checkbox" class="aj-opcao__caixa" @bind="_semConsultaRecente" />Sem consulta nos últimos 7 dias</label>
             <button type="submit" class="aj-botao aj-botao--secundario">Buscar</button>
         </form>
     </div>
@@ -41,8 +51,12 @@ else
     </div>
     <div class="aj-tablet-mobile">
         <div class="aj-chips" role="group" aria-label="Filtrar por situação">
-            <button type="button" class="aj-chip" aria-pressed="@Pressionado(null)" @onclick="() => EscolherSituacaoAsync(null)">@RotuloDeTodas</button>@foreach (var situacao in Enum.GetValues<StatusProcesso>())
-            {<button type="button" class="aj-chip" aria-pressed="@Pressionado(situacao)" @key="situacao" @onclick="() => EscolherSituacaoAsync(situacao)">@RotulosDeProcesso.SituacaoNoPlural(situacao)</button>}
+            <button type="button" class="aj-chip" aria-pressed="@Pressionado(null)" disabled="@_semConsultaRecente" @onclick="() => EscolherSituacaoAsync(null)">@RotuloDeTodas</button>@foreach (var situacao in Enum.GetValues<StatusProcesso>())
+            {<button type="button" class="aj-chip" aria-pressed="@Pressionado(situacao)" disabled="@_semConsultaRecente" @key="situacao" @onclick="() => EscolherSituacaoAsync(situacao)">@RotulosDeProcesso.SituacaoNoPlural(situacao)</button>}
+        </div>
+        @* Separado do grupo de situação; ligado, só os ativos contam e os chips de situação ficam presos em "Ativos". *@
+        <div class="aj-chips">
+            <button type="button" class="aj-chip aj-chip--alerta" aria-pressed="@(_semConsultaRecente ? "true" : "false")" @onclick="AlternarSemConsultaRecenteAsync">Sem consulta há 7 dias</button>
         </div>
     </div>
 
@@ -50,7 +64,7 @@ else
         <div class="aj-so-desktop">
             <div class="aj-tabela-caixa">
                 <table class="aj-tabela">
-                    <thead><tr><th scope="col">Título</th><th scope="col">Número</th><th scope="col">Área</th><th scope="col">Clientes</th><th scope="col">Parte contrária</th><th scope="col">Situação</th><th scope="col"><span class="aj-so-leitor">Ações</span></th></tr></thead>
+                    <thead><tr><th scope="col">Título</th><th scope="col">Número</th><th scope="col">Área</th><th scope="col">Clientes</th><th scope="col">Parte contrária</th><th scope="col">Última consulta</th><th scope="col">Situação</th><th scope="col"><span class="aj-so-leitor">Ações</span></th></tr></thead>
                     <tbody>
                         @foreach (var processo in _pagina.Itens)
                         {
@@ -60,6 +74,14 @@ else
                                 <td>@processo.AreaNome</td>
                                 <td>@(processo.Clientes.Count == 0 ? "—" : string.Join(", ", processo.Clientes))</td>
                                 <td class="aj-tabela__secundaria">@Ou(processo.ParteContraria)</td>
+                                @if (processo.UltimaConsultaEm is { } ultima)
+                                {
+                                    <td class="aj-tabela__data">@Fuso.FormatarData(ultima)</td>
+                                }
+                                else
+                                {
+                                    <td class="aj-tabela__secundaria">Nunca</td>
+                                }
                                 <td class="@(processo.Status == StatusProcesso.Ativo ? null : "aj-tabela__apagada")">@RotulosDeProcesso.Situacao(processo.Status)</td>
                                 <td class="aj-tabela__acao"><a href="@Ficha(processo)" class="aj-botao aj-botao--fantasma aj-botao--seta">Abrir<Icone Nome="avancar" /></a></td>
                             </tr>
@@ -78,6 +100,7 @@ else
                     <a href="@Ficha(processo)" class="aj-cartao" @key="processo.Id">
                         <span class="aj-cartao__titulo">@processo.Titulo</span>
                         <span class="aj-cartao__meta aj-cartao__meta--tabular">@RotulosDeProcesso.Numero(processo.NumeroCnj)<br />@($"{processo.AreaNome} · {(processo.Clientes.Count == 0 ? "Sem cliente" : string.Join(", ", processo.Clientes))}")</span>
+                        <span class="aj-cartao__nota">@(processo.UltimaConsultaEm is { } ultima ? $"Última consulta: {Fuso.FormatarData(ultima)}" : "Nunca consultado")</span>
                         <span class="aj-cartao__rodape"><span class="aj-cartao__resumo">@(string.IsNullOrWhiteSpace(processo.ParteContraria) ? "Sem parte contrária" : processo.ParteContraria)</span><span class="@(processo.Status == StatusProcesso.Ativo ? "aj-cartao__situacao" : "aj-cartao__situacao aj-cartao__situacao--apagada")">@RotulosDeProcesso.Situacao(processo.Status)</span></span>
                     </a>
                 }
@@ -103,6 +126,7 @@ else
     private UsuarioAutenticado? _ator;
     private string? _texto;
     private StatusProcesso? _situacao;
+    private bool _semConsultaRecente;
     private PaginaDeProcessos _pagina = Vazia;
     private int _paginaPedida = 1;
     private string? _erro;
@@ -123,7 +147,7 @@ else
     private async Task CarregarAsync(int pagina)
     {
         _paginaPedida = pagina;
-        var resultado = await Despachante.EnviarAsync(new ListarProcessos(_texto, null, _situacao, pagina));
+        var resultado = await Despachante.EnviarAsync(new ListarProcessos(_texto, null, _situacao, pagina, _semConsultaRecente));
 
         if (resultado.Erro == TipoErro.AcessoNegado)
         {
@@ -167,7 +191,15 @@ else
     private string RotuloDeTodas =>
         _erro is null && _pagina.TodasAsSituacoes > 0 ? $"Todas · {_pagina.TodasAsSituacoes}" : "Todas";
 
-    private string Pressionado(StatusProcesso? situacao) => _situacao == situacao ? "true" : "false";
+    private Task AlternarSemConsultaRecenteAsync()
+    {
+        _semConsultaRecente = !_semConsultaRecente;
+        return BuscarAsync();
+    }
+
+    // Com o filtro dos sem consulta ligado, só os ativos contam: o chip "Ativos" aparece marcado.
+    private string Pressionado(StatusProcesso? situacao) =>
+        (_semConsultaRecente ? situacao == StatusProcesso.Ativo : _situacao == situacao) ? "true" : "false";
 
     private static string Ficha(ProcessoResumo processo) => $"/processos/{processo.Id}";
 

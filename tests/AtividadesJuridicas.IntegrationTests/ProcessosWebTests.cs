@@ -4,6 +4,7 @@ using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Cadastros;
 using AtividadesJuridicas.Web.Components.Pages;
+using AtividadesJuridicas.Web.Infra;
 
 namespace AtividadesJuridicas.IntegrationTests;
 
@@ -41,12 +42,12 @@ public class ProcessosWebTests(BancoFixture banco) : IAsyncLifetime
         desktop.Should().MatchRegex("<form class=\"aj-barra-filtros\" role=\"search\"")
             .And.Contain("placeholder=\"Título, parte contrária ou número CNJ completo\"")
             .And.MatchRegex("(?s)<label class=\"aj-campo-filtro\">\\s*<span>Situação</span>\\s*<select class=\"aj-campo-filtro__controle\"[^>]*>.*?Todas</option>.*?Encerrado</option>")
-            .And.MatchRegex("(?s)<td class=\"aj-tabela__principal\">Reclamação trabalhista</td>\\s*<td class=\"aj-tabela__data\">1234567-85.2024.8.02.0001</td>\\s*<td>Trabalhista</td>\\s*<td>Maria Silva</td>\\s*<td class=\"aj-tabela__secundaria\">Empresa X</td>\\s*<td>Ativo</td>")
+            .And.MatchRegex("(?s)<td class=\"aj-tabela__principal\">Reclamação trabalhista</td>\\s*<td class=\"aj-tabela__data\">1234567-85.2024.8.02.0001</td>\\s*<td>Trabalhista</td>\\s*<td>Maria Silva</td>\\s*<td class=\"aj-tabela__secundaria\">Empresa X</td>\\s*<td class=\"aj-tabela__secundaria\">Nunca</td>\\s*<td>Ativo</td>")
             .And.MatchRegex("<a href=\"/processos/[0-9a-f-]{36}\" class=\"aj-botao aj-botao--fantasma aj-botao--seta\">")
             .And.Contain("Página 1 de 1 · 1 processo");
         var cartoes = BlocoDeVisao.De(html, "aj-tablet-mobile");
         cartoes.Should().MatchRegex("(?s)<div class=\"aj-chips\" role=\"group\" aria-label=\"Filtrar por situação\">\\s*<button type=\"button\" class=\"aj-chip\" aria-pressed=\"true\"[^>]*>Todas · 1</button>\\s*<button type=\"button\" class=\"aj-chip\" aria-pressed=\"false\"[^>]*>Ativos</button>")
-            .And.MatchRegex("(?s)<a href=\"/processos/[0-9a-f-]{36}\" class=\"aj-cartao\">\\s*<span class=\"aj-cartao__titulo\">Reclamação trabalhista</span>\\s*<span class=\"aj-cartao__meta aj-cartao__meta--tabular\">1234567-85.2024.8.02.0001<br\\s*/?>Trabalhista · Maria Silva</span>\\s*<span class=\"aj-cartao__rodape\">\\s*<span class=\"aj-cartao__resumo\">Empresa X</span>\\s*<span class=\"aj-cartao__situacao\">Ativo</span>");
+            .And.MatchRegex("(?s)<a href=\"/processos/[0-9a-f-]{36}\" class=\"aj-cartao\">\\s*<span class=\"aj-cartao__titulo\">Reclamação trabalhista</span>\\s*<span class=\"aj-cartao__meta aj-cartao__meta--tabular\">1234567-85.2024.8.02.0001<br\\s*/?>Trabalhista · Maria Silva</span>\\s*<span class=\"aj-cartao__nota\">Nunca consultado</span>\\s*<span class=\"aj-cartao__rodape\">\\s*<span class=\"aj-cartao__resumo\">Empresa X</span>\\s*<span class=\"aj-cartao__situacao\">Ativo</span>");
         html.Should().MatchRegex("<input type=\"search\" class=\"aj-campo-icone__controle\" form=\"busca-de-processos\"");
     }
 
@@ -77,7 +78,7 @@ public class ProcessosWebTests(BancoFixture banco) : IAsyncLifetime
         var html = WebUtility.HtmlDecode(await (await _app.ClienteAutenticadoAsync()).GetStringAsync("/processos"));
 
         BlocoDeVisao.De(html, "aj-so-desktop").Should().MatchRegex(
-            "(?s)<td class=\"aj-tabela__principal\">Figueiredo — inventário</td>\\s*<td class=\"aj-tabela__secundaria\">Sem número</td>\\s*<td>Trabalhista</td>\\s*<td>Maria Silva</td>\\s*<td class=\"aj-tabela__secundaria\">—</td>\\s*<td class=\"aj-tabela__apagada\">Suspenso</td>");
+            "(?s)<td class=\"aj-tabela__principal\">Figueiredo — inventário</td>\\s*<td class=\"aj-tabela__secundaria\">Sem número</td>\\s*<td>Trabalhista</td>\\s*<td>Maria Silva</td>\\s*<td class=\"aj-tabela__secundaria\">—</td>\\s*<td class=\"aj-tabela__secundaria\">Nunca</td>\\s*<td class=\"aj-tabela__apagada\">Suspenso</td>");
         BlocoDeVisao.De(html, "aj-tablet-mobile").Should()
             .Contain("Sem número<br").And.Contain("Trabalhista · Maria Silva")
             .And.Contain("<span class=\"aj-cartao__resumo\">Sem parte contrária</span>")
@@ -115,6 +116,27 @@ public class ProcessosWebTests(BancoFixture banco) : IAsyncLifetime
 
         html.Should().Contain("Falha de teste.").And.Contain(">Tentar de novo</button>");
         html.Should().NotContain("Nenhum processo.").And.NotContain("Todas ·").And.NotContain("Página 1");
+    }
+
+    [Fact]
+    public async Task Lista_mostra_a_coluna_Ultima_consulta()
+    {
+        var admin = await _app.IdDoUsuarioAsync(AplicacaoDeTeste.EmailDoAdmin);
+        var processo = (await _app.ExecutarAsync(admin, new ListarProcessos())).Valor!.Itens.Single();
+        var consultadaEm = DateTime.UtcNow.AddHours(-1);
+        (await _app.ExecutarAsync(admin, new RegistrarConsultaDoProcesso(processo.Id, consultadaEm, null, "Sem novidade.")))
+            .Sucesso.Should().BeTrue();
+        var data = new FusoDoEscritorio("America/Sao_Paulo").FormatarData(consultadaEm);
+
+        var html = WebUtility.HtmlDecode(await (await _app.ClienteAutenticadoAsync()).GetStringAsync("/processos"));
+
+        BlocoDeVisao.De(html, "aj-so-desktop").Should()
+            .MatchRegex("<th scope=\"col\">Parte contrária</th><th scope=\"col\">Última consulta</th><th scope=\"col\">Situação</th>")
+            .And.MatchRegex($"(?s)<td class=\"aj-tabela__secundaria\">Empresa X</td>\\s*<td class=\"aj-tabela__data\">{data}</td>")
+            .And.MatchRegex("<label class=\"aj-opcao aj-opcao--filtro\"><input type=\"checkbox\" class=\"aj-opcao__caixa\"[^>]*>Sem consulta nos últimos 7 dias</label>");
+        BlocoDeVisao.De(html, "aj-tablet-mobile").Should()
+            .Contain($"<span class=\"aj-cartao__nota\">Última consulta: {data}</span>")
+            .And.MatchRegex("<button type=\"button\" class=\"aj-chip aj-chip--alerta\" aria-pressed=\"false\"[^>]*>Sem consulta há 7 dias</button>");
     }
 
     [Fact]

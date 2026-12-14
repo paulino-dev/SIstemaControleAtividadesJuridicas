@@ -268,8 +268,19 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 {
     public List<Processo> Itens { get; } = [];
 
-    public Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
-        Task.FromResult(Itens.FirstOrDefault(p => p.Id == id));
+    /// <summary>As consultas do cenário: dão a última consulta e o filtro dos sem consulta recente.</summary>
+    public ProcessoConsultaRepositorioFalso? Consultas { get; set; }
+
+    /// <summary>Quantas vezes o agregado foi carregado (<see cref="ObterPorIdAsync"/>).</summary>
+    public int Carregamentos { get; private set; }
+
+    public Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct)
+    {
+        Carregamentos++;
+        return Task.FromResult(Itens.FirstOrDefault(p => p.Id == id));
+    }
+
+    public Task<bool> ExisteAsync(Guid id, CancellationToken ct) => Task.FromResult(Itens.Any(p => p.Id == id));
 
     public Task<bool> ExisteNumeroCnjAsync(NumeroCnj numero, Guid? excetoId, CancellationToken ct) =>
         Task.FromResult(Itens.Any(p => p.NumeroCnj == numero && p.Id != excetoId));
@@ -282,6 +293,8 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
         IEnumerable<Processo> consulta = Itens;
         if (filtro.Status is { } status) consulta = consulta.Where(p => p.Status == status);
         if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(p => p.Clientes.Any(c => c.ClienteId == clienteId));
+        if (filtro.SemConsultaDesdeUtc is { } corte)
+            consulta = consulta.Where(p => !(Consultas?.Itens.Any(c => c.ProcessoId == p.Id && c.ConsultadaEm >= corte) ?? false));
 
         if (NumeroCnj.TentarCriar(filtro.Busca, out var numero))
             consulta = consulta.Where(p => p.NumeroCnj == numero);
@@ -293,7 +306,11 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 
     public Task<Pagina<ProcessoResumo>> ListarAsync(FiltroDeProcessos filtro, int pagina, int tamanho, CancellationToken ct)
     {
-        var todos = Filtrar(filtro).OrderBy(p => p.Titulo).ToList();
+        var filtrados = Filtrar(filtro);
+        var todos = (filtro.SemConsultaDesdeUtc is null
+            ? filtrados.OrderBy(p => p.Titulo)
+            : filtrados.OrderBy(p => Consultas?.UltimaDe(p.Id) is not null).ThenBy(p => Consultas?.UltimaDe(p.Id)).ThenBy(p => p.Titulo))
+            .ThenBy(p => p.Id).ToList();
         return Task.FromResult(new Pagina<ProcessoResumo>(
             [.. todos.Skip((pagina - 1) * tamanho).Take(tamanho).Select(Resumo)], todos.Count, pagina, tamanho));
     }
@@ -317,7 +334,8 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 
     private ProcessoResumo Resumo(Processo p) => new(
         p.Id, p.NumeroCnj?.Formatado, p.Titulo, NomeDaArea(p.AreaAtuacaoId), p.Status,
-        [.. p.Clientes.Select(v => clientes.Itens.First(c => c.Id == v.ClienteId).Nome).Order()], p.ParteContraria);
+        [.. p.Clientes.Select(v => clientes.Itens.First(c => c.Id == v.ClienteId).Nome).Order()], p.ParteContraria,
+        Consultas?.UltimaDe(p.Id));
 
     private string NomeDaArea(Guid id) => areas.Itens.First(a => a.Id == id).Nome;
 
@@ -339,6 +357,12 @@ public sealed class ProcessoRepositorioFalso(AreaAtuacaoRepositorioFalso areas, 
 public sealed class CalendarioFixo : ICalendarioDoEscritorio
 {
     public DateOnly Hoje { get; set; } = new(2026, 10, 9);
+
+    public TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+
+    public DateTime ParaLocal(DateTime utc) => ConversaoDeFuso.ParaLocal(Fuso, utc);
+
+    public DateTime InicioDoDiaEmUtc(DateOnly dia) => ConversaoDeFuso.InicioDoDiaEmUtc(Fuso, dia);
 }
 
 public sealed class AtividadeRepositorioFalso(
@@ -452,6 +476,44 @@ public sealed class AtividadeRepositorioFalso(
     public void Adicionar(Atividade atividade) => Itens.Add(atividade);
 
     public void Remover(Atividade atividade) => Itens.Remove(atividade);
+}
+
+/// <summary>As consultas em memória, na ordem e com os nomes que o banco daria.</summary>
+public sealed class ProcessoConsultaRepositorioFalso(UsuarioRepositorioFalso usuarios) : IProcessoConsultaRepositorio
+{
+    public List<ProcessoConsulta> Itens { get; } = [];
+
+    public void Adicionar(ProcessoConsulta consulta) => Itens.Add(consulta);
+
+    public Task<ProcessoConsulta?> ObterPorIdAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(Itens.FirstOrDefault(c => c.Id == id));
+
+    public Task<ListaDeConsultasDoProcesso> ListarDoProcessoAsync(Guid processoId, int? limite, CancellationToken ct)
+    {
+        var doProcesso = Itens.Where(c => c.ProcessoId == processoId)
+            .OrderByDescending(c => c.ConsultadaEm).ThenByDescending(c => c.RegistradaEm).ThenByDescending(c => c.Id)
+            .ToList();
+        var pedidas = limite is { } quantas ? doProcesso.Take(quantas) : doProcesso;
+        return Task.FromResult(new ListaDeConsultasDoProcesso(
+            [.. pedidas.Select(c => new ConsultaDoProcessoDetalhe(
+                c.Id, c.ConsultadaEm, c.UltimaMovimentacaoEm, c.Texto, c.AutorId, Nome(c.AutorId), c.RegistradaEm,
+                c.NumeroDaVersao, Nome(c.VersaoEscritaPor), c.VersaoEscritaEm, false))],
+            doProcesso.Count));
+    }
+
+    public Task<IReadOnlyList<VersaoDaConsultaDetalhe>> ListarVersoesAsync(Guid consultaId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<VersaoDaConsultaDetalhe>>([.. Itens
+            .Where(c => c.Id == consultaId)
+            .SelectMany(c => c.VersoesAnteriores)
+            .OrderByDescending(v => v.Numero)
+            .Select(v => new VersaoDaConsultaDetalhe(
+                v.Numero, v.ConsultadaEm, v.UltimaMovimentacaoEm, v.Texto, Nome(v.EscritaPor), v.EscritaEm))]);
+
+    /// <summary>A última consulta de cada processo, para o resumo da lista de processos.</summary>
+    public DateTime? UltimaDe(Guid processoId) =>
+        Itens.Where(c => c.ProcessoId == processoId).Select(c => (DateTime?)c.ConsultadaEm).Max();
+
+    private string? Nome(Guid usuarioId) => usuarios.Itens.FirstOrDefault(u => u.Id == usuarioId)?.Nome;
 }
 
 public sealed class ComentarioRepositorioFalso(UsuarioRepositorioFalso usuarios) : IComentarioRepositorio
@@ -624,6 +686,7 @@ public sealed class Cenario
     public EventoRepositorioFalso Eventos { get; }
     public AtividadesDoProcessoFalso AtividadesDoProcesso { get; }
     public ComentarioRepositorioFalso Comentarios { get; }
+    public ProcessoConsultaRepositorioFalso Consultas { get; }
     public CalendarioFixo Calendario { get; } = new();
     public HasherFalso Hasher { get; } = new();
     public RelogioFixo Relogio { get; } = new();
@@ -654,6 +717,8 @@ public sealed class Cenario
         Solicitacoes = new SolicitacaoRepositorioFalso(Usuarios, Clientes, Atividades, Documentos);
         ResponsaveisDeAtividade = new ResponsaveisDeAtividadeFalso(Atividades);
         Comentarios = new ComentarioRepositorioFalso(Usuarios);
+        Consultas = new ProcessoConsultaRepositorioFalso(Usuarios);
+        Processos.Consultas = Consultas;
         Perfis.Itens.AddRange([PerfilDiretor, PerfilProducao]);
         Diretor = NovoUsuario("Diana Diretora", "diana@x.com", PerfilDiretor);
     }

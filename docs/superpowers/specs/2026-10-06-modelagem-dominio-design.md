@@ -49,7 +49,7 @@ Não são copiados: multi-tenant por banco, mensageria, microserviços, controll
 | Contexto | Agregados | Depende de |
 |---|---|---|
 | Identidade | `Usuario`, `Perfil` | — |
-| Cadastros | `Cliente`, `Processo`, `AreaAtuacao` | Identidade |
+| Cadastros | `Cliente`, `Processo`, `ProcessoConsulta`, `AreaAtuacao` | Identidade |
 | Documentos | `Documento` | Identidade |
 | Atividades | `Atividade` | Identidade, Cadastros, Documentos |
 | Solicitações | `SolicitacaoDoCliente` | Identidade, Cadastros, Documentos, Atividades |
@@ -65,6 +65,9 @@ erDiagram
     AreaAtuacao |o--o{ Atividade : classifica
     Processo ||--|{ ProcessoCliente : tem
     Cliente ||--o{ ProcessoCliente : participa
+    Processo ||--o{ ProcessoConsulta : registra
+    ProcessoConsulta ||--o{ ProcessoConsultaVersao : guarda
+    Usuario ||--o{ ProcessoConsulta : consulta
     Cliente |o--o{ Atividade : demanda
     Processo |o--o{ Atividade : origina
     Atividade ||--o{ AtividadeResponsavel : tem
@@ -188,6 +191,7 @@ Perfil Cliente e portão:
 | Usuários e perfis | Tudo | Sem acesso | Sem acesso |
 | Áreas de atuação | Tudo | Lê os nomes ao consultar cadastros; não gerencia | Sem acesso |
 | Clientes e processos | Tudo | Somente leitura | Sem acesso |
+| Consultas processuais | Registra, lê e corrige todas | Registra e lê todas; corrige as que registrou | Sem acesso |
 | Documentos Gerais | Tudo | Leitura conforme lista de acesso | Sem acesso |
 | Contratos de Honorários | Tudo | Sem acesso | Sem acesso |
 | Documentos do cliente | Tudo | Sem acesso | Leitura dos do próprio cliente |
@@ -248,6 +252,24 @@ Regras:
 - Toda mudança nos vínculos carimba a última alteração do processo e gera o evento `processo_clientes_alterados` (ver seção 10).
 - Edições simultâneas do mesmo processo: a segunda gravação é recusada como conflito ("O processo foi alterado por outra pessoa. Recarregue e tente novamente."). O controle cobre gravações concorrentes; um formulário aberto há mais tempo ainda grava por cima do estado atual.
 - Abrir um processo mostra o nome e o documento (CPF/CNPJ) de cada cliente; a consulta fica registrada como visualização do processo.
+
+### ProcessoConsulta
+
+A consulta processual: o registro que a equipe faz ao consultar o processo no tribunal, exibido na ficha em "Consultas e atualizações". É agregado próprio, fora de `Processo`. Registrar ou corrigir uma consulta não altera o processo, não carimba a última alteração dele, não muda a versão da linha nem a situação. O desenho completo está em `2026-12-14-consultas-do-processo-design.md`.
+
+| Campo | Regra |
+|---|---|
+| `ProcessoId`, `AutorId`, `RegistradaEm` | Fixados no registro |
+| `ConsultadaEm` | Obrigatório; truncado ao minuto; não futuro nem anterior a 2000 |
+| `UltimaMovimentacaoEm` | Data opcional; não anterior a 2000 nem posterior ao dia da consulta no fuso do escritório |
+| `Texto` | Obrigatório, até 4.000 caracteres, aparado |
+| `NumeroDaVersao`, `VersaoEscritaPor`, `VersaoEscritaEm` | A versão vigente e quem a escreveu |
+
+`ProcessoConsultaVersao` (dentro do agregado): cópia de cada versão substituída por uma correção, com quem a escreveu e quando. Somente inserção, garantida também na gravação.
+
+- Toda a equipe registra, em qualquer situação do processo. Corrigem o autor e a Diretoria; a correção por outro é recusada com validação e registrada como acesso negado. Não há exclusão.
+- A correção envia o número da versão vista; se a consulta mudou nesse intervalo, é recusada ("Esta consulta foi corrigida por outra pessoa. Confira a versão atual."). Correção sem mudança não cria versão.
+- A lista de processos mostra a última consulta de cada um. O filtro "Sem consulta nos últimos 7 dias" traz só processos ativos sem consulta hoje nem nos seis dias anteriores (fuso do escritório), com os nunca consultados e os consultados há mais tempo primeiro.
 
 ## 7. Documentos
 
@@ -609,6 +631,7 @@ Registra consultas.
 - Em atividades: listar registra `Listou`; abrir uma atividade registra `Visualizou`; listar os comentários de uma atividade registra `Listou` (recurso `AtividadeComentario`). A consulta do portal (`ListarMeuAndamento`) registra `Listou` no recurso `Atividade`, com a situação e a página em `Detalhe`.
 - Em solicitações: listar (`ListarMinhasSolicitacoes`, pelo cliente, e `ListarSolicitacoes`, pela Diretoria) registra `Listou` e abrir uma (`ObterMinhaSolicitacao` e `ObterSolicitacao`) registra `Visualizou`, no recurso `Solicitacao`. As duas listagens registram a situação e a página em `Detalhe`; só a da Diretoria registra também o cliente filtrado. A solicitação de outro cliente, pedida pelo cliente, responde `NaoEncontrado` sem evento de acesso negado; se esse registro deve existir é decisão de produto em aberto.
 - Na agenda: listar eventos registra `Listou`; abrir um evento registra `Visualizou`.
+- Nas consultas processuais (`ProcessoConsulta`; aqui "consulta" é a consulta processual, não a leitura auditada que esta seção registra): listar as consultas processuais de um processo registra `Listou` no recurso `ProcessoConsulta`, com `{ ProcessoId, Todas }` em `Detalhe`; listar as versões anteriores de uma consulta processual registra `Listou` no recurso `ProcessoConsultaVersao`, com `{ ConsultaId }` em `Detalhe`. A correção recusada a quem não é o autor nem da Diretoria registra o evento `acesso_negado`.
 - Na produtividade: consultar a produtividade de um produtor registra `Visualizou` (recurso `Produtividade`), com o produtor em `RecursoId` e o período em `Detalhe`. A lista de produtores fica registrada pela listagem de usuários, que a tela reutiliza.
 
 ### Regras comuns
@@ -641,6 +664,6 @@ Registra consultas.
 
 Recursos de IA; notificações por e-mail ou mensagem; recorrência de eventos e de atividades; controle de horas e financeiro; permissões granulares por ação; versionamento de documentos; múltiplos escritórios; pontuação ponderada, metas e fechamento mensal de produtividade; complexidade configurável.
 
-Do portal do cliente, ficam de fora, por decisão registrada em `2026-10-08-portal-do-cliente-design.md` (seção 12): aviso ao cliente por e-mail ou mensagem; cadastro do usuário pelo próprio cliente e recuperação de senha por e-mail; um usuário representando mais de um cliente; ocultar uma atividade do cliente; ficha, comentários ou anexos de atividade para o cliente; processos e agenda para o cliente; publicar um Documento Geral existente na área do cliente.
+Do portal do cliente, ficam de fora, por decisão registrada em `2026-10-08-portal-do-cliente-design.md` (seção 12): aviso ao cliente por e-mail ou mensagem; cadastro do usuário pelo próprio cliente e recuperação de senha por e-mail; um usuário representando mais de um cliente; ocultar uma atividade do cliente; ficha, comentários ou anexos de atividade para o cliente; processos e agenda para o cliente; consultas processuais; publicar um Documento Geral existente na área do cliente.
 
 "Envio de arquivos pelo cliente" saiu dessa lista com as solicitações: o cliente envia arquivos, mas só como anexo de uma solicitação (seção 8). Enviar documento às áreas "Meus documentos" e "Documentos comuns" continua fora do escopo do portal.

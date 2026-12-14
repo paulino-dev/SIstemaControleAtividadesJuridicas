@@ -1,6 +1,7 @@
 @page "/processos/{Id:guid}"
 @inject IDespachante Despachante
 @inject Recados Recados
+@using AtividadesJuridicas.Web.Components.Processos
 
 <PageTitle>@(_processo?.Titulo ?? "Processo")</PageTitle>
 
@@ -39,9 +40,26 @@ else
         <Aviso @key="_versaoDoAviso" Tipo="@(_falhou ? TipoDeAviso.Erro : TipoDeAviso.Sucesso)" Revelar="true">@_mensagem</Aviso>
     }
 
-    <div class="aj-so-desktop">
-        <div class="aj-lado-a-lado aj-lado-a-lado--ficha">
-            <div class="aj-lado-a-lado__lista aj-pilha">
+    <div class="aj-so-mobile">
+        <Abas Rotulo="Assuntos do processo" Itens="@AbasDaFicha" Ativa="@_aba" AoEscolher="(string aba) => _aba = aba" />
+    </div>
+
+    @* O painel de consultas tem estado e aparece uma vez só; os painéis sem estado continuam nos invólucros de visão. O
+       painel Dados vem primeiro e o CSS o leva para a direita no desktop. No tablet a pilha é Dados, Clientes,
+       Observações, Consultas e Situação; no mobile, as abas escondem o que não é da aba escolhida. *@
+    <div class="aj-lado-a-lado aj-lado-a-lado--painel-primeiro aj-lado-a-lado--ficha">
+        <div class="aj-so-desktop">
+            <div class="aj-lado-a-lado__painel aj-pilha">
+                @Dados
+                @if (Diretoria)
+                {
+                    @Situacao
+                }
+            </div>
+        </div>
+
+        <div class="aj-lado-a-lado__lista aj-pilha">
+            <div class="aj-so-desktop">
                 <section class="aj-painel">
                     <h2>Clientes do processo</h2>
                     <div class="aj-tabela-caixa aj-tabela-caixa--plana">
@@ -63,37 +81,33 @@ else
                 </section>
                 @Observacoes
             </div>
-            <div class="aj-lado-a-lado__painel aj-pilha">
-                @Dados
-                @if (Diretoria)
-                {
-                    @Situacao
-                }
-            </div>
-        </div>
-    </div>
-
-    <div class="aj-tablet-mobile">
-        <div class="aj-so-mobile">
-            <Abas Rotulo="Assuntos do processo" Itens="@AbasDaFicha" Ativa="@_aba" AoEscolher="(string aba) => _aba = aba" />
-        </div>
-        <div class="@ClasseDaAba("dados")" id="dados-do-processo">@Dados</div>
-        <div class="@ClasseDaAba("clientes")" id="clientes-do-processo">
-            <section class="aj-painel">
-                <h2>Clientes do processo</h2>
-                <div class="aj-linhas aj-linhas--folgadas">
-                    @foreach (var cliente in p.Clientes)
-                    {
-                        <a href="@($"/clientes/{cliente.ClienteId}")" class="aj-linha aj-linha--link" @key="cliente.ClienteId"><span class="aj-linha__texto"><span class="aj-linha__titulo">@cliente.Nome</span><span class="aj-ajuda">@DocumentoEPolo(cliente)</span></span><Icone Nome="avancar" Classe="aj-cartao__seta" /></a>
-                    }
+            <div class="aj-tablet-mobile">
+                <div class="@ClasseDaAba("dados")" id="dados-do-processo">@Dados</div>
+                <div class="@ClasseDaAba("clientes")" id="clientes-do-processo">
+                    <section class="aj-painel">
+                        <h2>Clientes do processo</h2>
+                        <div class="aj-linhas aj-linhas--folgadas">
+                            @foreach (var cliente in p.Clientes)
+                            {
+                                <a href="@($"/clientes/{cliente.ClienteId}")" class="aj-linha aj-linha--link" @key="cliente.ClienteId"><span class="aj-linha__texto"><span class="aj-linha__titulo">@cliente.Nome</span><span class="aj-ajuda">@DocumentoEPolo(cliente)</span></span><Icone Nome="avancar" Classe="aj-cartao__seta" /></a>
+                            }
+                        </div>
+                    </section>
                 </div>
-            </section>
+                <div class="@ClasseDaAba("dados")" id="observacoes-do-processo">@Observacoes</div>
+            </div>
+            @* A chave é o processo: abrir outra ficha nesta mesma tela recria o painel. *@
+            <div class="@ClasseDaAba("consultas")" id="consultas-do-processo">
+                <ConsultasDoProcesso @key="p.Id" ProcessoId="p.Id" AoContar="ContarConsultas"
+                                     OnAcessoEncerrado="EncerrarAcesso" OnProcessoNaoEncontrado="CarregarAsync" />
+            </div>
+            @if (Diretoria)
+            {
+                <div class="aj-tablet-mobile">
+                    <div class="@ClasseDaAba("situacao")" id="situacao-do-processo">@Situacao</div>
+                </div>
+            }
         </div>
-        <div class="@ClasseDaAba("dados")" id="observacoes-do-processo">@Observacoes</div>
-        @if (Diretoria)
-        {
-            <div class="@ClasseDaAba("situacao")" id="situacao-do-processo">@Situacao</div>
-        }
     </div>
 
     @if (Diretoria)
@@ -122,6 +136,7 @@ else
     private bool _falhou;
     private Recado? _recado;
     private Guid? _idCarregado;
+    private int? _totalDeConsultas;
 
     // A geração do aviso de resultado: cada mensagem nova do "Alterar" recria o Aviso (a chave muda), que se revela de
     // novo e recebe o foco (o "Alterar" fica desabilitado durante a gravação). O recado de outra tela é outro aviso.
@@ -147,6 +162,7 @@ else
         _naoEncontrado = false;
         _erro = null;
         _aba = "dados";
+        _totalDeConsultas = null;
         _mensagem = null;
 
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
@@ -221,6 +237,7 @@ else
             [
                 new("dados", "Dados", Painel: "dados-do-processo observacoes-do-processo"),
                 new("clientes", "Clientes", _processo!.Clientes.Count, "clientes-do-processo"),
+                new("consultas", "Consultas", _totalDeConsultas, "consultas-do-processo"),
             ];
             if (Diretoria) abas.Add(new("situacao", "Situação", Painel: "situacao-do-processo"));
             return abas;
@@ -232,6 +249,8 @@ else
     private IEnumerable<StatusProcesso> OutrasSituacoes => Enum.GetValues<StatusProcesso>().Where(s => s != _processo!.Status);
 
     private void AbrirSituacao() => _aba = "situacao";
+
+    private void ContarConsultas(int total) => _totalDeConsultas = total;
 
     private RenderFragment EditarDoDesktop =>
         @<a href="@Edicao" class="aj-botao aj-botao--secundario">Editar</a>;
