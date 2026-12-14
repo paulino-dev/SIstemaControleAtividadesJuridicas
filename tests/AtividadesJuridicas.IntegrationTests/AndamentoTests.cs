@@ -286,6 +286,21 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
     }
 
     [Fact]
+    public async Task Andamento_volta_a_em_andamento_quando_a_Diretoria_reativa()
+    {
+        var id = await CriarAsync("Cancelada da Maria", _maria);
+        await CancelarAsync(id);
+        var cancelada = (await ExecutarAsync(_admin, new ObterAtividade(id))).Valor!;
+
+        var reativada = await ExecutarAsync(_admin, new ReativarAtividade(id, cancelada.DataEntrega, "O cliente voltou", cancelada.Versao));
+
+        reativada.Sucesso.Should().BeTrue(reativada.Mensagem);
+        var andamento = await AndamentoAsync(_carla);
+        andamento.Atividades.Itens.Should().ContainSingle().Which.Situacao.Should().Be(SituacaoDoAndamento.EmAndamento);
+        andamento.Should().Match<AndamentoDoCliente>(a => a.EmAndamento == 1 && a.Concluidas == 0 && a.Canceladas == 0);
+    }
+
+    [Fact]
     public async Task Andamento_ordena_canceladas_por_ultimo()
     {
         // Criadas nesta ordem: K e L canceladas, A em andamento, X concluída; as canceladas vão para o fim, da criação

@@ -135,7 +135,7 @@ Regras:
 - Usuário inativo não faz login e não pode ser incluído como responsável, revisor ou participante. Continua visível no histórico.
 - O sistema sempre mantém ao menos um usuário ativo com perfil de tipo `Diretoria`. Inativar, excluir ou trocar o perfil do último é recusado.
 - Não há cadastro público. Somente a Diretoria cria, edita, inativa usuários e troca perfis.
-- Antes de inativar um usuário, a tela mostra à Diretoria o que ficará parado com ele: partes de atividade pendentes, atividades não concluídas em que ele é o revisor e eventos ainda não terminados em que participa. É um aviso, não um bloqueio: a inativação segue com uma segunda confirmação.
+- Antes de inativar um usuário, a tela mostra à Diretoria o que ficará parado com ele: partes de atividade pendentes, atividades não encerradas (em aberto ou suspensas; desde 2026-12-14, a cancelada não conta) em que ele é o revisor e eventos ainda não terminados em que participa. É um aviso, não um bloqueio: a inativação segue com uma segunda confirmação.
 - O nome dos usuários ativos da equipe (perfis `Diretoria` e `Producao`) é visível a qualquer usuário interno autenticado, para a escolha de participantes de evento. Os demais dados de usuário são da Diretoria.
 - Usuário de cliente pertence a exatamente um cliente (`ClienteId`); um cliente pode ter vários usuários. Só a Diretoria cria e edita usuário de cliente. O cliente precisa existir e estar ativo na criação e na troca; manter o mesmo cliente na edição não o revalida.
 - O usuário não troca entre o tipo `Cliente` e os tipos internos. Perfil de cliente sem cliente, ou perfil interno com cliente, é recusado pelo domínio.

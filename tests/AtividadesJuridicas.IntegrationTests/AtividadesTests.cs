@@ -427,6 +427,16 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         (await HistoricoNoBancoAsync(id)).Select(h => h.StatusNovo).Should().Equal(
             StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Suspensa, StatusAtividade.Cancelada,
             StatusAtividade.EmAndamento);
+
+        // Suspensa e retomada de novo depois de reativar, num escopo novo: a volta é a última situação em aberto.
+        (await ExecutarAsync(_diana, new SuspenderAtividade(id, "Aguardando o cliente de novo"))).Sucesso.Should().BeTrue();
+        var suspensa = (await ExecutarAsync(_diana, new ObterAtividade(id))).Valor!;
+        suspensa.SituacaoDeVolta.Should().Be(StatusAtividade.EmAndamento);
+        var retomada = await ExecutarAsync(_diana, new RetomarAtividade(id, Entrega, null, suspensa.Versao));
+        retomada.Sucesso.Should().BeTrue(retomada.Mensagem);
+
+        (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.EmAndamento);
+        (await HistoricoNoBancoAsync(id)).Should().HaveCount(7);
     }
 
     [Fact]
