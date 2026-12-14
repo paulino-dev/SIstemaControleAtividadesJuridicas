@@ -1,0 +1,421 @@
+@inject IDespachante Despachante
+@inject Foco Foco
+@inject FusoDoEscritorio Fuso
+
+@* O quadro "Responsáveis" da ficha da atividade, uma vez só em todas as visões. Fechado, a lista e o revisor no pé;
+   aberto, a edição no lugar: a completa (quem é responsável, o direcionamento de cada um e o revisor) ou só a troca
+   do revisor. Abrir relê a atividade e a lista de usuários: o formulário e a versão gravada saem dessa leitura. A
+   ficha fica sabendo que a edição está aberta por AoMudarEdicao e trava as outras ações enquanto isso. *@
+<section class="aj-painel aj-painel--ficha aj-painel--responsaveis">
+    <div class="aj-painel__cabecalho">
+        <h2>Responsáveis</h2>
+        @if (!_aberta && TextoDoBotao is { } texto && !VazioComEscolher)
+        {
+            <button type="button" class="aj-botao aj-botao--secundario" id="alterar-responsaveis" disabled="@Bloqueado" @onclick="AbrirPeloBotaoAsync">@texto</button>
+        }
+    </div>
+
+    @if (!_aberta)
+    {
+        @if (VazioComEscolher)
+        {
+            @* O vazio do EstadoDaLista, escrito à mão para levar o botão: o "Alterar" do cabeçalho não aparece junto. *@
+            <div class="aj-estado-lista"><strong>Nenhum responsável.</strong><button type="button" class="aj-botao aj-botao--secundario" id="escolher-responsaveis" disabled="@Bloqueado" @onclick="AbrirPeloBotaoAsync">Escolher responsáveis</button></div>
+        }
+        else
+        {
+            <EstadoDaLista Vazio="@(Atividade.Responsaveis.Count == 0)" TextoDeVazio="Nenhum responsável.">
+                @ListaDeResponsaveis(Atividade.Responsaveis)
+            </EstadoDaLista>
+        }
+        <p class="aj-ajuda">Revisor: <strong>@(Atividade.RevisorNome ?? "—")</strong></p>
+    }
+    else if (_carregando)
+    {
+        <p class="aj-subtitulo" role="status">Carregando…</p>
+    }
+    else if (_erroDaCarga is not null)
+    {
+        <EstadoDaLista Erro="@_erroDaCarga" TextoDeVazio="Nenhum responsável." TentarDeNovo="TentarDeNovoAsync" />
+        <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" @onclick="CancelarAsync">Cancelar</button></div>
+    }
+    else if (_form is not null)
+    {
+        <form id="formulario-de-responsaveis" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
+            <p class="aj-ajuda">@TextoDaAjuda</p>
+
+            @if (_comCampoDeData)
+            {
+                <label class="@ClasseDoRotulo(_erroDaData)">Data de entrega<input type="date" class="aj-campo" disabled="@_salvando" aria-invalid="@(_erroDaData is null ? null : "true")" aria-describedby="@(_erroDaData is null ? null : "erro-da-data")" @bind="_form.DataEntrega" />@if (_erroDaData is not null)
+                    {<span class="aj-campo-erro" id="erro-da-data">@_erroDaData</span>}</label>
+            }
+
+            <fieldset class="aj-conjunto" aria-invalid="@(_erroDosResponsaveis is null ? null : "true")" aria-describedby="@(_erroDosResponsaveis is null ? null : "erro-dos-responsaveis")">
+                <legend class="aj-so-leitor">Responsáveis da atividade</legend>
+                @* A opção e o direcionamento são irmãos no mesmo pai: as chaves dos dois tipos nunca coincidem, senão o
+                   Blazor reaproveita a opção para o direcionamento ao marcar. *@
+                @foreach (var linha in _form.Linhas)
+                {
+                    <label class="aj-opcao" @key="linha.UsuarioId"><input type="checkbox" class="aj-opcao__caixa" checked="@linha.Marcado" disabled="@_salvando" @onchange="e => Marcar(linha, e)" />@linha.Nome<span class="aj-opcao__nota">@linha.Nota</span></label>
+                    @if (linha.Marcado)
+                    {
+                        <label class="aj-rotulo aj-rotulo--recuado" @key='("direcionamento", linha.UsuarioId)'>@($"Direcionamento de {linha.Nome}")<textarea class="aj-campo" rows="2" maxlength="@AtividadeResponsavel.TamanhoMaximoDirecionamento" disabled="@_salvando" @bind="linha.Direcionamento"></textarea></label>
+                    }
+                }
+                @if (_erroDosResponsaveis is not null)
+                {
+                    <span class="aj-campo-erro" id="erro-dos-responsaveis">@_erroDosResponsaveis</span>
+                }
+            </fieldset>
+
+            @{ var travado = DiretorUnico is not null; }
+            <label class="@ClasseDoRotulo(_erroDoRevisor)">Revisor<select class="aj-campo" value="@ValorDoRevisor" disabled="@(travado || _salvando)" aria-invalid="@(_erroDoRevisor is null ? null : "true")" aria-describedby="@DescricaoDoRevisor(travado)" @onchange="EscolherRevisor"><option value="@Guid.Empty">Selecione…</option>@foreach (var diretor in _diretores)
+                {<option value="@diretor.Id">@diretor.Nome</option>}</select>@if (travado)
+                {<span class="aj-ajuda" id="ajuda-do-revisor">O revisor é o único responsável da Diretoria.</span>}@if (_erroDoRevisor is not null)
+                {<span class="aj-campo-erro" id="erro-do-revisor">@_erroDoRevisor</span>}</label>
+
+            <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" /><span class="aj-desktop-tablet">Salvar responsáveis</span><span class="aj-so-mobile">Salvar</span></button></div>
+        </form>
+    }
+</section>
+
+@code {
+    private const string TextoDaAjuda =
+        "Marque quem é responsável e escreva o direcionamento de cada um. Quem está desmarcado deixa de ser responsável.";
+
+    /// <summary>O primeiro controle do formulário, na ordem do documento: a data, a primeira caixa, o seletor ou o botão.</summary>
+    private const string PrimeiroControle =
+        "#formulario-de-responsaveis input:not([disabled]), #formulario-de-responsaveis select:not([disabled]), " +
+        "#formulario-de-responsaveis button";
+
+    /// <summary>O botão que abre a edição, o que estiver à vista: o do cabeçalho ou o do quadro vazio.</summary>
+    private const string BotoesDeAbrir = "#alterar-responsaveis, #escolher-responsaveis";
+
+    /// <summary>
+    /// A atividade que a ficha mostra. Trocá-la (a ficha adota a relida, ou relê depois de gravar) não fecha nem remonta
+    /// uma edição aberta: o formulário só é montado ao abrir.
+    /// </summary>
+    [Parameter, EditorRequired] public AtividadeDetalhe Atividade { get; set; } = default!;
+
+    /// <summary>Abre a edição completa ao aparecer, sem mover o foco (a atividade que acabou de ser criada).</summary>
+    [Parameter] public bool AbrirAoMostrar { get; set; }
+
+    /// <summary>Desabilita o botão de abrir: a ficha tem outra coisa aberta (uma confirmação).</summary>
+    [Parameter] public bool Bloqueado { get; set; }
+
+    /// <summary>Verdadeiro ao começar a abrir (a carga e a gravação contam como edição aberta); falso ao fechar.</summary>
+    [Parameter] public EventCallback<bool> AoMudarEdicao { get; set; }
+
+    /// <summary>A ficha limpa o recado e a mensagem anterior: abrir pelo botão e enviar.</summary>
+    [Parameter] public EventCallback AoLimparAvisos { get; set; }
+
+    /// <summary>A releitura trouxe a atividade: a ficha passa a mostrá-la.</summary>
+    [Parameter] public EventCallback<AtividadeDetalhe> AoReler { get; set; }
+
+    /// <summary>A atividade relida não permite mais a ação aberta: a edição não abre e a ficha avisa.</summary>
+    [Parameter] public EventCallback AoNaoPermitirMais { get; set; }
+
+    /// <summary>Gravou: a edição fechou e a ficha relê a atividade e mostra o texto.</summary>
+    [Parameter] public EventCallback<string> AoGravar { get; set; }
+
+    [Parameter] public EventCallback OnAcessoEncerrado { get; set; }
+
+    [Parameter] public EventCallback OnAtividadeNaoEncontrada { get; set; }
+
+    private bool _aberta;
+    private bool _carregando;
+    private string? _erroDaCarga;
+
+    // A ação pedida ao abrir: a edição completa ("Alterar", "Escolher responsáveis", a abertura automática) ou só o
+    // revisor ("Trocar revisor").
+    private bool _pedidoCompleto;
+    private bool _focarAoCarregar;
+
+    private AtividadeDetalhe? _relida;
+    private IReadOnlyList<UsuarioResumo> _diretores = [];
+    private HashSet<Guid> _idsDosDiretores = [];
+    private Formulario? _form;
+    private bool _comCampoDeData;
+    private bool _salvando;
+
+    private string? _erroDosResponsaveis;
+    private string? _erroDaData;
+    private string? _erroDoRevisor;
+
+    private bool _focarPrimeiro;
+    private bool _focarBotao;
+
+    // Sem DefinirResponsaveis nem TrocarRevisor, o quadro só mostra.
+    private string? TextoDoBotao =>
+        Atividade.Acoes.DefinirResponsaveis ? "Alterar" : Atividade.Acoes.TrocarRevisor ? "Trocar revisor" : null;
+
+    private bool VazioComEscolher => Atividade.Responsaveis.Count == 0 && Atividade.Acoes.DefinirResponsaveis;
+
+    /// <summary>O único usuário ativo de Diretoria entre os marcados, que trava o seletor; nenhum ou mais de um, nulo.</summary>
+    private Guid? DiretorUnico
+    {
+        get
+        {
+            var diretores = _form!.Linhas.Where(l => l.Marcado && _idsDosDiretores.Contains(l.UsuarioId)).Take(2).ToList();
+            return diretores.Count == 1 ? diretores[0].UsuarioId : null;
+        }
+    }
+
+    // Travado, a pessoa; livre, a última escolha livre (que começa no revisor atual, se ele é opção).
+    private string ValorDoRevisor => (DiretorUnico ?? _form!.RevisorLivre ?? Guid.Empty).ToString();
+
+    private string? DescricaoDoRevisor(bool travado) =>
+        travado ? "ajuda-do-revisor" : _erroDoRevisor is not null ? "erro-do-revisor" : null;
+
+    private static string ClasseDoRotulo(string? erro) => erro is null ? "aj-rotulo" : "aj-rotulo aj-rotulo--erro";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AbrirAoMostrar && Atividade.Acoes.DefinirResponsaveis)
+            await AbrirAsync(completo: true, focar: false);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focarPrimeiro)
+        {
+            _focarPrimeiro = false;
+            await Foco.FocarPrimeiroVisivelAsync(PrimeiroControle);
+        }
+        else if (_focarBotao)
+        {
+            _focarBotao = false;
+            await Foco.FocarPrimeiroVisivelAsync(BotoesDeAbrir);
+        }
+    }
+
+    private async Task AbrirPeloBotaoAsync()
+    {
+        if (_aberta || Bloqueado) return;
+        await AoLimparAvisos.InvokeAsync();
+        await AbrirAsync(Atividade.Acoes.DefinirResponsaveis, focar: true);
+    }
+
+    private async Task AbrirAsync(bool completo, bool focar)
+    {
+        _aberta = true;
+        _pedidoCompleto = completo;
+        _focarAoCarregar = focar;
+        await AoMudarEdicao.InvokeAsync(true);
+        await CarregarAsync();
+    }
+
+    private Task TentarDeNovoAsync()
+    {
+        // O "Tentar de novo" é um clique: o botão some com a carga, e o foco vai ao formulário.
+        _focarAoCarregar = true;
+        return CarregarAsync();
+    }
+
+    // A releitura da atividade e a lista de usuários, ao abrir, no "Tentar de novo" e no "Recarregar" do conflito.
+    private async Task CarregarAsync()
+    {
+        _carregando = true;
+        _erroDaCarga = null;
+        _form = null;
+        _erroDosResponsaveis = _erroDaData = _erroDoRevisor = null;
+
+        var atividade = await Despachante.EnviarAsync(new ObterAtividade(Atividade.Id));
+        if (atividade.Erro == TipoErro.AcessoNegado)
+        {
+            await FecharAsync(focarBotao: false);
+            await OnAcessoEncerrado.InvokeAsync();
+            return;
+        }
+
+        if (atividade.Erro == TipoErro.NaoEncontrado)
+        {
+            await FecharAsync(focarBotao: false);
+            await OnAtividadeNaoEncontrada.InvokeAsync();
+            return;
+        }
+
+        if (atividade.Valor is not { } relida)
+        {
+            _erroDaCarga = atividade.Mensagem ?? "Não foi possível consultar a atividade.";
+            _carregando = false;
+            return;
+        }
+
+        await AoReler.InvokeAsync(relida);
+
+        // A edição completa pede DefinirResponsaveis na relida; a troca de revisor aceita qualquer das duas (a
+        // completa também troca o revisor). O modo do formulário sai da relida.
+        var permitida = _pedidoCompleto
+            ? relida.Acoes.DefinirResponsaveis
+            : relida.Acoes.DefinirResponsaveis || relida.Acoes.TrocarRevisor;
+        if (!permitida)
+        {
+            await AoNaoPermitirMais.InvokeAsync();
+            await FecharAsync(focarBotao: false);
+            return;
+        }
+
+        var usuarios = await Despachante.EnviarAsync(new ListarUsuarios());
+        if (usuarios.Erro == TipoErro.AcessoNegado)
+        {
+            await FecharAsync(focarBotao: false);
+            await OnAcessoEncerrado.InvokeAsync();
+            return;
+        }
+
+        if (usuarios.Valor is not { } lista)
+        {
+            _erroDaCarga = usuarios.Mensagem ?? "Não foi possível consultar os usuários.";
+            _carregando = false;
+            return;
+        }
+
+        Montar(relida, lista);
+        _carregando = false;
+        if (_focarAoCarregar) _focarPrimeiro = true;
+    }
+
+    private void Montar(AtividadeDetalhe relida, IReadOnlyList<UsuarioResumo> usuarios)
+    {
+        _relida = relida;
+        _diretores = [.. usuarios.Where(u => u.Ativo && u.TipoPerfil == TipoPerfil.Diretoria)
+            .OrderBy(u => u.Nome, StringComparer.CurrentCultureIgnoreCase)];
+        _idsDosDiretores = [.. _diretores.Select(d => d.Id)];
+        _comCampoDeData = relida.DataEntrega is null;
+        _form = new Formulario
+        {
+            Linhas = Linhas(relida, usuarios),
+            // O revisor atual, se ele ainda é opção; senão, "Selecione…" (a atividade nova não tem revisor).
+            RevisorLivre = relida.RevisorId is { } atual && _idsDosDiretores.Contains(atual) ? atual : null,
+        };
+    }
+
+    private async Task CancelarAsync() => await FecharAsync(focarBotao: true);
+
+    private async Task FecharAsync(bool focarBotao)
+    {
+        _aberta = false;
+        _carregando = false;
+        _erroDaCarga = null;
+        _form = null;
+        _relida = null;
+        _salvando = false;
+        _erroDosResponsaveis = _erroDaData = _erroDoRevisor = null;
+        _focarBotao = focarBotao;
+        await AoMudarEdicao.InvokeAsync(false);
+    }
+
+    /// <summary>
+    /// As opções: os usuários ativos que não são de cliente, por nome, marcados se já são responsáveis; depois os
+    /// responsáveis de hoje que não entraram (inativos, ou fora da lista), sempre marcados.
+    /// </summary>
+    private static List<Linha> Linhas(AtividadeDetalhe detalhe, IReadOnlyList<UsuarioResumo> usuarios)
+    {
+        var atuais = detalhe.Responsaveis.ToDictionary(r => r.UsuarioId);
+        var linhas = new List<Linha>();
+
+        foreach (var usuario in usuarios.Where(u => u.Ativo && u.TipoPerfil != TipoPerfil.Cliente)
+                     .OrderBy(u => u.Nome, StringComparer.CurrentCultureIgnoreCase))
+        {
+            atuais.TryGetValue(usuario.Id, out var atual);
+            linhas.Add(new Linha
+            {
+                UsuarioId = usuario.Id, Nome = usuario.Nome, Nota = $"({usuario.PerfilNome})",
+                Marcado = atual is not null, Direcionamento = atual?.Direcionamento,
+            });
+        }
+
+        foreach (var atual in detalhe.Responsaveis.Where(r => linhas.All(l => l.UsuarioId != r.UsuarioId)))
+        {
+            var usuario = usuarios.FirstOrDefault(u => u.Id == atual.UsuarioId);
+            linhas.Add(new Linha
+            {
+                UsuarioId = atual.UsuarioId, Nome = usuario?.Nome ?? atual.Nome,
+                Nota = usuario is null ? "(usuário indisponível)" : "(inativo)",
+                Marcado = true, Direcionamento = atual.Direcionamento,
+            });
+        }
+
+        return linhas;
+    }
+
+    private static void Marcar(Linha linha, ChangeEventArgs e) => linha.Marcado = e.Value is true;
+
+    // Só o seletor livre muda a escolha: travado, ele está desabilitado.
+    private void EscolherRevisor(ChangeEventArgs e) =>
+        _form!.RevisorLivre = Guid.TryParse(e.Value as string, out var id) && id != Guid.Empty ? id : null;
+
+    private Task SalvarAsync()
+    {
+        if (_salvando || _form is null || _relida is null) return Task.CompletedTask;
+
+        _erroDosResponsaveis = _erroDaData = _erroDoRevisor = null;
+        var algumMarcado = _form.Linhas.Any(l => l.Marcado);
+
+        // As validações da Web, nesta ordem; a primeira que falha aparece no seu campo e nada vai ao servidor.
+        if (!algumMarcado && _relida.Status != StatusAtividade.Criada)
+        {
+            _erroDosResponsaveis = "A atividade precisa de ao menos um responsável.";
+            return Task.CompletedTask;
+        }
+
+        if (algumMarcado && _comCampoDeData && _form.DataEntrega is null)
+        {
+            _erroDaData = "Informe a data de entrega.";
+            return Task.CompletedTask;
+        }
+
+        if (algumMarcado && DiretorUnico is null && _form.RevisorLivre is null)
+        {
+            _erroDoRevisor = "Escolha o revisor.";
+            return Task.CompletedTask;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private RenderFragment ListaDeResponsaveis(IReadOnlyList<ResponsavelDetalhe> responsaveis) => @<ul class="aj-responsaveis">
+        @foreach (var r in responsaveis)
+        {
+            @* O direcionamento de outra pessoa nem chega do servidor; aqui só se mostra o que veio, e só se for visível. *@
+            <li class="aj-responsavel" @key="r.UsuarioId"><span class="@($"aj-avatar {AvatarDePessoa.Classe(r.Nome)}")" aria-hidden="true">@AvatarDePessoa.Sigla(r.Nome)</span><div class="aj-responsavel__texto"><div class="aj-responsavel__cabeca"><strong>@r.Nome</strong>@EstadoDaParte(r)</div>@if (r.DirecionamentoVisivel && !string.IsNullOrWhiteSpace(r.Direcionamento)) {<span class="aj-responsavel__direcionamento">@r.Direcionamento</span>}</div></li>
+        }
+    </ul>;
+
+    /// <summary>A parte do responsável: concluída, com o ícone e a data (completa no desktop, curta no tablet e no mobile), ou pendente.</summary>
+    private RenderFragment EstadoDaParte(ResponsavelDetalhe r)
+    {
+        if (r.ConcluidoEm is not { } em)
+            return @<span class="aj-responsavel__estado aj-responsavel__estado--pendente">Pendente</span>;
+
+        return @<span class="aj-responsavel__estado"><Icone Nome="confirmar" /><span class="aj-so-desktop">@($"Concluída em {Fuso.Formatar(em)}")</span><span class="aj-tablet-mobile">@($"Concluída em {TextosDeAtividade.DataCurta(Fuso, em)}")</span></span>;
+    }
+
+    /// <summary>Uma opção da edição: tudo o que consta na lista aparece aqui, e só o que está marcado é enviado.</summary>
+    private sealed class Linha
+    {
+        public Guid UsuarioId { get; init; }
+        public string Nome { get; init; } = string.Empty;
+
+        /// <summary>O complemento do nome: o perfil, "(inativo)" ou "(usuário indisponível)".</summary>
+        public string Nota { get; init; } = string.Empty;
+
+        public bool Marcado { get; set; }
+        public string? Direcionamento { get; set; }
+    }
+
+    private sealed class Formulario
+    {
+        public List<Linha> Linhas { get; init; } = [];
+
+        /// <summary>A data de entrega, só quando a atividade relida não tem data.</summary>
+        public DateOnly? DataEntrega { get; set; }
+
+        /// <summary>
+        /// A escolha do seletor livre: começa no revisor atual (se ele é opção) e muda a cada escolha com o seletor
+        /// livre. Travar não a apaga, e destravar a mostra de novo.
+        /// </summary>
+        public Guid? RevisorLivre { get; set; }
+    }
+}
