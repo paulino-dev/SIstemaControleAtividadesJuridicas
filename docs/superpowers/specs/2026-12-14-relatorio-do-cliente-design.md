@@ -79,19 +79,32 @@ em duas versões:
 
 ## 3. A base comum (#8): o que a #14 usa e o que acrescenta
 
-A #14 é implementada depois da #8 e segue o contrato que ela fixou:
+A #14 é implementada depois da #8 e segue o contrato fixado na spec dela
+(`2026-12-14-exportacao-da-produtividade-design.md`, seções 3 a 6):
 
-- o modelo neutro `Relatorio` na Application (`Application/Relatorios`): título, nome do arquivo, orientação,
-  cabeçalho de pares, totais, tabelas com grupos e texto de vazio, colunas tipadas com peso, observação do rodapé,
-  `EmitidoEm` e `EmitidoPor`;
-- o aviso de faixa ("Uso interno"), as células de texto longo e a formatação comum de célula ("—" para vazio, datas
-  "dd/MM/aaaa", datas e horas "dd/MM/aaaa HH:mm"), também na Application;
-- a porta `IGeradorDeRelatorio(Relatorio, FormatoDeRelatorio)`, que devolve `ArquivoParaBaixar`, com os geradores de
-  PDF e Excel na Infrastructure e as fontes embutidas;
-- a função única de nome de arquivo;
-- `RelatoriosEndpoints` (Web), com as respostas 200, 400, 403 e 404, anexo, `no-store` e `nosniff`;
-- `ICalendarioDoEscritorio.InicioDoDiaEmUtc(DateOnly)` e `ParaLocal(DateTime)`;
-- os textos das situações da atividade na Application (`TextosDeSituacao`).
+- **O caso de uso gera o arquivo** e devolve `Resultado<ArquivoParaBaixar>`. O tipo `ArquivoParaBaixar` passa a
+  morar em `Application/Comum` e leva `TipoDeConteudo`.
+- **Modelo neutro** em `Application/Relatorios`. O `Relatorio` tem:
+  - `Titulo`, `NomeDoArquivo` e `Orientacao`;
+  - `Aviso` (até 200 caracteres) e `Cabecalho` de pares;
+  - `Totais`, `Tabelas` (com grupos e `TextoDeVazio`) e `Observacao` (até 600 caracteres);
+  - `EmitidoEm` e `EmitidoPor`, que é anulável: nulo omite o nome.
+
+  O `TipoDeColuna` é `Texto` (até 500 caracteres), `TextoLongo` (até 4.000, com quebra de linha), `Data`, `DataHora`
+  ou `Numero`.
+- **Formatação comum de célula** `FormatacaoDeRelatorio.Texto(celula, coluna)`: "—" para vazio, datas "dd/MM/aaaa",
+  datas e horas "dd/MM/aaaa HH:mm".
+- **Nome de arquivo** pela função única `NomeDeArquivo.Limpo(texto)`: minúsculas, sem acentos, hífens, no máximo 80
+  caracteres.
+- **Porta `IGeradorDeRelatorio.Gerar(Relatorio, FormatoDeRelatorio)`.** Os geradores de PDF (QuestPDF) e Excel
+  (ClosedXML) ficam na Infrastructure, com as fontes embutidas. A faixa de aviso sai em todas as páginas e em todas as
+  abas. O `TextoLongo` atravessa páginas. No Excel, todo texto é gravado como texto, nunca como fórmula.
+- **`RelatoriosEndpoints`** (Web):
+  - respostas 200, 400, 403, 404 e 401 (sem sessão), sem corpo e sem reexecução nos erros;
+  - anexo com `no-store` e `nosniff`;
+  - os parâmetros lidos como texto e validados pelo caso de uso, depois do acesso.
+- **Calendário:** `ICalendarioDoEscritorio.InicioDoDiaEmUtc(DateOnly)` e `ParaLocal(DateTime)`.
+- **Textos:** os das situações da atividade ficam na Application (`TextosDeSituacao`).
 
 Esta spec não redefine nada disso. A #14 acrescenta, cada item com teste:
 
@@ -110,12 +123,13 @@ Esta spec não redefine nada disso. A #14 acrescenta, cada item com teste:
 3. **Metadados dos arquivos.** O autor do PDF (`Author`) e do Excel (`Creator`, `LastModifiedBy`) é "Araújo
    Advocacia". O nome de quem emitiu nunca vai para os metadados, em nenhuma versão: ele só aparece no rodapé, quando
    `EmitidoPor` não é nulo. Se a #8 já fizer assim, fica só o teste.
-4. **Texto que começa com `=`, `+`, `-` ou `@` no Excel** é gravado como texto, nunca como fórmula. Se a #8 já fizer
-   assim, fica só o teste.
-5. **Texto de 4.000 caracteres numa célula do PDF.** Teste de gerador nos dois formatos com uma linha de 4.000
-   caracteres, com e sem quebras de linha. Se a QuestPDF não conseguir partir a linha entre páginas, a seção
-   "Última consulta dos processos" deixa de ser tabela e passa a blocos: um bloco por processo, com os campos
-   empilhados. Nesse caso, a base ganha um tipo de seção em blocos, nos dois geradores e na prévia.
+4. **Andamento da consulta, de até 4.000 caracteres, sem nenhuma quebra de linha.** A #8 testa o `TextoLongo` de
+   4.000 caracteres atravessando a página. A #14 acrescenta o caso de uma palavra só, sem espaços nem quebras, nos
+   dois formatos. Se a QuestPDF não conseguir partir essa linha, a seção "Última consulta dos processos" deixa de ser
+   tabela e passa a blocos: um bloco por processo, com os campos empilhados. Nesse caso, a base ganha um tipo de seção
+   em blocos, nos dois geradores e na prévia.
+
+A proteção contra fórmula no Excel e o texto longo já são da base; a #14 só os usa.
 
 ## 4. O período e as regras de tempo
 
@@ -325,7 +339,7 @@ visível.
 | Texto escrito em (`VersaoEscritaEm`) | data e hora |
 
 Processo sem consulta antes do fim: a linha mostra "Nenhuma consulta registrada" no andamento e deixa as outras
-colunas vazias. Se o teste de gerador do item 5 da seção 3 falhar, a seção sai em blocos.
+colunas vazias. Se o teste de gerador do item 4 da seção 3 falhar, a seção sai em blocos.
 
 ### Seção "Audiências e reuniões" (só interna)
 
@@ -363,8 +377,12 @@ seção anterior, sem limite de data. Vazio: "Nenhum compromisso marcado."
 
 | Requisição | Quem | O que faz | Auditoria |
 |---|---|---|---|
-| `ObterRelatorioDoCliente(ClienteId, De, Ate, Versao)` | Diretoria | Devolve o `Relatorio` montado, para a prévia | `Visualizou` |
-| `BaixarRelatorioDoCliente(ClienteId, De, Ate, Versao, Formato)` | Diretoria | Monta o mesmo `Relatorio`, gera o arquivo pela porta da base e devolve `ArquivoParaBaixar` | `Baixou` |
+| `ObterRelatorioDoCliente(ClienteId, De, Ate, Versao)` (datas `DateOnly?` e o enum, vindos da página) | Diretoria | Devolve o `Relatorio` montado, para a prévia | `Visualizou` |
+| `BaixarRelatorioDoCliente(ClienteId, De, Ate, Versao, Formato)` (os quatro como texto opcional, vindos da consulta da URL) | Diretoria | Confere o acesso; depois lê os textos (`aaaa-MM-dd`, `cliente`/`interna`, `pdf`/`excel`), monta o mesmo `Relatorio`, gera o arquivo pela porta da base e devolve `ArquivoParaBaixar` | `Baixou` |
+
+O download recebe texto para seguir o contrato da #8: quem não tem acesso recebe 403, nunca 400. Texto que não se
+lê dá `Validacao`, com "Informe o início e o fim do período." (data ausente ou mal escrita), "Versão inválida." ou
+"Formato inválido.".
 
 - As duas são `IConsultaAuditavel`, com recurso `RelatorioDoCliente`, `RecursoId` igual ao cliente e `Detalhe` com
   `De`, `Ate`, `Versao` (e `Formato` no download).
@@ -395,8 +413,10 @@ seção anterior, sem limite de data. Vazio: "Nenhum compromisso marcado."
 - **Defesa sem teste obrigatório:** o montador tolera casos que o sistema hoje não produz e não lança erro neles. Por
   exemplo, processo de atividade sem vínculo nenhum com o cliente (não entra na seção "Processos") e cliente ou
   processo excluído no meio da leitura.
-- **Nome do arquivo:** pela função única da base, com as partes `relatorio-cliente`, o nome do cliente, De, "a", Até e
-  a versão (`cliente` ou `interno`). Exemplo: `relatorio-cliente-ana-beatriz-moura-2026-11-01-a-2026-11-30-cliente.pdf`.
+- **Nome do arquivo:** `NomeDeArquivo.Limpo("relatorio cliente " + De + " a " + Até + " " + versão + " " + nome)`,
+  com a versão escrita "para o cliente" ou "interno" e as datas em `aaaa-MM-dd`. O nome do cliente vai por último
+  porque a função corta em 80 caracteres: um nome longo perde o fim, e as datas e a versão ficam. Exemplo:
+  `relatorio-cliente-2026-11-01-a-2026-11-30-para-o-cliente-ana-beatriz-moura.pdf`.
 
 ## 7. Download
 
@@ -404,8 +424,10 @@ Rota nova em `RelatoriosEndpoints`, no molde da #8:
 
 `GET /relatorios/clientes/{id:guid}?de=aaaa-MM-dd&ate=aaaa-MM-dd&versao=cliente|interna&formato=pdf|excel`
 
-- Executa `BaixarRelatorioDoCliente`.
-- Parâmetro ausente ou mal escrito: 400. As demais respostas são as da base: 403, 404, 400 e o anexo.
+- Executa `BaixarRelatorioDoCliente`, repassando os quatro parâmetros como texto.
+- As respostas são as da base: o anexo, 400 (parâmetro ausente ou mal escrito, período inválido), 403, 404 e 401
+  sem sessão, sempre sem corpo nos erros.
+- O link da página usa o atributo `download`, como na #8.
 
 Os dados podem mudar entre a prévia e o download, porque cada um lê o banco na hora. O arquivo é sempre o retrato do
 momento do download. A página diz isso numa linha de ajuda (seção 8).
@@ -539,9 +561,9 @@ Ana Beatriz Moura · Pessoa física
 - Rótulos movidos: os textos continuam os mesmos. Os testes atuais da Web passam a mirar a Application ou continuam
   valendo pela delegação.
 - Metadados do PDF e do Excel sem o nome de quem emitiu.
-- Excel: texto começando com `=`, `+`, `-` e `@` gravado como texto.
-- PDF e Excel com uma célula de 4.000 caracteres, com e sem quebras de linha: o PDF abre, o texto inteiro está no
-  texto extraído e o Excel guarda a célula inteira.
+- PDF e Excel com uma célula `TextoLongo` de 4.000 caracteres sem espaços nem quebras: o PDF abre, o texto inteiro
+  está no texto extraído (PdfPig, como nos testes da #8) e o Excel guarda a célula inteira.
+- Usuário de cliente que pede `ObterRelatorioDoCliente` ou o download recebe `AcessoNegado` (403 no endpoint).
 
 ### Vazamento nos arquivos e na prévia
 
@@ -604,8 +626,8 @@ A aplicar junto com a implementação.
 
 ## 12. Para o construtor
 
-- **Ordem:** começar só com a #8, a #7 e a #9 na `main`. Ao começar, reler a spec final da #8 e ajustar os nomes dos
-  tipos da base, que a #8 pode ter mudado.
+- **Ordem:** começar só com a #8, a #7 e a #9 na `main`. Ao começar, ler o código da base na `main` e ajustar os
+  nomes desta spec aos que a #8 de fato usou. Esta spec segue a versão da spec da #8 do commit `983cb66`.
 - **Sem migração:** só leitura.
 - **Moldes a seguir:**
   - `ExportarProdutividadeDoProdutor` e `ObterProdutividadeDoProdutor` (validação comum a duas requisições);
