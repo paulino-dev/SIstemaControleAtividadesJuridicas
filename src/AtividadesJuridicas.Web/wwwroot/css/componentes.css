@@ -195,6 +195,8 @@ textarea.aj-campo{padding:9px var(--espaco-12);resize:vertical}
 .aj-chip[aria-pressed="true"]{border-color:var(--verde);background:var(--verde);color:var(--sobre-verde)}
 .aj-chip--alerta{border-color:var(--erro-borda-chip);color:var(--erro)}
 .aj-chip--alerta[aria-pressed="true"]{border-color:var(--erro);background:var(--erro);color:var(--sobre-verde)}
+/* Chip preso por outro filtro (os de situação com "Sem consulta há 7 dias" ligado): continua legível, sem convidar ao toque. */
+.aj-chip:disabled{cursor:default;opacity:.6}
 .aj-segmentado{display:inline-flex;align-items:center;gap:var(--espaco-2);padding:var(--espaco-2);border-radius:var(--raio-12);background:var(--fundo)}
 .aj-segmentado button{display:inline-flex;align-items:center;justify-content:center;min-width:72px;min-height:var(--aj-segmento);padding:0 var(--espaco-16);border:0;border-radius:var(--raio-10);background:transparent;color:var(--tinta-rotulo);font:600 14px/1.3 var(--font-sans);cursor:pointer}
 .aj-segmentado button:hover{background:var(--superficie-recuada)}
