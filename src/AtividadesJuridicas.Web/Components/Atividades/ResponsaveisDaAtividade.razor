@@ -6,111 +6,123 @@
    aberto, a edição no lugar: a completa (quem é responsável, o direcionamento de cada um e o revisor) ou só a troca
    do revisor. Abrir relê a atividade e a lista de usuários: o formulário e a versão gravada saem dessa leitura. A
    ficha fica sabendo que a edição está aberta por AoMudarEdicao e trava as outras ações enquanto isso. *@
-<section class="aj-painel aj-painel--ficha aj-painel--responsaveis">
-    <div class="aj-painel__cabecalho">
-        <h2>Responsáveis</h2>
+@* Com o formulário à vista, o form é o próprio painel: um form dentro do painel não herdaria o espaço entre os filhos
+   (gap) e os campos ficariam colados. Nos outros estados, uma seção. *@
+@if (!FormularioAVista)
+{
+    <section class="aj-painel aj-painel--ficha aj-painel--responsaveis" aria-labelledby="titulo-dos-responsaveis">
+        @Cabecalho
+        @if (!_aberta)
+        {
+            @if (VazioComEscolher)
+            {
+                @* O vazio do EstadoDaLista, escrito à mão para levar o botão: o "Alterar" do cabeçalho não aparece junto. *@
+                <div class="aj-estado-lista"><strong>Nenhum responsável.</strong><button type="button" class="aj-botao aj-botao--secundario" id="escolher-responsaveis" disabled="@Bloqueado" @onclick="AbrirPeloBotaoAsync">Escolher responsáveis</button></div>
+            }
+            else
+            {
+                <EstadoDaLista Vazio="@(Atividade.Responsaveis.Count == 0)" TextoDeVazio="Nenhum responsável.">
+                    @ListaDeResponsaveis(Atividade.Responsaveis)
+                </EstadoDaLista>
+            }
+            <p class="aj-ajuda">Revisor: <strong>@(Atividade.RevisorNome ?? "—")</strong></p>
+        }
+        else if (_carregando)
+        {
+            <p class="aj-subtitulo" role="status">Carregando…</p>
+        }
+        else if (_erroDaCarga is not null)
+        {
+            <EstadoDaLista Erro="@_erroDaCarga" TextoDeVazio="Nenhum responsável." TentarDeNovo="TentarDeNovoAsync" />
+            <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" @onclick="CancelarAsync">Cancelar</button></div>
+        }
+    </section>
+}
+else
+{
+    <form class="aj-painel aj-painel--ficha aj-painel--responsaveis" id="formulario-de-responsaveis" aria-labelledby="titulo-dos-responsaveis" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
+        @Cabecalho
+        @if (_mensagem is not null)
+        {
+            @* A chave muda a cada recusa: o aviso se revela de novo, mesmo com a mesma frase. *@
+            @if (_conflito)
+            {
+                <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">
+                    <ChildContent>@_mensagem</ChildContent>
+                    <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="RecarregarAsync">Recarregar</button></Acoes>
+                </Aviso>
+            }
+            else
+            {
+                <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
+            }
+        }
+
+        @if (_soRevisor)
+        {
+            <p class="aj-ajuda">@AjudaDoSoRevisor</p>
+            @ListaDeResponsaveis(_relida!.Responsaveis)
+            @if (DiretorUnico is not null)
+            {
+                @* Um único diretor ativo entre os responsáveis: o revisor é ele, e não há o que trocar. *@
+                <p class="aj-ajuda">O revisor é o único responsável da Diretoria e não pode ser outro.</p>
+                <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" @onclick="CancelarAsync">Fechar</button></div>
+            }
+            else
+            {
+                @SeletorDoRevisor(travado: false)
+                <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" />Trocar revisor</button></div>
+            }
+        }
+        else
+        {
+            <p class="aj-ajuda">@TextoDaAjuda</p>
+
+            @if (_comCampoDeData)
+            {
+                <label class="@ClasseDoRotulo(_erroDaData)">Data de entrega<input type="date" class="aj-campo" disabled="@_salvando" aria-invalid="@(_erroDaData is null ? null : "true")" aria-describedby="@(_erroDaData is null ? null : "erro-da-data")" @bind="_form.DataEntrega" />@if (_erroDaData is not null)
+                    {<span class="aj-campo-erro" id="erro-da-data">@_erroDaData</span>}</label>
+            }
+
+            <fieldset class="aj-conjunto" aria-invalid="@(_erroDosResponsaveis is null ? null : "true")" aria-describedby="@(_erroDosResponsaveis is null ? null : "erro-dos-responsaveis")">
+                <legend class="aj-so-leitor">Responsáveis da atividade</legend>
+                @* A opção e o direcionamento são irmãos no mesmo pai: as chaves dos dois tipos nunca coincidem, senão o
+                   Blazor reaproveita a opção para o direcionamento ao marcar. *@
+                @foreach (var linha in _form.Linhas)
+                {
+                    <label class="aj-opcao" @key="linha.UsuarioId"><input type="checkbox" class="aj-opcao__caixa" checked="@linha.Marcado" disabled="@_salvando" @onchange="e => Marcar(linha, e)" />@linha.Nome<span class="aj-opcao__nota">@linha.Nota</span></label>
+                    @if (linha.Marcado)
+                    {
+                        <label class="aj-rotulo aj-rotulo--recuado" @key='("direcionamento", linha.UsuarioId)'>@($"Direcionamento de {linha.Nome}")<textarea class="aj-campo" rows="2" maxlength="@AtividadeResponsavel.TamanhoMaximoDirecionamento" disabled="@_salvando" @bind="linha.Direcionamento"></textarea></label>
+                    }
+                }
+                @if (_erroDosResponsaveis is not null)
+                {
+                    <span class="aj-campo-erro" id="erro-dos-responsaveis">@_erroDosResponsaveis</span>
+                }
+            </fieldset>
+
+            @SeletorDoRevisor(travado: DiretorUnico is not null)
+
+            <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" /><span class="aj-desktop-tablet">Salvar responsáveis</span><span class="aj-so-mobile">Salvar</span></button></div>
+        }
+    </form>
+}
+
+@code {
+    // O form à vista (aberto, carregado e sem falha): ele é o próprio painel, para a ajuda, os campos e os botões serem
+    // filhos diretos do painel e ganharem o espaço entre eles; um form dentro do painel os deixaria colados.
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(_form))]
+    private bool FormularioAVista => _aberta && !_carregando && _erroDaCarga is null && _form is not null;
+
+    private RenderFragment Cabecalho => @<div class="aj-painel__cabecalho">
+        <h2 id="titulo-dos-responsaveis">Responsáveis</h2>
         @if (!_aberta && TextoDoBotao is { } texto && !VazioComEscolher)
         {
             <button type="button" class="aj-botao aj-botao--secundario" id="alterar-responsaveis" disabled="@Bloqueado" @onclick="AbrirPeloBotaoAsync">@texto</button>
         }
-    </div>
+    </div>;
 
-    @if (!_aberta)
-    {
-        @if (VazioComEscolher)
-        {
-            @* O vazio do EstadoDaLista, escrito à mão para levar o botão: o "Alterar" do cabeçalho não aparece junto. *@
-            <div class="aj-estado-lista"><strong>Nenhum responsável.</strong><button type="button" class="aj-botao aj-botao--secundario" id="escolher-responsaveis" disabled="@Bloqueado" @onclick="AbrirPeloBotaoAsync">Escolher responsáveis</button></div>
-        }
-        else
-        {
-            <EstadoDaLista Vazio="@(Atividade.Responsaveis.Count == 0)" TextoDeVazio="Nenhum responsável.">
-                @ListaDeResponsaveis(Atividade.Responsaveis)
-            </EstadoDaLista>
-        }
-        <p class="aj-ajuda">Revisor: <strong>@(Atividade.RevisorNome ?? "—")</strong></p>
-    }
-    else if (_carregando)
-    {
-        <p class="aj-subtitulo" role="status">Carregando…</p>
-    }
-    else if (_erroDaCarga is not null)
-    {
-        <EstadoDaLista Erro="@_erroDaCarga" TextoDeVazio="Nenhum responsável." TentarDeNovo="TentarDeNovoAsync" />
-        <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" @onclick="CancelarAsync">Cancelar</button></div>
-    }
-    else if (_form is not null)
-    {
-        <form id="formulario-de-responsaveis" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
-            @if (_mensagem is not null)
-            {
-                @* A chave muda a cada recusa: o aviso se revela de novo, mesmo com a mesma frase. *@
-                @if (_conflito)
-                {
-                    <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">
-                        <ChildContent>@_mensagem</ChildContent>
-                        <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="RecarregarAsync">Recarregar</button></Acoes>
-                    </Aviso>
-                }
-                else
-                {
-                    <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
-                }
-            }
-
-            @if (_soRevisor)
-            {
-                <p class="aj-ajuda">@AjudaDoSoRevisor</p>
-                @ListaDeResponsaveis(_relida!.Responsaveis)
-                @if (DiretorUnico is not null)
-                {
-                    @* Um único diretor ativo entre os responsáveis: o revisor é ele, e não há o que trocar. *@
-                    <p class="aj-ajuda">O revisor é o único responsável da Diretoria e não pode ser outro.</p>
-                    <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" @onclick="CancelarAsync">Fechar</button></div>
-                }
-                else
-                {
-                    @SeletorDoRevisor(travado: false)
-                    <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" />Trocar revisor</button></div>
-                }
-            }
-            else
-            {
-                <p class="aj-ajuda">@TextoDaAjuda</p>
-
-                @if (_comCampoDeData)
-                {
-                    <label class="@ClasseDoRotulo(_erroDaData)">Data de entrega<input type="date" class="aj-campo" disabled="@_salvando" aria-invalid="@(_erroDaData is null ? null : "true")" aria-describedby="@(_erroDaData is null ? null : "erro-da-data")" @bind="_form.DataEntrega" />@if (_erroDaData is not null)
-                        {<span class="aj-campo-erro" id="erro-da-data">@_erroDaData</span>}</label>
-                }
-
-                <fieldset class="aj-conjunto" aria-invalid="@(_erroDosResponsaveis is null ? null : "true")" aria-describedby="@(_erroDosResponsaveis is null ? null : "erro-dos-responsaveis")">
-                    <legend class="aj-so-leitor">Responsáveis da atividade</legend>
-                    @* A opção e o direcionamento são irmãos no mesmo pai: as chaves dos dois tipos nunca coincidem, senão o
-                       Blazor reaproveita a opção para o direcionamento ao marcar. *@
-                    @foreach (var linha in _form.Linhas)
-                    {
-                        <label class="aj-opcao" @key="linha.UsuarioId"><input type="checkbox" class="aj-opcao__caixa" checked="@linha.Marcado" disabled="@_salvando" @onchange="e => Marcar(linha, e)" />@linha.Nome<span class="aj-opcao__nota">@linha.Nota</span></label>
-                        @if (linha.Marcado)
-                        {
-                            <label class="aj-rotulo aj-rotulo--recuado" @key='("direcionamento", linha.UsuarioId)'>@($"Direcionamento de {linha.Nome}")<textarea class="aj-campo" rows="2" maxlength="@AtividadeResponsavel.TamanhoMaximoDirecionamento" disabled="@_salvando" @bind="linha.Direcionamento"></textarea></label>
-                        }
-                    }
-                    @if (_erroDosResponsaveis is not null)
-                    {
-                        <span class="aj-campo-erro" id="erro-dos-responsaveis">@_erroDosResponsaveis</span>
-                    }
-                </fieldset>
-
-                @SeletorDoRevisor(travado: DiretorUnico is not null)
-
-                <div class="aj-painel__acoes"><button type="button" class="aj-botao aj-botao--secundario" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button><button type="submit" class="aj-botao aj-botao--primario aj-botao--com-icone" disabled="@_salvando"><Icone Nome="confirmar" /><span class="aj-desktop-tablet">Salvar responsáveis</span><span class="aj-so-mobile">Salvar</span></button></div>
-            }
-        </form>
-    }
-</section>
-
-@code {
     private const string TextoDaAjuda =
         "Marque quem é responsável e escreva o direcionamento de cada um. Quem está desmarcado deixa de ser responsável.";
 

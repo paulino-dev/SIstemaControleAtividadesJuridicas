@@ -200,6 +200,32 @@ public class ResponsaveisDaAtividadeInterativosTests : TelaInterativa
     }
 
     [Fact]
+    public void Aberto_o_formulario_e_o_proprio_quadro()
+    {
+        // Um form dentro do painel não herda o espaço entre os filhos do painel (os campos ficariam colados): o form é o
+        // painel, com o título dentro dele, e a ajuda, os campos e os botões são filhos diretos.
+        var quadro = Abrir(Quadro(Atividade()));
+
+        var formulario = quadro.Find("#formulario-de-responsaveis");
+        formulario.TagName.Should().Be("FORM");
+        formulario.ClassList.Should().Contain(["aj-painel", "aj-painel--ficha", "aj-painel--responsaveis"]);
+        formulario.GetAttribute("aria-labelledby").Should().Be("titulo-dos-responsaveis");
+        quadro.Find("#titulo-dos-responsaveis").TextContent.Should().Be("Responsáveis");
+        quadro.FindAll(".aj-painel--responsaveis").Should().ContainSingle();
+        formulario.Children.Select(c => c.ClassName).Should().Contain(["aj-painel__cabecalho", "aj-ajuda", "aj-conjunto", "aj-painel__acoes"]);
+    }
+
+    [Fact]
+    public void Fechado_o_quadro_e_uma_secao_com_o_titulo()
+    {
+        var quadro = Quadro(Atividade());
+
+        var secao = quadro.Find(".aj-painel--responsaveis");
+        secao.TagName.Should().Be("SECTION");
+        secao.GetAttribute("aria-labelledby").Should().Be("titulo-dos-responsaveis");
+    }
+
+    [Fact]
     public void Enquanto_carrega_mostra_carregando()
     {
         var usuarios = new TaskCompletionSource<Resultado<IReadOnlyList<UsuarioResumo>>>();
@@ -602,7 +628,7 @@ public class ResponsaveisDaAtividadeInterativosTests : TelaInterativa
 
         Salvar(quadro);
 
-        var aviso = quadro.Find(".aj-painel--responsaveis #formulario-de-responsaveis [role=alert]");
+        var aviso = quadro.Find("#formulario-de-responsaveis.aj-painel--responsaveis [role=alert]");
         aviso.TextContent.Should().Be("O revisor precisa ser um usuário ativo da Diretoria.");
         UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(aviso);
         Marcado(quadro, "Camila Prado").Should().BeTrue();

@@ -121,7 +121,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
             "<div><dt>Autor</dt><dd>Diana Diretora</dd></div>\\s*" +
             "<div><dt>Revisor</dt><dd>Diana Diretora</dd></div>\\s*" +
             "<div><dt>Complexidade</dt><dd>2</dd></div>\\s*</dl>\\s*</section>\\s*</div>\\s*</div>\\s*" +
-            "<section class=\"aj-painel aj-painel--ficha aj-painel--responsaveis\">");
+            "<section class=\"aj-painel aj-painel--ficha aj-painel--responsaveis\" aria-labelledby=\"titulo-dos-responsaveis\">");
         var tabletEMobile = BlocoDeVisao.De(html, "aj-tablet-mobile");
         tabletEMobile.Should().MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"historico-da-atividade\">\\s*<section class=\"aj-painel aj-painel--ficha aj-painel--historico\">\\s*<h2>Histórico</h2>");
 
@@ -220,7 +220,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
             .And.Contain("<div><dt>Complexidade</dt><dd>3</dd></div>");
         // A Diretoria escolhe os responsáveis pelo botão do vazio; o cabeçalho fica sem o "Alterar".
         html.Should().MatchRegex(
-            "<div class=\"aj-painel__cabecalho\">\\s*<h2>Responsáveis</h2>\\s*</div>\\s*" +
+            "<div class=\"aj-painel__cabecalho\">\\s*<h2 id=\"titulo-dos-responsaveis\">Responsáveis</h2>\\s*</div>\\s*" +
             "<div class=\"aj-estado-lista\"><strong>Nenhum responsável.</strong><button type=\"button\" class=\"aj-botao aj-botao--secundario\" id=\"escolher-responsaveis\">Escolher responsáveis</button></div>\\s*" +
             "<p class=\"aj-ajuda\">Revisor: <strong>—</strong></p>");
         Grupos(desktop, "<span class=\"aj-historico__mudanca\">([^<]+)</span>").Should().Equal("Criada");

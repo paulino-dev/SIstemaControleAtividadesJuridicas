@@ -886,7 +886,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         // No tablet e no mobile, ele fica na aba Detalhes, depois da grade de Descrição e Dados.
         ficha.Markup.Should().MatchRegex(
             "(?s)<div class=\"aj-aba-painel\" id=\"detalhes-da-atividade\">\\s*<div class=\"aj-tablet-mobile\">\\s*<div class=\"aj-grade\">.*?</div>\\s*</div>\\s*" +
-            "<section class=\"aj-painel aj-painel--ficha aj-painel--responsaveis\">");
+            "<section class=\"aj-painel aj-painel--ficha aj-painel--responsaveis\" aria-labelledby=\"titulo-dos-responsaveis\">");
     }
 
     [Fact]
