@@ -244,7 +244,8 @@ Cliente inativo: a criação é recusada como hoje ("O cliente está inativo.").
 ### Ficha da atividade (Diretoria)
 
 Atividade com `SolicitacaoId`: botão "Ver solicitação", para `/solicitacoes/{id}`. A Produção não o vê. Na faixa de ações
-do desktop e do tablet, é um botão fantasma depois de "Trocar revisor" e antes de "Excluir"; no mobile, entra no "Mais
+do desktop e do tablet, é um botão fantasma depois de "Editar" e antes de "Suspender" (a ordem completa é a da #7, sem
+"Trocar revisor"; emenda de 2026-12-14, issues #7 e #10); no mobile, entra no "Mais
 ações", também antes de "Excluir".
 
 ## 7. Auditoria
