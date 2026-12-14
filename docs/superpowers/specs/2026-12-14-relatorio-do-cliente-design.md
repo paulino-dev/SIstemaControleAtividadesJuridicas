@@ -1,18 +1,23 @@
 # Relatório do cliente por período
 
 Data: 2026-12-14
-Estado: desenho aprovado nas respostas do dono do produto; aguardando revisão
+Estado: revisto após a primeira revisão (respostas do dono do produto e decisões do coordenador aplicadas)
 Origem: issue #14 (épico #5, "Melhorias de dezembro"); pedido de Jonas em 17/11/2026, item 10 de
 `docs/melhorias-clientes/2026-11-17-a-18/README.md`
-Depende de: #8 (base comum de relatórios), #7 (situações da atividade), #9 (consultas do processo)
-Emenda: `2026-10-06-modelagem-dominio-design.md` (seções 5 e 10; texto na seção 10 deste documento)
+Depende de (todas na `main` antes de começar): #8 (base comum de relatórios e `ICalendarioDoEscritorio` com
+`InicioDoDiaEmUtc` e `ParaLocal`), #7 (situações `Suspensa` e `Cancelada`, conjunto "não encerrada", face do portal) e
+#9 (`ProcessoConsulta`)
+Emenda: `2026-10-06-modelagem-dominio-design.md` (seções 5 e 10; texto na seção 11 deste documento)
 
 ## 1. Objetivo
 
-Na ficha do cliente, a Diretoria quer exportar o histórico do cliente num período: as atividades, os processos e,
-por decisão do dono do produto, também as audiências e reuniões, as solicitações que o cliente abriu e a última
-consulta de cada processo. O arquivo sai em PDF ou em Excel, em duas versões: uma para enviar ao cliente, só com o
-que ele já poderia ver, e uma interna, com os dados de trabalho do escritório.
+Na ficha do cliente, a Diretoria quer exportar o histórico do cliente num período. O arquivo sai em PDF ou em Excel,
+em duas versões:
+
+- **Para o cliente:** só o que o portal já mostra a ele, ao pé da letra. São as atividades (como no Andamento, com o
+  número do processo na linha) e as solicitações.
+- **Interna:** tudo o que interessa ao escritório. Inclui as atividades com os dados de trabalho, os processos, as
+  audiências e reuniões do período, os próximos compromissos e a última consulta de cada processo.
 
 > Adicionar campo de "relatório" para conseguirmos exportar um relatório com o histórico do cliente. Basicamente um
 > histórico de atividades e processos vinculados a ele durante o período.
@@ -21,383 +26,591 @@ que ele já poderia ver, e uma interna, com os dados de trabalho do escritório.
 ### Critérios de sucesso
 
 - A Diretoria escolhe o período e a versão, vê uma prévia na tela e baixa o PDF ou o Excel com um clique.
-- A versão para o cliente nunca traz dado interno: nada de descrição da atividade, responsáveis, revisor,
-  direcionamentos, situações internas (Para correção, Feita, Suspensa…), prazos internos, participantes de evento nem
-  anotações de consulta.
-- O relatório conta o período como ele foi: entra a atividade que esteve aberta em algum momento do período, e a
-  situação mostrada é a do fim do período, lida no histórico.
-- Toda geração e toda prévia ficam registradas na auditoria, com o período, a versão e o formato.
+- A versão para o cliente nunca traz nada que o portal não mostre. Isso vale para o modelo, para o PDF, para o Excel,
+  para a prévia e para os metadados dos arquivos. Os testes conferem por uma lista positiva de colunas e por
+  sentinelas (seção 10).
+- O relatório conta o período como ele foi: entra a atividade que esteve não encerrada em algum momento do período.
+  A situação mostrada, da atividade e da solicitação, é a do fim do período, lida no histórico.
+- Toda prévia e todo download ficam registrados na auditoria, com o período, a versão e o formato.
 
 ### Fora do escopo
 
-Enviar o relatório por e-mail; o cliente gerar o próprio relatório no portal; relatório de vários clientes de uma
-vez; linha do tempo das mudanças de situação de cada atividade; situação histórica do processo (o sistema só guarda a
-atual); documentos e comentários; período que termina no futuro.
+- Enviar o relatório por e-mail.
+- O cliente gerar o próprio relatório no portal.
+- Relatório de vários clientes de uma vez.
+- Linha do tempo das mudanças de situação de cada atividade.
+- Situação do processo por data: o sistema só guarda a atual.
+- Documentos e comentários.
+- Período que termina depois de hoje (os compromissos futuros têm seção própria).
 
 ## 2. Decisões
 
 | Tema | Decisão | De quem |
 |---|---|---|
-| Versões | Duas: "Para o cliente" e "Interna", escolhidas na hora de gerar | Dono do produto |
-| Atividades do período | As que estiveram abertas em algum momento do período ou foram concluídas nele | Dono do produto |
-| Processos | Os do cliente hoje Ativos ou Suspensos, mais os que tiveram atividade do relatório | Dono do produto |
-| Formatos | PDF (QuestPDF, licença Community aceita) e Excel (ClosedXML), pela base da #8 | Dono do produto |
-| Extras | Audiências e reuniões, solicitações abertas no período e última consulta de cada processo | Dono do produto |
+| Versões | "Para o cliente" (só o que o portal mostra) e "Interna", escolhidas na hora de gerar | Dono do produto |
+| Versão para o cliente | Atividades (como o Andamento, com o número do processo na linha) e solicitações. Nada mais | Dono do produto |
+| Atividades do período | As que estiveram **não encerradas** (nem Concluída nem Cancelada) em algum momento do período; a suspensa o período todo entra | Dono do produto |
+| Processos (interna) | Hoje Ativos ou Suspensos, mais os que tiveram atividade do relatório; o vínculo com o cliente tem de ter sido criado antes do fim do período | Dono do produto |
+| Formatos | PDF (QuestPDF, licença Community) e Excel (ClosedXML), pela base da #8 | Dono do produto |
+| Extras (interna) | Audiências e reuniões do período, próximos compromissos e última consulta de cada processo | Dono do produto |
+| Solicitações | Nas duas versões; situação no fim do período | Dono do produto |
+| CPF/CNPJ na versão para o cliente | Mascarado | Dono do produto |
+| Evento sem cliente em processo de vários clientes | Entra na versão interna de cada cliente do processo | Coordenador |
+| Base de relatórios | O contrato fixado na #8; a #14 só acrescenta o que falta (seção 3) | Coordenador |
 | Quem gera | Só a Diretoria | Proposta aceita |
 | Período | De e Até, datas do fuso do escritório; começa no mês corrente (dia 1 até hoje); sem máximo | Proposta aceita |
-| Tela | Rota própria com prévia; botão "Relatório" na ficha, também na barra fixa do tablet e do celular | Proposta aceita |
 | Atividades | Lista com as datas principais, sem linha do tempo | Proposta aceita |
-| Situação mostrada | A do fim do período, calculada pelo histórico da atividade | Proposta (seção 4) |
-| Suspensa o período todo | Entra no relatório (seção 4) | Proposta, a confirmar na revisão |
-| Até no futuro | Não vale: o relatório é histórico | Proposta |
-| Consulta do processo | Só na versão interna | Proposta (seção 5) |
+| Tela | Rota própria com prévia. No desktop, botão "Relatório" no cabeçalho da ficha; no tablet e no celular, cartão-atalho (seção 8) | Proposta (revista) |
+| Até no futuro | Não vale | Proposta |
 | Versão padrão | "Para o cliente" | Proposta |
 
 ### Abordagens consideradas
 
-1. **Uma consulta que devolve o relatório pronto no modelo neutro da base (escolhida).** O caso de uso lê os dados
-   do cliente por uma porta de leitura, aplica as regras do período e da versão num montador puro e devolve o
-   `Relatorio` da base da #8. A prévia, o PDF e o Excel saem do mesmo modelo, e o que a versão para o cliente esconde
-   é decidido num lugar só, testável sem banco.
+1. **Um montador único que devolve o relatório pronto no modelo da base (escolhida).** Os casos de uso leem os dados
+   do cliente por uma porta de leitura e entregam tudo a um montador puro, que aplica as regras do período e da
+   versão e devolve o `Relatorio` da #8. Duas requisições usam o mesmo montador: a da prévia e a do download. A
+   prévia, o PDF e o Excel saem do mesmo modelo. O que a versão para o cliente esconde é decidido num lugar só e
+   testado sem banco.
 2. **Montar o relatório na camada Web, a partir das consultas que já existem** (`ListarAtividades`,
-   `ListarProcessos`, `ListarEventos`, `ListarSolicitacoes`). Descartada: as listagens são paginadas, não sabem do
-   período nem da situação no fim dele, e a regra do que vai para o cliente ficaria espalhada pela tela.
-3. **Gerar uma versão só e esconder colunas na hora de exportar.** Descartada: o risco de vazar dado interno fica num
-   filtro de apresentação; com o montador, o dado interno nem entra no modelo da versão do cliente.
+   `ListarProcessos`, `ListarEventos`, `ListarSolicitacoes`). Descartada: as listagens são paginadas e não sabem do
+   período nem da situação no fim dele. Além disso, a regra do que vai para o cliente ficaria espalhada pela tela.
+3. **Gerar uma versão só e esconder colunas na hora de exportar.** Descartada: o risco de vazar dado interno ficaria
+   num filtro de apresentação. Com o montador, o dado interno nem entra no modelo da versão do cliente.
 
-## 3. A base comum (#8) e o que a #14 pede dela
+## 3. A base comum (#8): o que a #14 usa e o que acrescenta
 
-A #14 é implementada depois da #8 e usa a base de relatórios que ela cria: o modelo neutro `Relatorio` na
-Application, a porta `IGeradorDeRelatorio(Relatorio, Formato)`, os geradores de PDF e Excel na Infrastructure com as
-fontes embutidas, o molde do endpoint de download e os rótulos de situação fora da camada Web. Esta spec não redefine
-nada disso. Se, ao implementar, a base já tiver o que segue, nada muda; se não tiver, a #14 acrescenta à base, sem
-duplicá-la:
+A #14 é implementada depois da #8 e segue o contrato que ela fixou:
 
-1. **Várias seções no mesmo relatório**, cada uma com título, tabela própria e um texto para quando está vazia
-   ("Nenhuma audiência ou reunião no período."). Seção vazia aparece com o texto, não some. No Excel, cada seção é uma
-   planilha, com o nome da seção.
-2. **Bloco de cabeçalho com pares rótulo e valor** (cliente, documento, período, gerado em, gerado por) e **bloco de
-   totais**. No Excel, ficam numa planilha "Resumo", a primeira.
-3. **Faixa de aviso no cabeçalho e no rodapé de cada página do PDF**, usada pela versão interna:
-   "Uso interno — não enviar ao cliente". No Excel, a mesma frase na primeira linha de cada planilha.
-4. **Células de texto longo com quebra de linha**, para o andamento da consulta (até 4.000 caracteres) e o trecho da
-   solicitação.
-5. **Colunas tipadas** (texto, data, data e hora, número), para que o Excel grave datas e números como tais.
-6. **PDF em A4 paisagem** para este relatório: as tabelas da versão interna são largas.
-7. **Componente de prévia** que desenha qualquer `Relatorio` na tela com as classes `aj-` (seções como painéis,
-   tabelas como `aj-tabela` no desktop e linhas `aj-linha` no tablet e no celular). Se a #8 não tiver prévia, a #14
-   cria o componente genérico na pasta da base, para a #8 poder usá-lo depois.
+- o modelo neutro `Relatorio` na Application (`Application/Relatorios`): título, nome do arquivo, orientação,
+  cabeçalho de pares, totais, tabelas com grupos e texto de vazio, colunas tipadas com peso, observação do rodapé,
+  `EmitidoEm` e `EmitidoPor`;
+- o aviso de faixa ("Uso interno"), as células de texto longo e a formatação comum de célula ("—" para vazio, datas
+  "dd/MM/aaaa", datas e horas "dd/MM/aaaa HH:mm"), também na Application;
+- a porta `IGeradorDeRelatorio(Relatorio, FormatoDeRelatorio)`, que devolve `ArquivoParaBaixar`, com os geradores de
+  PDF e Excel na Infrastructure e as fontes embutidas;
+- a função única de nome de arquivo;
+- `RelatoriosEndpoints` (Web), com as respostas 200, 400, 403 e 404, anexo, `no-store` e `nosniff`;
+- `ICalendarioDoEscritorio.InicioDoDiaEmUtc(DateOnly)` e `ParaLocal(DateTime)`;
+- os textos das situações da atividade na Application (`TextosDeSituacao`).
 
-## 4. O período e a situação da atividade
+Esta spec não redefine nada disso. A #14 acrescenta, cada item com teste:
+
+1. **Rótulos na Application.** Seguindo a convenção da #8, saem da Web para a Application, e a Web passa a delegar:
+   - situação do processo e polo (`RotulosDeProcesso.Situacao`, `Polo`, `Numero`);
+   - urgência e situações da solicitação (`RotulosDeSolicitacao.Urgencia`, `ParaOCliente`, `ParaADiretoria`);
+   - face do portal (`RotulosDoAndamento.Da`, já com a "Cancelada" da #7);
+   - tipo de evento (`RotulosDeAgenda.Tipo`).
+
+   As classes CSS continuam na Web. Nenhum texto muda.
+2. **Componente de prévia** (`Components/Relatorios/PreviaDoRelatorio.razor`). Desenha qualquer `Relatorio` com as
+   classes `aj-`: a faixa de aviso, o cabeçalho, os totais, e cada tabela num painel. No desktop as tabelas são
+   `aj-tabela`; no tablet e no celular, linhas `aj-linha` com a primeira coluna como título e as demais como
+   "Rótulo: valor". Usa a formatação comum de célula da base, para a prévia escrever igual ao arquivo. A #8 poderá
+   usá-lo depois.
+3. **Metadados dos arquivos.** O autor do PDF (`Author`) e do Excel (`Creator`, `LastModifiedBy`) é "Araújo
+   Advocacia". O nome de quem emitiu nunca vai para os metadados, em nenhuma versão: ele só aparece no rodapé, quando
+   `EmitidoPor` não é nulo. Se a #8 já fizer assim, fica só o teste.
+4. **Texto que começa com `=`, `+`, `-` ou `@` no Excel** é gravado como texto, nunca como fórmula. Se a #8 já fizer
+   assim, fica só o teste.
+5. **Texto de 4.000 caracteres numa célula do PDF.** Teste de gerador nos dois formatos com uma linha de 4.000
+   caracteres, com e sem quebras de linha. Se a QuestPDF não conseguir partir a linha entre páginas, a seção
+   "Última consulta dos processos" deixa de ser tabela e passa a blocos: um bloco por processo, com os campos
+   empilhados. Nesse caso, a base ganha um tipo de seção em blocos, nos dois geradores e na prévia.
+
+## 4. O período e as regras de tempo
 
 ### Período
 
-- A tela informa **De** e **Até**, datas no fuso do escritório. O período vai do início do dia De até o fim do dia
-  Até, no fuso do escritório (em UTC: `[início de De, início de Até + 1)`).
-- Validação, com `TipoErro.Validacao`: "Informe o início e o fim do período." (falta um dos dois); "O início do
-  período não pode ser depois do fim."; "O fim do período não pode ser depois de hoje." (hoje no fuso do
-  escritório); datas anteriores a 01/01/2000: "Informe um período a partir de 2000."
-- Sem limite máximo: o volume de um cliente é pequeno.
+- A tela informa **De** e **Até**, datas no fuso do escritório.
+- `inicio = InicioDoDiaEmUtc(De)` e `fim = InicioDoDiaEmUtc(Até + 1 dia)`. O período é `[inicio, fim)`.
+- Validação, com `TipoErro.Validacao`:
+
+  | Caso | Mensagem |
+  |---|---|
+  | Falta De ou Até | "Informe o início e o fim do período." |
+  | De depois de Até | "O início do período não pode ser depois do fim." |
+  | Até depois de hoje (fuso do escritório) | "O fim do período não pode ser depois de hoje." |
+  | Data anterior a 01/01/2000 | "Informe um período a partir de 2000." |
+  | Versão fora do enum | "Versão inválida." |
+- Sem limite máximo.
+
+### A situação de uma atividade num instante
+
+As transições (`AtividadeHistoricoStatus`) são ordenadas por `DataHora` e, no empate, por `Ordem`. O empate existe:
+`AvancarSeTodosConcluiram` grava Feita e Concluída no mesmo instante. Valem estas definições:
+
+- **Situação no início** = `StatusNovo` da última transição com `DataHora < inicio`. Sem nenhuma, a atividade ainda
+  não existia.
+- **Situação no fim** = `StatusNovo` da última transição com `DataHora < fim`.
+- **Transição dentro do período** = `inicio <= DataHora < fim`.
+- **Não encerrada** = nem `Concluida` nem `Cancelada`. É o conjunto da #7: inclui `Suspensa`. Não confundir com a
+  regra "em aberto" da #7, que exclui a suspensa e serve aos lembretes e atrasos.
 
 ### Quais atividades entram
 
-Entram as atividades **vivas** (não excluídas) cujo `ClienteId` é o do relatório e que **estiveram em aberto em algum
-momento do período**. Para esta regra, "em aberto" é qualquer situação que não seja `Concluida` nem `Cancelada`.
+Entram as atividades **vivas** (não excluídas) cujo `ClienteId` é o do relatório e que cumprem as duas condições:
 
-Em termos do histórico (`AtividadeHistoricoStatus`, ordenado por `Ordem`), a situação num instante é o `StatusNovo` da
-última transição até aquele instante. A atividade entra quando:
+- têm alguma transição com `DataHora < fim` (já existiam antes do fim);
+- a situação no início existe e é não encerrada, **ou** há uma transição dentro do período para uma situação não
+  encerrada.
 
-- foi criada até o fim do período (a primeira transição é a criação); **e**
-- a situação no início do período não era `Concluida` nem `Cancelada`, **ou** houve, dentro do período, uma
-  transição para uma situação que não é `Concluida` nem `Cancelada`.
+Consequências, cobertas pelos testes:
 
-Consequências, que os testes cobrem:
+| Caso | Entra? |
+|---|---|
+| Criada dentro do período | Sim (a criação é uma transição para `Criada`) |
+| Concluída ou cancelada dentro do período | Sim (estava não encerrada no início ou foi criada dentro) |
+| Concluída antes do período e reaberta dentro | Sim |
+| Suspensa durante todo o período | Sim |
+| Concluída ou cancelada antes do período e assim até o fim | Não |
+| Criada no instante `fim` ou depois | Não |
 
-- Criada dentro do período: entra.
-- Concluída ou cancelada dentro do período: entra, porque estava aberta até ali.
-- Concluída antes do período e reaberta dentro dele: entra.
-- Concluída ou cancelada antes do período e assim até o fim dele: não entra.
-- Suspensa durante todo o período: **entra**. A regra "em aberto" da #7 (que deixa a suspensa de fora) serve aos
-  lembretes, aos atrasos e aos quadros; para o histórico do cliente, a atividade suspensa continua sendo trabalho
-  dele. É uma proposta minha, a confirmar na revisão.
-- Atividade que trocou de cliente: vale o cliente de hoje (não há histórico de cliente).
+Atividade sem nenhuma transição é erro de programação: o montador lança `InvalidOperationException`, sem excluí-la
+em silêncio.
 
-A regra é uma função pura na Application (`AtividadeNoPeriodo`), testada sem banco. Ela recebe as transições e o
-período e devolve se entra, a situação no fim do período e a data da conclusão que vale no fim do período.
+Esta regra fica numa função pura na Application, `AtividadeNoPeriodo`. Ela recebe as transições, `inicio` e `fim`, e
+devolve:
 
-### Situação mostrada
+- se a atividade entra;
+- a situação no fim;
+- a data da criação (a primeira transição);
+- a data de conclusão que vale no fim: a da última transição para `Concluida` com `DataHora < fim`, só quando a
+  situação no fim é `Concluida`;
+- se foi concluída dentro do período: situação no fim `Concluida` e essa transição dentro do período.
 
-- É a situação no **fim do período** (ou agora, quando o período termina hoje), calculada pelo histórico. A coluna se
-  chama "Situação em dd/MM/aaaa", com a data Até.
-- "Concluída em" é a data da última transição para `Concluida` até o fim do período, só quando a situação no fim do
-  período é `Concluida`. Uma atividade concluída depois do fim do período aparece com a situação que tinha no fim, sem
-  data de conclusão.
-- Na versão para o cliente, a situação passa pela regra do portal definida na #7 (`Andamento.SituacaoDe`): `Concluida`
-  vira "Concluída", `Cancelada` vira "Cancelada" e todas as outras, inclusive `Suspensa`, viram "Em andamento".
-- Na versão interna, a situação usa os rótulos internos que a #7 define e a #8 tira da camada Web ("Criada", "Em
-  andamento", "Suspensa", "Cancelada", "Para correção" etc.).
+### A situação de uma solicitação no fim do período
+
+A solicitação nasce sem atividade. A atividade é criada já com `SolicitacaoId`, e a primeira transição dela marca o
+vínculo. A situação no fim do período é calculada assim:
+
+- **Atividade no fim:** a atividade viva ligada à solicitação (`AtividadeId`) conta se a primeira transição dela tem
+  `DataHora < fim`. Nesse caso vale a situação dela no fim.
+- **Cancelada pelo cliente no fim:** `CanceladaEm < fim`.
+- **Para o cliente:** a precedência da #7, aplicada aos valores no fim:
+  1. atividade `Concluida`: "Concluída";
+  2. atividade `Cancelada`: "Cancelada";
+  3. outra atividade: "Em andamento";
+  4. sem atividade e cancelada pelo cliente: "Cancelada";
+  5. senão: "Aguardando análise".
+- **Para a Diretoria:** com atividade no fim, "Distribuída"; sem atividade e cancelada pelo cliente, "Cancelada";
+  senão, "Aguardando".
+
+A precedência do cliente vira uma função pura na Application, `SituacaoDaSolicitacaoParaOCliente.De(StatusAtividade?
+statusDaAtividade, bool canceladaPeloCliente)`. Hoje ela aparece em dois lugares:
+
+- `ObterMinhaSolicitacao` passa a chamar a função;
+- a expressão de banco de `SolicitacaoRepositorio.ListarDoClienteAsync` precisa continuar em SQL, por causa do
+  filtro. Ela fica, com um teste que confere as duas nos mesmos casos.
 
 ## 5. O conteúdo de cada versão
 
-Os textos de vazio de cada seção aparecem nas duas versões. Datas em dd/MM/aaaa, datas e horas em dd/MM/aaaa HH:mm,
-no fuso do escritório. Valor ausente: "—".
+Convenções:
 
-### Cabeçalho e totais
+- O valor ausente é célula vazia no modelo; a formatação comum o escreve "—".
+- Os tipos de coluna são os da base: texto, data, data e hora, número.
+- O desempate final de toda ordenação é o `Id`.
+
+### Cabeçalho, totais e rodapé
 
 | Item | Para o cliente | Interna |
 |---|---|---|
-| Logo e título "Relatório do cliente" | Sim | Sim |
-| Faixa "Uso interno — não enviar ao cliente" (cabeçalho e rodapé de cada página) | Não | Sim |
-| Cliente (nome), CPF ou CNPJ | Sim | Sim |
-| Período ("01/11/2026 a 30/11/2026") | Sim | Sim |
-| Gerado em (data e hora) | Sim | Sim |
-| Gerado por (nome de quem gerou) | Não | Sim |
-| Totais: atividades no relatório; concluídas no período; processos; audiências e reuniões; solicitações | Sim | Sim |
+| Título | "Relatório do cliente" | "Relatório do cliente" |
+| Aviso de faixa | Nenhum | "Uso interno — não enviar ao cliente" |
+| Cabeçalho "Cliente" | Nome | Nome |
+| Cabeçalho "CPF" ou "CNPJ" | Mascarado | Completo |
+| Cabeçalho "Período" | "01/11/2026 a 30/11/2026" | O mesmo |
+| Totais | Atividades; Concluídas no período; Solicitações | Atividades; Concluídas no período; Processos; Audiências e reuniões; Próximos compromissos; Solicitações |
+| `EmitidoEm` | Sim | Sim |
+| `EmitidoPor` | Nulo | Nome de quem emitiu |
+| Observação do rodapé | Texto A | Texto B |
 
-"Concluídas no período" conta as atividades do relatório com transição para `Concluida` dentro do período e situação
-`Concluida` no fim dele.
+**Máscara.** Cliente sem documento: o cabeçalho mostra "—".
 
-### Seção "Atividades"
-
-Ordem: data de criação, da mais antiga para a mais recente.
-
-| Coluna | Para o cliente | Interna |
+| Documento | Completo | Mascarado (vale o que está oculto) |
 |---|---|---|
-| Título | Sim | Sim |
-| Área | Sim | Sim |
-| Processo (número CNJ ou, sem número, o título) | Sim | Sim |
-| Situação no fim do período | Face do portal | Situação interna |
-| Concluída em | Sim | Sim |
-| Criada em | Não | Sim |
-| Entrega (data de entrega) | Não | Sim |
-| Responsáveis (nomes, separados por vírgula) | Não | Sim |
-| Revisor | Não | Sim |
-| Origem ("Solicitação de dd/MM/aaaa" quando nasceu de uma solicitação) | Não | Sim |
+| CPF | `285.741.963-55` | `***.741.963-**` (os 3 primeiros e os 2 verificadores) |
+| CNPJ | `12.345.678/0001-90` | `**.345.678/0001-**` (os 2 primeiros e os 2 verificadores) |
 
-A versão para o cliente traz exatamente o que o Andamento do portal mostra (`AtividadeDoAndamento`: título, área,
-processo, situação e conclusão). Vazio: "Nenhuma atividade no período."
+A máscara é uma função pura na Application, com teste.
 
-### Seção "Processos"
+**Texto A** (versão para o cliente): "Situações e datas referentes ao fim do período. Os demais dados são os do
+momento da emissão."
 
-Entram os processos vivos (não excluídos) que:
+**Texto B** (interna): "Situações no fim do período, pelo histórico. Os demais dados (títulos, responsáveis,
+processos, eventos) são os do momento da emissão. Excluir uma atividade ou trocar o cliente dela muda relatórios de
+períodos passados. A situação do processo é sempre a atual."
 
-- têm o cliente entre os clientes hoje (vínculo vivo) **e** estão hoje `Ativo` ou `Suspenso`; **ou**
-- são o processo de alguma atividade da seção "Atividades", qualquer que seja a situação ou o vínculo de hoje.
+### Seção "Atividades" (as duas versões)
 
-Ordem: título. A situação é sempre a atual: o sistema não guarda a situação do processo por data. Por isso a coluna
-se chama "Situação atual".
+Ordem: data da criação (primeira transição), da mais antiga para a mais recente; depois `Id`.
 
-| Coluna | Para o cliente | Interna |
-|---|---|---|
-| Título | Sim | Sim |
-| Número (ou "Sem número") | Sim | Sim |
-| Área | Sim | Sim |
-| Situação atual | Sim | Sim |
-| Atividades no período (quantas da seção "Atividades" são do processo) | Sim | Sim |
-| Polo do cliente (do vínculo vivo; "—" sem vínculo) | Não | Sim |
-| Parte contrária | Não | Sim |
+| Coluna | Tipo | Para o cliente | Interna |
+|---|---|---|---|
+| Título | texto | Sim | Sim |
+| Área | texto | Sim | Sim |
+| Processo (número CNJ ou, sem número, o título) | texto | Sim | Sim |
+| Situação em dd/MM/aaaa (a data Até) | texto | Face do portal | Situação interna |
+| Concluída em | data | Sim | Sim |
+| Criada em | data e hora | Não | Sim |
+| Entrega | data | Não | Sim |
+| Responsáveis (nomes por ordem alfabética, separados por vírgula) | texto | Não | Sim |
+| Revisor | texto | Não | Sim |
+| Origem ("Solicitação de dd/MM/aaaa") | texto | Não | Sim |
+
+- A versão para o cliente tem exatamente as cinco colunas de `AtividadeDoAndamento`. "Concluída em" só vem com a
+  situação "Concluída", como no portal.
+- A face do portal é a da #7: `Concluida` vira "Concluída", `Cancelada` vira "Cancelada", e as outras (inclusive
+  `Suspensa`) viram "Em andamento".
+- Vazio: "Nenhuma atividade no período."
+
+### Seção "Solicitações" (as duas versões)
+
+Entram as solicitações do cliente com `CriadoEm` dentro do período. Ordem: `CriadoEm`, depois `Id`.
+
+| Coluna | Tipo | Para o cliente | Interna |
+|---|---|---|---|
+| Aberta em | data e hora | Sim | Sim |
+| Solicitante | texto | Sim | Sim |
+| Pedido (o trecho de 140 caracteres do portal) | texto | Sim | Sim |
+| Urgência | texto | Sim | Sim |
+| Situação em dd/MM/aaaa (no fim, como o cliente a lê) | texto | Sim | Não |
+| Situação em dd/MM/aaaa (no fim, como a Diretoria a lê) | texto | Não | Sim |
+| Atividade (título da atividade viva ligada, se existia no fim) | texto | Não | Sim |
+
+As colunas da versão para o cliente são as que a lista "Minhas solicitações" mostra. Vazio: "Nenhuma solicitação no
+período."
+
+### Seção "Processos" (só interna)
+
+**Vínculo no período.** O cliente tem vínculo no período com um processo quando:
+
+- tem um vínculo vivo hoje com o processo; **e**
+- o mais antigo de todos os vínculos do par cliente–processo, vivos ou removidos, foi criado antes de `fim`.
+
+O "mais antigo" cobre quem saiu e voltou. Entram os processos vivos que cumprem um destes dois critérios:
+
+- vínculo no período **e** situação hoje `Ativo` ou `Suspenso`;
+- são o processo de alguma atividade da seção "Atividades", e o mais antigo vínculo do par foi criado antes de `fim`.
+
+Processo vinculado ao cliente só depois do fim do período nunca entra.
+
+Ordem: título, depois `Id`.
+
+| Coluna | Tipo |
+|---|---|
+| Título | texto |
+| Número (ou "Sem número") | texto |
+| Área | texto |
+| Situação atual | texto |
+| Polo do cliente (do vínculo vivo; vazio sem vínculo vivo) | texto |
+| Parte contrária | texto |
+| Atividades no período (quantas da seção "Atividades" são do processo) | número |
 
 Vazio: "Nenhum processo."
 
-Título, número, área e situação do processo entram na versão para o cliente porque são dados do próprio processo
-dele, e o portal já mostra o processo de cada atividade. Polo e parte contrária ficam na interna, por cautela: são
-dados de cadastro que o portal não mostra.
+### Seção "Última consulta dos processos" (só interna)
 
-### Seção "Última consulta dos processos" (só na versão interna)
+Uma linha por processo da seção "Processos". Vale a consulta com o maior `ConsultadaEm < fim`; no empate, o maior
+`RegistradaEm`, depois `Id`. Ela pode ser anterior ao início do período: a data mostra a idade. Mostra a versão
+vigente da consulta (#9), que pode ter sido corrigida depois do período. A coluna "Texto escrito por" deixa isso
+visível.
 
-Uma linha por processo da seção "Processos", com a consulta de `ConsultadaEm` mais recente até o fim do período (pode
-ser anterior ao início dele; a data mostra a idade). Usa a versão vigente da consulta (#9).
-
-| Coluna | Interna |
+| Coluna | Tipo |
 |---|---|
-| Processo (número ou título) | Sim |
-| Consultado em | Sim |
-| Última movimentação no tribunal | Sim |
-| Andamento encontrado (texto inteiro, com quebras de linha) | Sim |
-| Registrada por | Sim |
+| Processo (número ou título) | texto |
+| Consultado em | data e hora |
+| Última movimentação no tribunal | data |
+| Andamento encontrado (texto inteiro, com quebras de linha) | texto longo |
+| Texto escrito por (`VersaoEscritaPor`) | texto |
+| Texto escrito em (`VersaoEscritaEm`) | data e hora |
 
-Processo sem consulta até o fim do período: linha com "Nenhuma consulta registrada" no andamento.
+Processo sem consulta antes do fim: a linha mostra "Nenhuma consulta registrada" no andamento e deixa as outras
+colunas vazias. Se o teste de gerador do item 5 da seção 3 falhar, a seção sai em blocos.
 
-Fica fora da versão para o cliente porque o andamento é anotação livre da equipe, e a #9 decidiu que as consultas não
-chegam ao cliente.
+### Seção "Audiências e reuniões" (só interna)
 
-### Seção "Audiências e reuniões"
+**Evento do cliente.** Um evento vivo de tipo `Audiencia` ou `Reuniao` é do cliente quando cumpre um destes casos:
 
-Entram os eventos vivos de tipo `Audiencia` ou `Reuniao` com início dentro do período e que:
+- `ClienteId` é o do relatório;
+- não tem cliente, e o processo dele é um processo com que o cliente tem vínculo no período. Num processo de vários
+  clientes, o evento entra no relatório de cada um;
+- não tem cliente nem processo, e a atividade ligada é uma atividade viva do cliente.
 
-- têm `ClienteId` igual ao do relatório; **ou**
-- não têm cliente, mas têm processo do qual o cliente é parte hoje (vínculo vivo).
+Evento com `ClienteId` de outro cliente não entra, mesmo no processo do cliente. Prazos e "Outro" não entram.
 
-Evento de outro cliente, mesmo no processo do cliente, não entra. Prazos e "Outro" não entram. Ordem: início.
+Entram os eventos do cliente com `inicio <= InicioEm < fim`, ordenados por `InicioEm`, depois `Id`.
 
-| Coluna | Para o cliente | Interna |
-|---|---|---|
-| Data e hora | Sim | Sim |
-| Tipo ("Audiência" ou "Reunião") | Sim | Sim |
-| Título | Sim | Sim |
-| Local | Sim | Sim |
-| Processo (número ou título) | Sim | Sim |
-| Participantes (nomes da equipe) | Não | Sim |
-| Atividade vinculada (título) | Não | Sim |
+| Coluna | Tipo |
+|---|---|
+| Data e hora | data e hora |
+| Tipo ("Audiência" ou "Reunião") | texto |
+| Título | texto |
+| Local | texto |
+| Processo (número ou título) | texto |
+| Participantes (nomes por ordem alfabética) | texto |
+| Atividade (título) | texto |
 
-Descrição e duração ficam fora das duas versões. Vazio: "Nenhuma audiência ou reunião no período."
+Vazio: "Nenhuma audiência ou reunião no período."
 
-### Seção "Solicitações"
+### Seção "Próximos compromissos" (só interna)
 
-Entram as solicitações do cliente abertas dentro do período (`CriadoEm`). Ordem: abertura.
-
-| Coluna | Para o cliente | Interna |
-|---|---|---|
-| Aberta em | Sim | Sim |
-| Solicitante (usuário do cliente) | Sim | Sim |
-| Pedido (o trecho de 140 caracteres que o portal já usa) | Sim | Sim |
-| Urgência | Sim | Sim |
-| Situação como o cliente a lê (`SituacaoParaOCliente`, com a "Cancelada" da #7) | Sim | Não |
-| Situação para a Diretoria ("Aguardando", "Cancelada", "Distribuída") | Não | Sim |
-| Atividade (título da atividade viva vinculada) | Não | Sim |
-
-A situação é a de hoje, como no portal e na lista da Diretoria. Vazio: "Nenhuma solicitação no período."
+Os eventos do cliente (mesma regra acima, com o vínculo vivo hoje no lugar de "vínculo no período") com
+`InicioEm > agora`, o instante da emissão. Um evento de hoje que ainda não aconteceu entra aqui. Como Até nunca passa
+de hoje, um evento de hoje pode aparecer nas duas seções: na do período e nesta. Mesmas colunas e mesma ordem da
+seção anterior, sem limite de data. Vazio: "Nenhum compromisso marcado."
 
 ## 6. Casos de uso
 
-| Requisição | Quem | O que faz |
-|---|---|---|
-| `ObterRelatorioDoCliente(ClienteId, De, Ate, Versao, Formato?)` | Diretoria | Monta o `Relatorio` da base para o cliente, o período e a versão |
+| Requisição | Quem | O que faz | Auditoria |
+|---|---|---|---|
+| `ObterRelatorioDoCliente(ClienteId, De, Ate, Versao)` | Diretoria | Devolve o `Relatorio` montado, para a prévia | `Visualizou` |
+| `BaixarRelatorioDoCliente(ClienteId, De, Ate, Versao, Formato)` | Diretoria | Monta o mesmo `Relatorio`, gera o arquivo pela porta da base e devolve `ArquivoParaBaixar` | `Baixou` |
 
-- `VersaoDoRelatorioDoCliente`: `ParaOCliente = 1`, `Interna = 2`. Valor fora do enum: `Validacao`, "Versão
-  inválida."
-- `Formato` é o da base (#8). Nulo é a prévia na tela; preenchido, o download. O caso de uso não gera o arquivo: o
-  endpoint entrega o modelo ao `IGeradorDeRelatorio`. O formato está na requisição só para a auditoria.
-- Sem ator ou ator que não é da Diretoria: `AcessoNegado`, "Acesso negado." Usuário de cliente não alcança (não é
-  aberta ao cliente).
-- Cliente inexistente ou excluído: `NaoEncontrado`, "Cliente não encontrado." Cliente inativo gera normalmente.
-- O caso de uso converte De e Até em instantes UTC pelo fuso do escritório (pela porta de calendário que a
-  infraestrutura já oferece; o construtor escolhe como).
-- **Porta de leitura** `IDadosDoRelatorioDoCliente` (Application), implementada na Infrastructure com EF, sem
-  rastreamento. Devolve os dados crus do cliente: as atividades vivas dele com as transições, os responsáveis, o
-  revisor, a área, o processo e a solicitação de origem; os processos candidatos (vínculo vivo hoje ou processo de
-  alguma atividade); a última consulta de cada processo até o fim do período; os eventos candidatos do período; as
-  solicitações abertas no período, com a situação para o cliente e a atividade vinculada. Nomes de usuários
-  inativos continuam aparecendo; autor desconhecido aparece como "Autor não identificado", como nos comentários.
-- **Montador** `MontadorDoRelatorioDoCliente` (Application, puro): aplica `AtividadeNoPeriodo`, escolhe os processos,
-  conta as atividades por processo, aplica a versão e monta o `Relatorio`. Os dados que a versão do cliente não mostra
-  não entram no modelo dela.
-- O nome do arquivo: `Relatorio - <nome do cliente> - <De aaaa-MM-dd> a <Ate aaaa-MM-dd> - cliente.pdf` (ou
-  `- interno`, ou `.xlsx`), com o nome do cliente limpo dos caracteres que não valem em nome de arquivo. Se a base da
-  #8 tiver regra própria de nome, vale a dela com este conteúdo.
+- As duas são `IConsultaAuditavel`, com recurso `RelatorioDoCliente`, `RecursoId` igual ao cliente e `Detalhe` com
+  `De`, `Ate`, `Versao` (e `Formato` no download).
+- As duas passam pelo mesmo ponto: validação, acesso, leitura e montador. Assim, a prévia e o arquivo nunca respondem
+  diferente ao mesmo pedido.
+- `VersaoDoRelatorioDoCliente`: `ParaOCliente = 1`, `Interna = 2`.
+- Respostas:
+  - sem ator, ou ator fora da Diretoria: `AcessoNegado`, "Acesso negado." Inclui o usuário de cliente: as
+    requisições não são abertas ao cliente;
+  - cliente inexistente ou excluído: `NaoEncontrado`, "Cliente não encontrado." Cliente inativo gera normalmente.
+- **Porta de leitura `IDadosDoRelatorioDoCliente`** (Application), implementada na Infrastructure com EF, sem
+  rastreamento. Faz o filtro prévio no banco (achado de desempenho):
+  - **Atividades:** vivas, do cliente, com alguma transição de `DataHora < fim` e, além disso, com situação atual não
+    encerrada ou alguma transição de `DataHora >= inicio`. As transições e os responsáveis dessas atividades vêm em
+    consultas separadas, por lista de Ids. Também traz área, processo, revisor e solicitação de origem.
+  - **Processos candidatos:** pares com vínculo vivo hoje, mais os processos das atividades lidas. Para cada par,
+    traz a data do vínculo mais antigo (ignorando a exclusão lógica) e o polo do vínculo vivo.
+  - **Consultas:** a última consulta de cada processo candidato antes de `fim`.
+  - **Eventos:** os candidatos `Audiencia` e `Reuniao` com `InicioEm >= inicio`, com os participantes.
+  - **Solicitações:** as abertas no período, com a atividade ligada (viva), as transições dela, a primeira
+    transição, `CanceladaEm` e o nome do solicitante.
+  - **Nomes:** usuários inativos continuam com o nome; autor desconhecido aparece como "Autor não identificado", como
+    nos comentários.
+- **Montador `MontadorDoRelatorioDoCliente`** (Application, puro). Recebe os dados crus, a versão, `inicio`, `fim`,
+  `agora`, as datas De e Até e quem emite. Aplica as regras das seções 4 e 5 e monta o `Relatorio`. Os dados que a
+  versão do cliente não mostra não entram no modelo dela. Recebe também a conversão para o fuso do escritório
+  (`ParaLocal`), para entregar datas locais ao modelo.
+- **Defesa sem teste obrigatório:** o montador tolera casos que o sistema hoje não produz e não lança erro neles. Por
+  exemplo, processo de atividade sem vínculo nenhum com o cliente (não entra na seção "Processos") e cliente ou
+  processo excluído no meio da leitura.
+- **Nome do arquivo:** pela função única da base, com as partes `relatorio-cliente`, o nome do cliente, De, "a", Até e
+  a versão (`cliente` ou `interno`). Exemplo: `relatorio-cliente-ana-beatriz-moura-2026-11-01-a-2026-11-30-cliente.pdf`.
 
-### Download
+## 7. Download
 
-- Endpoint `GET /clientes/{id:guid}/relatorio/baixar?de=aaaa-MM-dd&ate=aaaa-MM-dd&versao=cliente|interna&formato=pdf|xlsx`,
-  no molde do endpoint de download da base: identidade da requisição definida, caso de uso executado,
-  `AcessoNegado` vira 403, `NaoEncontrado` vira 404, `Validacao` vira 400; sucesso entrega o arquivo da base como
-  anexo, com `no-store` e `nosniff`.
-- Parâmetro ausente ou mal escrito: 400.
+Rota nova em `RelatoriosEndpoints`, no molde da #8:
 
-## 7. Tela
+`GET /relatorios/clientes/{id:guid}?de=aaaa-MM-dd&ate=aaaa-MM-dd&versao=cliente|interna&formato=pdf|excel`
+
+- Executa `BaixarRelatorioDoCliente`.
+- Parâmetro ausente ou mal escrito: 400. As demais respostas são as da base: 403, 404, 400 e o anexo.
+
+Os dados podem mudar entre a prévia e o download, porque cada um lê o banco na hora. O arquivo é sempre o retrato do
+momento do download. A página diz isso numa linha de ajuda (seção 8).
+
+## 8. Tela
 
 ### Ficha do cliente
 
-- Desktop: botão "Relatório" (`aj-botao aj-botao--fantasma`, link para `/clientes/{id}/relatorio`) antes de
+- **Desktop:** botão "Relatório" (`aj-botao aj-botao--fantasma`, link para `/clientes/{id}/relatorio`) antes de
   "Inativar", no espaço marcado no print.
-- Tablet e celular: "Relatório" entra na barra fixa, antes de "Inativar" e "Editar", como botão secundário.
-- Só para a Diretoria, como os outros dois.
+- **Tablet e celular:** a barra fixa continua com "Inativar" e "Editar". No celular ela é uma grade de duas colunas,
+  e um terceiro botão quebraria a linha. O relatório entra como `CartaoAtalho` no topo do painel "Dados", com ícone
+  `documento`, título "Relatório do cliente" e descrição "Atividades e solicitações de um período, em PDF ou Excel."
+- Só para a Diretoria, como os outros botões.
 
 ### Página `/clientes/{id}/relatorio`
 
 ```
-< Clientes / Ana Beatriz Moura
+< Ana Beatriz Moura
 Relatório do cliente
 Ana Beatriz Moura · Pessoa física
 
   De [01/12/2026]   Até [14/12/2026]   Versão (•) Para o cliente  ( ) Interna   [Ver prévia]
 
   [Baixar PDF]  [Baixar Excel]
+  O arquivo é gerado na hora do download, com os dados desse momento.
 
-  Resumo: 6 atividades · 3 concluídas no período · 2 processos · 1 audiência ou reunião · 1 solicitação
-
-  Atividades        (tabela)
-  Processos         (tabela)
-  Audiências e reuniões (tabela)
-  Solicitações      (tabela)
+  (prévia: aviso de uso interno, se houver · cabeçalho · totais · uma seção por tabela)
 ```
 
-- Cabeçalho de detalhe com volta para a ficha do cliente. Título "Relatório do cliente", subtítulo com o nome.
-- Campos De e Até (tipo data), começando no dia 1 do mês corrente e hoje. Escolha da versão, começando em "Para o
-  cliente".
-- "Ver prévia" consulta e desenha o relatório com o componente de prévia (seção 3, item 7). A página abre já com a
-  prévia do período padrão.
-- Na versão interna, a prévia mostra no topo o aviso de atenção "Versão interna: contém dados que não vão para o
-  cliente."
-- "Baixar PDF" e "Baixar Excel" são links para o endpoint, com os valores da **última prévia** mostrada. Mudar um
-  campo sem pedir nova prévia desliga os dois botões até a prévia ser refeita, para o arquivo nunca diferir do que se
-  viu.
-- Erro de validação aparece em `Aviso` de erro acima da prévia; erro de consulta usa `EstadoDaLista` com "Tentar de
-  novo". Acesso negado encerra o acesso, como na ficha.
-- Para a Produção, a página mostra "Página não encontrada" (como Documentos comuns) e não é montada. O cliente já
-  não alcança páginas internas.
+- Cabeçalho de detalhe com volta para a ficha do cliente. Título "Relatório do cliente"; subtítulo com o nome e o
+  tipo do cliente.
+- Campos De e Até (tipo data), começando no dia 1 do mês corrente e em hoje. A versão é escolhida por dois botões
+  de opção e começa em "Para o cliente".
+- "Ver prévia" executa `ObterRelatorioDoCliente` e desenha o resultado com `PreviaDoRelatorio`. A página abre já com
+  a prévia do período padrão.
+- "Baixar PDF" e "Baixar Excel" são links para a rota do download, com os valores da **última prévia mostrada**.
+  - Se um campo muda sem nova prévia, os dois viram `<a>` sem `href`, com `aria-disabled="true"` e a classe de botão
+    desabilitado, e a ajuda passa a dizer "Atualize a prévia para baixar." Voltam com a prévia nova.
+  - Sem prévia válida (erro), também ficam desabilitados.
+- Erros:
+  - validação aparece num `Aviso` de erro acima da prévia;
+  - falha de consulta usa `EstadoDaLista`, com "Tentar de novo";
+  - acesso negado encerra o acesso, como na ficha;
+  - cliente inexistente mostra "Cliente não encontrado."
+- Para a Produção, a página mostra "Página não encontrada" (como Documentos comuns) e não é montada. O cliente já não
+  alcança páginas internas.
 
-## 8. Auditoria
+## 9. Auditoria
 
-- `ObterRelatorioDoCliente` é `IConsultaAuditavel`: recurso `RelatorioDoCliente`, `RecursoId` = cliente, ação
-  `Visualizou` na prévia e `Baixou` no download; `Detalhe` com `De`, `Ate`, `Versao` e `Formato`.
-- Nenhuma entidade é gravada: não há registro na trilha de alterações.
+- Prévia: `Visualizou`. Download: `Baixou`. Os dois no recurso `RelatorioDoCliente`, com o cliente em `RecursoId` e
+  `{ De, Ate, Versao, Formato? }` em `Detalhe`.
+- Tentativa sem permissão: o executor registra o acesso negado, como em qualquer requisição.
+- Nada é gravado em entidade, então não há registro na trilha de alterações.
 
-## 9. Testes
+## 10. Testes
 
-- **Regra do período (unidade, sem banco)**, em `AtividadeNoPeriodo`:
-  - criada antes e aberta; criada dentro; criada depois do fim (não entra);
-  - concluída antes (não entra), dentro (entra, "Concluída" com a data), depois do fim (entra com a situação do fim,
-    sem data de conclusão);
-  - cancelada antes (não entra) e dentro (entra);
-  - concluída antes e reaberta dentro (entra);
-  - suspensa o período todo (entra);
-  - transição exatamente no início e exatamente no fim do período (limites fechado e aberto).
-- **Montador (unidade)**:
-  - a versão para o cliente não traz nenhuma coluna interna, nem a seção de consultas, nem a faixa de uso interno,
-    nem "Gerado por";
-  - a face do portal: suspensa vira "Em andamento", cancelada vira "Cancelada";
-  - seleção dos processos (ativo e suspenso com vínculo; arquivado só com atividade; processo de atividade sem
-    vínculo vivo) e a contagem de atividades por processo;
-  - eventos: do cliente; sem cliente no processo dele; de outro cliente no processo dele (não entra); prazo (não
-    entra);
-  - totais e textos de vazio.
-- **Aplicação e integração (Postgres de teste)**:
-  - Diretoria gera; Produção e cliente recebem `AcessoNegado`; cliente inexistente; validações do período e da
-    versão;
-  - atividades e eventos excluídos não entram; limites do dia no fuso do escritório;
-  - última consulta até o fim do período e versão vigente da consulta corrigida;
-  - registro de acesso com `Visualizou` e `Baixou` e o detalhe.
-- **Endpoint**: 400, 403 e 404; o arquivo vem como anexo, com o nome esperado e `no-store`.
-- **Tela (bUnit)**:
-  - botão "Relatório" na ficha só para a Diretoria, no desktop e na barra fixa;
-  - a página abre com o período padrão e a prévia;
-  - os botões de baixar desligam quando um campo muda e religam depois de "Ver prévia";
+### Unidade, sem banco
+
+**`AtividadeNoPeriodo`:**
+
+- Criada antes e não encerrada; criada dentro; criada exatamente em `inicio` (dentro); criada exatamente em `fim`
+  (não entra).
+- Concluída antes (não entra); concluída dentro (entra, "Concluída", com data); concluída depois do fim (entra com a
+  situação do fim, sem data).
+- Cancelada antes (não entra); cancelada dentro (entra).
+- Concluída antes e reaberta dentro (entra).
+- Suspensa o período todo (entra).
+- Feita e Concluída no mesmo instante, desempatadas por `Ordem`, nos dois lados dos limites.
+- Atividade sem transição: lança `InvalidOperationException`.
+
+**Situação da solicitação:**
+
+- A função pura nos cinco casos da precedência.
+- No fim do período:
+  - atividade criada depois do fim: "Aguardando análise", ou "Cancelada" se `CanceladaEm < fim`;
+  - atividade concluída dentro;
+  - atividade concluída depois do fim: "Em andamento";
+  - atividade cancelada;
+  - versão da Diretoria.
+
+**Máscara:** CPF, CNPJ e documento ausente.
+
+**Montador:**
+
+- **Lista positiva por seção na versão para o cliente.** As seções são exatamente "Atividades" e "Solicitações". As
+  colunas, na ordem, são exatamente:
+  - Atividades: Título, Área, Processo, Situação em…, Concluída em;
+  - Solicitações: Aberta em, Solicitante, Pedido, Urgência, Situação em….
+
+  Também confere: sem aviso de faixa, `EmitidoPor` nulo, documento mascarado, totais só de atividades, concluídas e
+  solicitações.
+- **Sentinelas.** Os dados de teste levam textos marcados (por exemplo `SENTINELA-DESCRICAO`) em:
+  - a descrição da atividade, o direcionamento, o motivo do histórico, os responsáveis e o revisor;
+  - os participantes do evento e o andamento da consulta;
+  - a parte contrária, o polo e a atividade ligada à solicitação;
+  - o nome de quem emite e o CPF completo.
+
+  Nenhum aparece em nenhuma célula, par de cabeçalho, total, observação ou aviso do modelo da versão para o cliente.
+- Face do portal: suspensa vira "Em andamento"; cancelada vira "Cancelada", sem data.
+- Processos:
+  - ativo e suspenso com vínculo;
+  - arquivado, só com atividade;
+  - vínculo criado depois do fim (não entra);
+  - quem saiu e voltou (vale o vínculo mais antigo);
+  - contagem de atividades por processo.
+- Atividade de outro cliente no mesmo processo não entra nem conta.
+- Eventos:
+  - do cliente;
+  - sem cliente, no processo dele;
+  - sem cliente, em processo de dois clientes (entra no relatório dos dois);
+  - de outro cliente, no processo dele (não entra);
+  - só com atividade do cliente (entra);
+  - prazo (não entra);
+  - evento de hoje depois de agora (entra também em "Próximos compromissos").
+- Solicitações:
+  - abertas exatamente em `inicio` (entra) e em `fim` (não entra);
+  - de outro cliente (não entra);
+  - concluída;
+  - cancelada pelo cliente;
+  - de atividade cancelada.
+- Consultas:
+  - desempate por `RegistradaEm`;
+  - consulta depois do fim ignorada;
+  - processo sem consulta;
+  - versão vigente com quem escreveu.
+- Ordenações, totais, textos de vazio e as duas observações.
+
+### Base (acréscimos da seção 3)
+
+- Rótulos movidos: os textos continuam os mesmos. Os testes atuais da Web passam a mirar a Application ou continuam
+  valendo pela delegação.
+- Metadados do PDF e do Excel sem o nome de quem emitiu.
+- Excel: texto começando com `=`, `+`, `-` e `@` gravado como texto.
+- PDF e Excel com uma célula de 4.000 caracteres, com e sem quebras de linha: o PDF abre, o texto inteiro está no
+  texto extraído e o Excel guarda a célula inteira.
+
+### Vazamento nos arquivos e na prévia
+
+Com os mesmos dados sentinela, para a versão para o cliente:
+
+- o texto extraído do PDF não contém nenhuma sentinela;
+- nenhuma célula de nenhuma aba do Excel a contém;
+- os metadados dos dois arquivos não a contêm;
+- a marcação da prévia (bUnit) não a contém.
+
+Para a versão interna, as sentinelas esperadas aparecem.
+
+### Integração (Postgres de teste)
+
+- A Diretoria gera.
+- Produção e usuário de cliente recebem `AcessoNegado`, e o endpoint responde 403 aos dois.
+- Cliente inexistente.
+- Validações do período e da versão.
+- Atividades, eventos e solicitações excluídos não entram.
+- Limites do dia no fuso do escritório.
+- O filtro prévio no banco não perde caso nenhum da tabela da seção 4: o mesmo conjunto passado pelo banco e pela
+  função pura.
+- Registros de acesso com `Visualizou` e `Baixou` e o detalhe.
+
+### Endpoint
+
+- 400 para parâmetro ausente ou inválido, 403 e 404.
+- Anexo com o nome esperado, `no-store`, e o tipo de conteúdo de cada formato.
+
+### Tela (bUnit)
+
+- **Ficha:** botão "Relatório" no desktop e cartão-atalho no tablet e no celular, só para a Diretoria.
+- **Página:**
+  - abre com o período padrão e a prévia;
+  - os links de baixar perdem o `href` e ganham `aria-disabled` quando um campo muda, e voltam depois de "Ver
+    prévia";
+  - os links levam a versão e o período da prévia;
   - aviso da versão interna;
-  - Produção vê "Página não encontrada".
+  - mensagens de validação;
+  - a Produção vê "Página não encontrada".
 
-## 10. Emendas à `2026-10-06-modelagem-dominio-design.md`
+### Conferência visual
+
+O PDF e o Excel das duas versões são abertos e conferidos a olho uma vez, no ambiente descartável.
+
+## 11. Emendas à `2026-10-06-modelagem-dominio-design.md`
 
 A aplicar junto com a implementação.
 
-**Seção 5, matriz de acesso**: linha nova, depois de "Clientes e processos":
+**Seção 5, matriz de acesso:** linha nova, depois de "Clientes e processos".
 
 | Recurso | Diretoria | Produção | Cliente |
 |---|---|---|---|
 | Relatório do cliente | Gera as duas versões | Sem acesso | Sem acesso |
 
-**Seção 10, consultas registradas**: item novo:
+**Seção 10, consultas registradas:** item novo.
 
 > - Relatório do cliente: a prévia registra `Visualizou` e o download registra `Baixou`, no recurso
 >   `RelatorioDoCliente`, com o cliente em `RecursoId` e o período, a versão e o formato em `Detalhe`.
 
-## 11. Para o construtor
+## 12. Para o construtor
 
-- Ordem de implementação: depois da #8 (base de relatórios), da #7 (situações `Suspensa` e `Cancelada`, rótulos e a
-  face do portal) e da #9 (`ProcessoConsulta`). Se a #9 não estiver na `main` quando a #14 começar, avisar o
-  coordenador antes de seguir: a seção de consultas depende dela.
-- Sem migração: só leitura.
-- Seguir os moldes: `ObterProdutividadeDoProdutor` (consulta só da Diretoria, com auditoria e período),
-  `DocumentosEndpoints` (download), `ClienteFicha.razor` (ações da ficha) e o endpoint e a tela de exportação da #8.
-- O que a base precisa ter (seção 3) entra como acréscimo à base, no mesmo lugar dela, nunca como cópia.
-- Os rótulos e as mensagens desta spec valem como estão.
+- **Ordem:** começar só com a #8, a #7 e a #9 na `main`. Ao começar, reler a spec final da #8 e ajustar os nomes dos
+  tipos da base, que a #8 pode ter mudado.
+- **Sem migração:** só leitura.
+- **Moldes a seguir:**
+  - `ExportarProdutividadeDoProdutor` e `ObterProdutividadeDoProdutor` (validação comum a duas requisições);
+  - `RelatoriosEndpoints` (download);
+  - `ClienteFicha.razor` (ações da ficha);
+  - `Documentos comuns` (página negada à Produção).
+- **Acréscimos à base** (seção 3) ficam no mesmo lugar dela, nunca como cópia.
+- **Textos:** os rótulos e as mensagens desta spec valem como estão.
