@@ -205,6 +205,21 @@ public class AtividadeDevolucaoInterativaTests : TelaInterativa
     }
 
     [Fact]
+    public void Devolver_repassa_a_origem()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/devolver?de=calendario&visao=semana&data=2026-12-10");
+        var tela = Devolver();
+        var ficha = $"/atividades/{Id}?de=calendario&visao=semana&data=2026-12-10";
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
+        Escrever(tela, "Conferir a cláusula de quitação.");
+
+        tela.Find("form#formulario-do-motivo").Submit();
+
+        tela.WaitForAssertion(() => Destino.Should().EndWith(ficha));
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
+    }
+
+    [Fact]
     public void Falha_ao_devolver_leva_o_foco_ao_aviso_de_erro()
     {
         var tela = Devolver();

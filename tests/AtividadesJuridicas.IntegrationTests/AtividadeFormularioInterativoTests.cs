@@ -246,6 +246,54 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
         tela.WaitForAssertion(() => Endereco.Should().EndWith(ficha));
     }
 
+    // ---- Origem "calendario" (#6) ----
+
+    private const string DoCalendario = "?de=calendario&visao=mes&data=2026-12-10";
+
+    [Fact]
+    public void Formulario_de_edicao_repassa_a_origem()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{AtividadeId}/editar{DoCalendario}");
+        Respostas().Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(Minuta(7)));
+        var tela = Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)AtividadeId));
+        var ficha = $"/atividades/{AtividadeId}{DoCalendario}";
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be(ficha);
+
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        tela.WaitForAssertion(() => Endereco.Should().EndWith(ficha));
+    }
+
+    [Fact]
+    public void Nova_do_calendario()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/nova{DoCalendario}");
+        var tela = Nova();
+        const string Calendario = "/atividades/calendario?visao=mes&data=2026-12-10";
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == Calendario);
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be(Calendario);
+        tela.Find("a.aj-voltar").TextContent.Should().Contain("Calendário");
+        Digitar(tela, "Título", "Levantamento de certidões");
+        Digitar(tela, "Descrição", "Pedir as certidões do imóvel.");
+        Complexidade(tela, "3");
+
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        // Salvar abre a ficha nova, com a origem: o voltar dela leva ao calendário.
+        tela.WaitForAssertion(() => Endereco.Should().EndWith($"/atividades/{AtividadeId}{DoCalendario}"));
+    }
+
+    [Fact]
+    public void Nova_sem_origem_volta_a_lista()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/atividades/nova?visao=mes&data=2026-12-10");
+        var tela = Nova();
+
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().OnlyContain(a => a.GetAttribute("href") == "/atividades");
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be("/atividades");
+    }
+
     [Fact]
     public void Falha_ao_salvar_leva_o_foco_ao_aviso_de_erro()
     {

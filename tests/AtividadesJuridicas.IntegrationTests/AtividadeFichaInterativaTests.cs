@@ -676,6 +676,63 @@ public class AtividadeFichaInterativaTests : TelaInterativa
             [$"/atividades/{Id}/editar", $"/atividades/{Id}/responsaveis", $"/atividades/{Id}/devolver"]);
     }
 
+    // ---- Origem "calendario" (#6) ----
+
+    private const string DoCalendario = "?de=calendario&visao=mes&data=2026-12-10";
+
+    [Fact]
+    public void Ficha_do_calendario_volta_ao_calendario()
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true, responsaveis: true, aprovar: true)));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}{DoCalendario}");
+
+        var ficha = Ficha();
+
+        ficha.FindAll("a.aj-voltar").Should().NotBeEmpty().And.OnlyContain(a =>
+            a.GetAttribute("href") == "/atividades/calendario?visao=mes&data=2026-12-10" && a.TextContent.Contains("Calendário"));
+        LinksDeAcao(ficha).Should().BeEquivalentTo(
+            [$"/atividades/{Id}/editar{DoCalendario}", $"/atividades/{Id}/responsaveis{DoCalendario}", $"/atividades/{Id}/devolver{DoCalendario}"]);
+    }
+
+    [Fact]
+    public void Ficha_do_calendario_leva_a_origem_ao_reabrir()
+    {
+        Combinar(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true)));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}{DoCalendario}");
+
+        var ficha = Ficha();
+
+        LinksDeAcao(ficha).Should().Contain($"/atividades/{Id}/reabrir{DoCalendario}");
+    }
+
+    [Fact]
+    public void Excluir_da_ficha_do_calendario()
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true, excluir: true)));
+        Despachante.Responde<ExcluirAtividade, Resultado>(Resultado.Ok());
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}{DoCalendario}");
+        var ficha = Ficha();
+
+        Clicar(ficha, NaFaixa, "Excluir");
+        Clicar(ficha, NaConfirmacao, "Confirmar exclusão");
+
+        ficha.WaitForAssertion(() => Services.GetRequiredService<NavigationManager>().Uri
+            .Should().EndWith("/atividades/calendario?visao=mes&data=2026-12-10"));
+        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade excluída.");
+    }
+
+    [Fact]
+    public void Ficha_sem_origem_volta_a_lista_mesmo_com_visao_e_data_soltas()
+    {
+        Combinar(Detalhe(acoes: Acoes(editar: true)));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?visao=mes&data=2026-12-10");
+
+        var ficha = Ficha();
+
+        ficha.FindAll("a.aj-voltar").Should().OnlyContain(a => a.GetAttribute("href") == "/atividades");
+        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar"]);
+    }
+
     [Theory]
     [InlineData("Concluir minha parte", "#concluir-minha-parte-faixa, #concluir-minha-parte-barra")]
     [InlineData("Aprovar", "#aprovar-faixa, #aprovar-barra")]

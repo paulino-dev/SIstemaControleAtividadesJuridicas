@@ -86,6 +86,12 @@
     /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>), levado de volta à ficha.</summary>
     [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 
+    /// <summary>A visão do calendário de onde se veio (<c>?visao=</c>), levada de volta à ficha.</summary>
+    [SupplyParameterFromQuery(Name = "visao")] public string? Visao { get; set; }
+
+    /// <summary>A data do calendário de onde se veio (<c>?data=</c>), levada de volta à ficha.</summary>
+    [SupplyParameterFromQuery(Name = "data")] public string? Data { get; set; }
+
     private EstadoDeCarga _estado = EstadoDeCarga.Carregando;
     private string? _erroDaConsulta;
     private AtividadeDetalhe? _detalhe;
@@ -121,7 +127,7 @@
     private string? Subtitulo => ModoCompleto ? TextoDaAjuda : ModoDoRevisor ? _detalhe!.Titulo : null;
 
     // Sem a atividade para voltar a ela, o voltar vai para a lista.
-    private string Voltar => _estado == EstadoDeCarga.NaoEncontrado ? "/atividades" : OrigemDaAtividade.Ficha(Id, De, Produtor, Mes);
+    private string Voltar => _estado == EstadoDeCarga.NaoEncontrado ? "/atividades" : OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data);
     private string Origem => _estado == EstadoDeCarga.NaoEncontrado ? "Atividades" : _detalhe?.Titulo ?? "Atividade";
     private string? RotuloDoVoltarNoMobile => _estado == EstadoDeCarga.NaoEncontrado ? null : "Voltar para a atividade";
 

@@ -250,4 +250,48 @@ public class CalendarioPuroTests
         RotulosDoCalendario.RotuloDoMais(Hoje, 2).Should().Be("Mais 2 atividades em quinta-feira, 10/12/2026");
         RotulosDoCalendario.TotalDeAtividades(3).Should().Be("3 atividades");
     }
+
+    // ---- A origem "calendario" das telas da atividade ----
+
+    [Fact]
+    public void Origem_do_calendario()
+    {
+        OrigemDaAtividade.Consulta("calendario", null, null, "semana", "2026-12-10")
+            .Should().Be("?de=calendario&visao=semana&data=2026-12-10");
+        OrigemDaAtividade.Voltar("calendario", null, null, "semana", "2026-12-10")
+            .Should().Be(("/atividades/calendario?visao=semana&data=2026-12-10", "Calendário"));
+        OrigemDaAtividade.Ficha(Eu, "calendario", null, null, "mes", "2026-12-10")
+            .Should().Be($"/atividades/{Eu}?de=calendario&visao=mes&data=2026-12-10");
+        OrigemDaAtividade.DoCalendario("calendario").Should().BeTrue();
+        OrigemDaAtividade.DoCalendario("produtores").Should().BeFalse();
+        OrigemDaAtividade.DoCalendario(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Origem_descarta_so_o_invalido()
+    {
+        OrigemDaAtividade.Consulta("calendario", null, null, "dia", "lixo").Should().Be("?de=calendario");
+        OrigemDaAtividade.Voltar("calendario", null, null, "dia", "lixo").Should().Be(("/atividades/calendario", "Calendário"));
+        OrigemDaAtividade.Consulta("calendario", null, null, "dia", "2026-12-10").Should().Be("?de=calendario&data=2026-12-10");
+        OrigemDaAtividade.Consulta("calendario", null, null, "mes", "lixo").Should().Be("?de=calendario&visao=mes");
+    }
+
+    [Fact]
+    public void Origem_de_produtores_nao_muda()
+    {
+        var produtor = Guid.NewGuid();
+
+        OrigemDaAtividade.Consulta("produtores", produtor.ToString(), "2026-11", "semana", "2026-12-10")
+            .Should().Be($"?de=produtores&produtor={produtor}&mes=2026-11");
+        OrigemDaAtividade.Voltar("produtores", produtor.ToString(), "2026-11").Origem.Should().Be("Produtor");
+        OrigemDaAtividade.Voltar("produtores", "lixo", null).Should().Be(("/produtores", "Produtores"));
+    }
+
+    [Fact]
+    public void Sem_origem_nada_muda_na_consulta()
+    {
+        OrigemDaAtividade.Consulta(null, null, null).Should().BeEmpty();
+        OrigemDaAtividade.Consulta(null, null, null, "mes", "2026-12-10").Should().BeEmpty();
+        OrigemDaAtividade.Voltar(null, null, null).Should().Be(("/atividades", "Atividades"));
+    }
 }

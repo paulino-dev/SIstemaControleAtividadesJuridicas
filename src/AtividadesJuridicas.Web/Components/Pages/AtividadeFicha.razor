@@ -135,7 +135,7 @@ else
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    /// <summary>De onde se veio (<c>?de=produtores</c>): decide o voltar.</summary>
+    /// <summary>De onde se veio (<c>?de=produtores</c> ou <c>?de=calendario</c>): decide o voltar.</summary>
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
     /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>). Texto que não é um id volta a <c>/produtores</c>.</summary>
@@ -143,6 +143,12 @@ else
 
     /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>): o voltar devolve a ele.</summary>
     [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
+
+    /// <summary>A visão do calendário de onde se veio (<c>?visao=mes|semana</c>): o voltar devolve a ela.</summary>
+    [SupplyParameterFromQuery(Name = "visao")] public string? Visao { get; set; }
+
+    /// <summary>A data do calendário de onde se veio (<c>?data=yyyy-MM-dd</c>): o voltar devolve a ela.</summary>
+    [SupplyParameterFromQuery(Name = "data")] public string? Data { get; set; }
 
     private bool _carregado;
     private UsuarioAutenticado? _ator;
@@ -163,9 +169,9 @@ else
     private bool _ocupado;
     private string? _mensagem;
     private bool _falhou;
-    private string Voltar => OrigemDaAtividade.Voltar(De, Produtor, Mes).Endereco;
+    private string Voltar => OrigemDaAtividade.Voltar(De, Produtor, Mes, Visao, Data).Endereco;
 
-    private string Origem => OrigemDaAtividade.Voltar(De, Produtor, Mes).Origem;
+    private string Origem => OrigemDaAtividade.Voltar(De, Produtor, Mes, Visao, Data).Origem;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -243,7 +249,7 @@ else
         _mensagem = null;
     }
 
-    private string Rota(string acao) => $"/atividades/{Id}/{acao}{OrigemDaAtividade.Consulta(De, Produtor, Mes)}";
+    private string Rota(string acao) => $"/atividades/{Id}/{acao}{OrigemDaAtividade.Consulta(De, Produtor, Mes, Visao, Data)}";
 
     private static bool TemAcaoPrincipal(AcoesDaAtividade a) =>
         a.ConcluirMinhaParte || a.AprovarOuDevolver || a.Reabrir || a.Retomar || a.Reativar;
@@ -536,10 +542,11 @@ else
                 return;
             }
 
-            // Sempre a lista de atividades, mesmo vindo de Produtores: é ela que mostra o recado (Produtores não lê).
+            // Vindo do calendário, volta a ele (na mesma visão e data), que mostra o recado. Senão, a lista de atividades,
+            // mesmo vindo de Produtores: é ela que mostra o recado (Produtores não lê).
             Recados.Deixar("Atividade excluída.");
             navegou = true;
-            Navegacao.NavigateTo("/atividades");
+            Navegacao.NavigateTo(OrigemDaAtividade.DoCalendario(De) ? Voltar : "/atividades");
         }
         finally
         {

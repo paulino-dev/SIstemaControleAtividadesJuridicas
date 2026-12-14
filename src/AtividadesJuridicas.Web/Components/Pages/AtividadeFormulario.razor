@@ -156,6 +156,12 @@
     /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>), levado de volta à ficha.</summary>
     [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 
+    /// <summary>A visão do calendário de onde se veio (<c>?visao=</c>), levada de volta ao calendário ou à ficha.</summary>
+    [SupplyParameterFromQuery(Name = "visao")] public string? Visao { get; set; }
+
+    /// <summary>A data do calendário de onde se veio (<c>?data=</c>), levada de volta ao calendário ou à ficha.</summary>
+    [SupplyParameterFromQuery(Name = "data")] public string? Data { get; set; }
+
     /// <summary>A solicitação do cliente de onde a atividade nova nasce (<c>?solicitacao=</c>); na edição, não vale.</summary>
     [SupplyParameterFromQuery(Name = "solicitacao")] public Guid? Solicitacao { get; set; }
 
@@ -223,11 +229,16 @@
 
     private string TextoNaoEncontrado => SolicitacaoDaNova is null ? "Atividade não encontrada." : "Solicitação não encontrada.";
 
-    // O cancelar: a nova volta à lista (a da solicitação, à ficha dela); a edição, à ficha (com a origem de Produtores, se
-    // veio de lá). Depois de salvar, as duas vão à ficha (a nova, à que acabou de ser criada).
-    private string Voltar => Id is { } id ? OrigemDaAtividade.Ficha(id, De, Produtor, Mes)
+    // O cancelar: a nova volta à lista (a da solicitação, à ficha dela; a aberta do calendário, ao calendário, na visão e na
+    // data de onde se veio); a edição, à ficha (com a origem de Produtores ou do calendário, se veio de lá). Depois de
+    // salvar, as duas vão à ficha (a nova, à que acabou de ser criada, com a origem do calendário, se veio de lá).
+    private string Voltar => Id is { } id ? OrigemDaAtividade.Ficha(id, De, Produtor, Mes, Visao, Data)
         : SolicitacaoDaNova is { } solicitacao ? $"/solicitacoes/{solicitacao}"
+        : NovaDoCalendario ? OrigemDaAtividade.Voltar(De, Produtor, Mes, Visao, Data).Endereco
         : "/atividades";
+
+    // A nova aberta pelo "Nova atividade" do calendário (<c>?de=calendario</c>), sem solicitação.
+    private bool NovaDoCalendario => Id is null && SolicitacaoDaNova is null && OrigemDaAtividade.DoCalendario(De);
 
     // Sem processo escolhido, a busca escolhe um; com processo, troca o escolhido (o exemplo do quadro).
     private string ExemploDaBuscaDeProcesso => _processo is null
@@ -237,8 +248,9 @@
     // Sem a atividade para voltar a ela (nova, ou edição de uma que não existe), o voltar vai para a lista. A da
     // solicitação volta sempre à ficha dela, que também diz quando ela não existe.
     private bool VoltaParaALista => SolicitacaoDaNova is null && (Id is null || _estado == EstadoDeCarga.NaoEncontrado);
-    private string VoltarDoCabecalho => VoltaParaALista ? "/atividades" : Voltar;
-    private string OrigemDoCabecalho => VoltaParaALista ? "Atividades"
+    private string VoltarDoCabecalho => NovaDoCalendario ? Voltar : VoltaParaALista ? "/atividades" : Voltar;
+    private string OrigemDoCabecalho => NovaDoCalendario ? "Calendário"
+        : VoltaParaALista ? "Atividades"
         : SolicitacaoDaNova is not null ? "Solicitação"
         : _tituloDaAtividade ?? "Atividade";
     private string? RotuloDoVoltarNoMobile => VoltaParaALista ? null
@@ -549,7 +561,7 @@
 
             Recados.Deixar("Atividade salva.");
             navegou = true;
-            Navegacao.NavigateTo(Id is null ? OrigemDaAtividade.Ficha(resultado.Valor, De, Produtor, Mes) : Voltar);
+            Navegacao.NavigateTo(Id is null ? OrigemDaAtividade.Ficha(resultado.Valor, De, Produtor, Mes, Visao, Data) : Voltar);
         }
         finally
         {
