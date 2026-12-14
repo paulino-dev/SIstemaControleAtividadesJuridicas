@@ -784,3 +784,40 @@ public class TextosDeAtividadeTests
         TextosDeAtividade.Atrasadas(quantidade).Should().Be(atrasadas);
     }
 }
+
+public class FiltroDeSituacaoTests
+{
+    public static TheoryData<string> ValoresDaUrl() =>
+        ["em-aberto", "criada", "em-andamento", "suspensa", "cancelada", "reaberta", "para-correcao", "corrigida", "feita", "concluida"];
+
+    [Theory]
+    [MemberData(nameof(ValoresDaUrl))]
+    public void Ida_e_volta_de_todos_os_valores(string valor) =>
+        FiltroDeSituacao.DaUrl(valor).ValorDaUrl.Should().Be(valor);
+
+    [Fact]
+    public void Em_aberto_e_uma_situacao()
+    {
+        FiltroDeSituacao.DaUrl("em-aberto").Should().Be(FiltroDeSituacao.Aberto);
+        FiltroDeSituacao.Aberto.Grupo.Should().Be(GrupoDeSituacao.EmAberto);
+        FiltroDeSituacao.Aberto.Status.Should().BeNull();
+        FiltroDeSituacao.DaUrl("suspensa").Should().Be(FiltroDeSituacao.De(StatusAtividade.Suspensa));
+        FiltroDeSituacao.De(StatusAtividade.Suspensa).Grupo.Should().BeNull();
+        FiltroDeSituacao.Todas.ValorDaUrl.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("xyz")]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("Suspensa")]
+    [InlineData("nao-encerradas")]
+    public void Valor_desconhecido_ou_nulo_e_Todas(string? valor) =>
+        FiltroDeSituacao.DaUrl(valor).Should().Be(FiltroDeSituacao.Todas);
+
+    [Fact]
+    public void Ordem_do_seletor() =>
+        FiltroDeSituacao.OrdemDoSeletor.Select(f => f.Rotulo).Should().Equal(
+            "Todas", "Em aberto", "Criada", "Em andamento", "Suspensa", "Cancelada", "Reaberta", "Para correção", "Corrigida",
+            "Feita", "Concluída");
+}

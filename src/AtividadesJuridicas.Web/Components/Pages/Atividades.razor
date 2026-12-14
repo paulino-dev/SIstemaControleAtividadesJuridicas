@@ -143,11 +143,14 @@ else
     private static readonly StatusAtividade[] ChipsDoMobile =
         [StatusAtividade.EmAndamento, StatusAtividade.Feita, StatusAtividade.ParaCorrecao, StatusAtividade.Concluida];
 
+    // A situação pelo endereço (?situacao=em-aberto, ?situacao=feita): os links de outras telas abrem a lista filtrada.
+    [SupplyParameterFromQuery(Name = "situacao")] public string? Situacao { get; set; }
+
     private bool _carregado;
     private bool _ocupado;
     private bool _filtrosAbertos;
     private UsuarioAutenticado? _ator;
-    private readonly Filtro _filtro = new();
+    private Filtro _filtro = new();
     private FiltroAplicado _aplicado = FiltroAplicado.Nenhum;
     private PaginaDeAtividades _pagina = Vazia;
     private int _paginaPedida = 1;
@@ -157,13 +160,32 @@ else
     private IReadOnlyList<UsuarioResumo> _responsaveis = [];
     private IReadOnlyList<UsuarioResumo> _revisores = [];
 
+    // O ?situacao= que a tela aplicou por último; _urlAplicada distingue "nunca aplicado" de "aplicado sem valor".
+    private bool _urlAplicada;
+    private string? _situacaoDaUrl;
+
     protected override async Task OnInitializedAsync()
     {
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
         if (_ator is { EhDiretoria: true }) await CarregarUsuariosAsync();
-        if (_ator is not null)
+    }
+
+    /// <summary>
+    /// A lista carrega aqui, e não em OnInitializedAsync, para acompanhar o endereço: navegar para outro ?situacao= com a
+    /// tela aberta recomeça o filtro (busca vazia, sem "só atrasadas", painel fechado, página 1) com a situação do
+    /// endereço. O mesmo endereço, ou o redesenho que vem do layout, não consulta de novo.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_ator is not null && (!_urlAplicada || !string.Equals(Situacao, _situacaoDaUrl, StringComparison.Ordinal)))
         {
-            _recado = Recados.Retirar();
+            // O recado de outra tela vale para a chegada; trocar de endereço com a tela aberta o tira.
+            _recado = _urlAplicada ? null : Recados.Retirar();
+            _urlAplicada = true;
+            _situacaoDaUrl = Situacao;
+            _filtro = new Filtro { Situacao = FiltroDeSituacao.DaUrl(Situacao) };
+            _aplicado = _filtro.Aplicar();
+            _filtrosAbertos = false;
             await CarregarAsync(1);
         }
 
@@ -215,7 +237,8 @@ else
     {
         _paginaPedida = pagina;
         var resultado = await Despachante.EnviarAsync(new ListarAtividades(
-            _aplicado.Situacao, _aplicado.ResponsavelId, _aplicado.RevisorId, null, null, _aplicado.SoAtrasadas, _aplicado.Busca, pagina));
+            _aplicado.Situacao.Status, _aplicado.ResponsavelId, _aplicado.RevisorId, null, null, _aplicado.SoAtrasadas, _aplicado.Busca, pagina,
+            _aplicado.Situacao.Grupo));
 
         if (resultado.Erro == TipoErro.AcessoNegado)
         {
@@ -250,16 +273,16 @@ else
         return CarregarAsync(1);
     }
 
-    private Task EscolherTodasAsync() => EscolherAsync(null, somenteAtrasadas: false);
+    private Task EscolherTodasAsync() => EscolherAsync(FiltroDeSituacao.Todas, somenteAtrasadas: false);
 
-    private Task EscolherAtrasadasAsync() => EscolherAsync(null, somenteAtrasadas: true);
+    private Task EscolherAtrasadasAsync() => EscolherAsync(FiltroDeSituacao.Todas, somenteAtrasadas: true);
 
-    private Task EscolherSituacaoAsync(StatusAtividade situacao) => EscolherAsync(situacao, somenteAtrasadas: false);
+    private Task EscolherSituacaoAsync(StatusAtividade situacao) => EscolherAsync(FiltroDeSituacao.De(situacao), somenteAtrasadas: false);
 
     // O chip troca a situação e o "só atrasadas" do filtro aplicado e busca na hora; a busca, o responsável e o revisor
     // aplicados ficam (o que está nos campos e não foi aplicado, não). Os campos de situação passam a mostrar a do chip.
     // Com outra consulta em curso, o chip não muda nada (senão marcaria um filtro que não foi aplicado).
-    private Task EscolherAsync(StatusAtividade? situacao, bool somenteAtrasadas)
+    private Task EscolherAsync(FiltroDeSituacao situacao, bool somenteAtrasadas)
     {
         if (_ocupado) return Task.CompletedTask;
 
@@ -288,7 +311,7 @@ else
     // Esvazia o que o painel traz; a busca digitada fica. Só vale ao filtrar.
     private void LimparFiltros()
     {
-        _filtro.Situacao = null;
+        _filtro.Situacao = FiltroDeSituacao.Todas;
         _filtro.ResponsavelId = null;
         _filtro.RevisorId = null;
         _filtro.SoAtrasadas = false;
@@ -329,11 +352,11 @@ else
     private string RotuloDeAtrasadas => _erro is null ? $"Atrasadas · {_pagina.Atrasadas}" : "Atrasadas";
 
     // Os chips mostram o filtro aplicado: o que a lista está mostrando, e não o que está escolhido no painel.
-    private string PressionadoTodas => _aplicado.Situacao is null && !_aplicado.SoAtrasadas ? "true" : "false";
+    private string PressionadoTodas => _aplicado.Situacao == FiltroDeSituacao.Todas && !_aplicado.SoAtrasadas ? "true" : "false";
 
     private string PressionadoAtrasadas => _aplicado.SoAtrasadas ? "true" : "false";
 
-    private string Pressionado(StatusAtividade situacao) => _aplicado.Situacao == situacao ? "true" : "false";
+    private string Pressionado(StatusAtividade situacao) => _aplicado.Situacao == FiltroDeSituacao.De(situacao) ? "true" : "false";
 
     private string Expandido => _filtrosAbertos ? "true" : "false";
 
@@ -343,9 +366,10 @@ else
     private RenderFragment Chips(IReadOnlyList<StatusAtividade> situacoes) => @<text><button type="button" class="aj-chip" aria-pressed="@PressionadoTodas" @onclick="EscolherTodasAsync">@RotuloDeTodas</button><button type="button" class="aj-chip aj-chip--alerta" aria-pressed="@PressionadoAtrasadas" @onclick="EscolherAtrasadasAsync">@RotuloDeAtrasadas</button>@foreach (var situacao in situacoes)
         {<button type="button" class="aj-chip" aria-pressed="@Pressionado(situacao)" @key="situacao" @onclick="() => EscolherSituacaoAsync(situacao)">@RotulosDeAtividade.SituacaoNoPlural(situacao)</button>}</text>;
 
-    // O campo de situação da barra do desktop e do painel: as oito opções, inclusive Criada e Reaberta, que não têm chip.
-    private RenderFragment CampoDeSituacao => @<label class="aj-campo-filtro"><span>Situação</span><select class="aj-campo-filtro__controle" @bind="_filtro.Situacao"><option value="">Todas</option>@foreach (var situacao in Enum.GetValues<StatusAtividade>())
-        {<option value="@situacao">@RotulosDeAtividade.Status(situacao)</option>}</select></label>;
+    // O campo de situação da barra do desktop e do painel: Todas, Em aberto e as nove situações, inclusive as que não têm
+    // chip. O valor de cada opção é o do endereço (@bind não liga num struct).
+    private RenderFragment CampoDeSituacao => @<label class="aj-campo-filtro"><span>Situação</span><select class="aj-campo-filtro__controle" @bind="_filtro.ValorDaSituacao">@foreach (var opcao in FiltroDeSituacao.OrdemDoSeletor)
+        {<option value="@(opcao.ValorDaUrl ?? "")">@opcao.Rotulo</option>}</select></label>;
 
     // Responsável (os não clientes) e revisor (a Diretoria): só para a Diretoria, na barra e no painel.
     private RenderFragment CamposDePessoas => @<text><label class="aj-campo-filtro"><span>Responsável</span><select class="aj-campo-filtro__controle" @bind="_filtro.ResponsavelId"><option value="">Todos</option>@foreach (var usuario in _responsaveis)
@@ -382,7 +406,15 @@ else
     private sealed class Filtro
     {
         public string? Busca { get; set; }
-        public StatusAtividade? Situacao { get; set; }
+        public FiltroDeSituacao Situacao { get; set; }
+
+        /// <summary>O valor do seletor: o do endereço, e "" para Todas.</summary>
+        public string ValorDaSituacao
+        {
+            get => Situacao.ValorDaUrl ?? "";
+            set => Situacao = FiltroDeSituacao.DaUrl(value);
+        }
+
         public Guid? ResponsavelId { get; set; }
         public Guid? RevisorId { get; set; }
         public bool SoAtrasadas { get; set; }
@@ -400,8 +432,8 @@ else
     }
 
     /// <summary>O filtro da última busca, o que a lista está mostrando.</summary>
-    private sealed record FiltroAplicado(string? Busca, StatusAtividade? Situacao, Guid? ResponsavelId, Guid? RevisorId, bool SoAtrasadas)
+    private sealed record FiltroAplicado(string? Busca, FiltroDeSituacao Situacao, Guid? ResponsavelId, Guid? RevisorId, bool SoAtrasadas)
     {
-        public static readonly FiltroAplicado Nenhum = new(null, null, null, null, false);
+        public static readonly FiltroAplicado Nenhum = new(null, FiltroDeSituacao.Todas, null, null, false);
     }
 }
