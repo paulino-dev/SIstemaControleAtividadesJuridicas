@@ -369,11 +369,12 @@ deles.
 
 ### Ficha da atividade
 
-- **Ação principal.** Na `Suspensa`, é **Retomar** (`/atividades/{id}/retomar`). Na `Cancelada`, é **Reativar**
-  (`/atividades/{id}/reativar`). Ficam no lugar e no estilo de "Reabrir" (botão secundário). As regras do servidor não
+- **Ação principal.** Na `Suspensa`, é **Retomar** (abre o diálogo; veja o desvio em "Telas novas de motivo"). Na `Cancelada`, é **Reativar**
+  (idem). Ficam no lugar e no estilo de "Reabrir" (botão secundário). As regras do servidor não
   deixam valer junto nenhuma outra ação principal.
-- **Faixa de ações de cadastro.** Entram **Suspender** (`/atividades/{id}/suspender`) e **Cancelar atividade**
-  (`/atividades/{id}/cancelar`), como botões fantasma depois de "Ver solicitação" e antes de Excluir.
+- **Faixa de ações de cadastro.** Entram **Suspender** e **Cancelar atividade**, que abrem o diálogo,
+  como botões fantasma depois de "Ver solicitação" e antes de Excluir. No tablet, os dois ficam num "Mais ações" da faixa
+  (desvio de 2026-12-14).
   - No menu "Mais ações" do mobile, aparecem na mesma ordem, antes de Excluir.
   - O texto "Cancelar atividade" evita a confusão com os botões "Cancelar" das confirmações.
 - **Produção.** Vê a etiqueta, o histórico e os motivos, sem nenhuma das quatro ações.
@@ -381,6 +382,36 @@ deles.
   → Suspensa" e o motivo pela regra atual (`TextosDeAtividade.Mudanca` e `aj-historico__motivo`).
 
 ### Telas novas de motivo
+
+> **Desvio de 2026-12-14, a pedido do usuário depois da conferência no navegador.** As quatro mudanças de situação não
+> têm mais tela própria. Elas abrem um diálogo sobre a ficha, pelo princípio 1 da
+> [Constituição da aplicação](../../principios-da-aplicacao.md): ação simples abre um modal, e tela nova fica só para
+> cadastro amplo. O que vale agora:
+>
+> - **Sem rotas.** `/atividades/{id}/suspender`, `/retomar`, `/cancelar` e `/reativar` saíram e respondem "Página não
+>   encontrada". Não há rota nova. Os parâmetros `?de=` e `?produtor=` deixam de importar, porque a pessoa não sai da ficha.
+> - **Diálogo.** É o componente `Dialogo` (`aj-dialogo` no design system), um `<dialog>` aberto com `showModal()`.
+>   - O título ("Suspender atividade" e os demais) é o nome acessível, e o título da atividade fica como ajuda no corpo.
+>   - O foco vai ao primeiro campo ao abrir e fica preso no diálogo.
+>   - Esc, "Voltar" e o botão de fechar fecham sem gravar, e o foco volta ao botão que abriu.
+>   - No celular, o diálogo ocupa a tela, com os botões no rodapé.
+> - **Campos, regras, textos, recados e versão esperada.** Os mesmos de antes.
+>   - O motivo opcional ao retomar aparece como "Motivo" com o complemento "(opcional)".
+>   - A versão enviada é a de quando o diálogo abriu.
+> - **Resultado.** Ao gravar, o diálogo fecha, a ficha relê a atividade e mostra o recado no aviso de sucesso do topo.
+> - **Recusa.** Um erro ou um conflito aparece dentro do diálogo, com o que foi digitado. Ao fechar depois de uma
+>   recusa, a ficha relê a atividade, e um novo envio usa a versão nova.
+> - **"Cancelar atividade" é destrutivo.** O botão de confirmar usa `aj-botao--secundario aj-botao--destrutivo`, o
+>   destrutivo do design system para barras de ação.
+> - **Tablet.** Na faixa da ficha, Suspender e Cancelar atividade vão para um "Mais ações" (`MenuDeAcoes`), como no
+>   celular. Excluir continua com o ícone no fim da faixa. Assim, as sete ações da Feita com a Diretoria revisora cabem
+>   numa linha a 834 px. O desktop continua com os botões fantasma na faixa.
+> - **Sem aviso de ação que não vale mais.** O aviso "Esta atividade não permite mais essa ação." saiu, porque a ficha
+>   só mostra o botão da ação que a atividade permite. Se a atividade mudou nesse meio-tempo, a recusa do servidor
+>   aparece no diálogo.
+>
+> O texto abaixo é o da primeira versão. Onde ele fala em tela, cabeçalho de detalhe, barras de ação ou rota, vale o
+> desvio acima.
 
 - **Suspender e cancelar.**
   - Cabeçalho de detalhe com o título da atividade, campo "Motivo" obrigatório e as barras de ação nas três visões,
