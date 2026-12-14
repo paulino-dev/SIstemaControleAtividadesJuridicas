@@ -64,6 +64,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Pages/Andamento.razor",
         "Components/Pages/Areas.razor",
         "Components/Pages/Atividades.razor",
+        "Components/Pages/AtividadesCalendario.razor",
         "Components/Pages/AtividadeFicha.razor",
         "Components/Pages/AtividadeFormulario.razor",
         "Components/Pages/AtividadeDevolver.razor",
