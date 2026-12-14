@@ -553,7 +553,11 @@ acrescentar "consultas processuais".
   sem carregar o agregado.
 - **Ficha.** A ficha do processo passou a usar `aj-lado-a-lado--painel-primeiro`, como a da atividade: Dados e
   Situação vêm primeiro na marcação e o CSS os leva para a direita no desktop.
-- **Design system.** Peças novas em `componentes.css`, ainda fora do `bundle.css` do artifact: o balão da consulta
-  sem avatar, as versões recuadas e o formulário (`aj-consulta`, `aj-consulta__formulario`, `aj-consulta__atual`,
-  `aj-consulta__correcao`, `aj-consulta__anteriores`, `aj-consulta__versoes`) e o chip desabilitado
-  (`.aj-chip:disabled`).
+- **Design system.** Peças novas, publicadas primeiro no `components/bundle.css` do artifact (versão
+  `1797256949-0539`) e copiadas de lá para `componentes.css`: o balão da consulta sem avatar, as versões recuadas e o
+  formulário (`aj-consulta`, `aj-consulta__formulario`, `aj-consulta__atual`, `aj-consulta__correcao`,
+  `aj-consulta__anteriores`, `aj-consulta__versoes`), o destaque da cabeça de cada versão anterior
+  (`aj-consulta__cabeca`) e da última movimentação (`aj-consulta__movimentacao`), e o chip desabilitado
+  (`.aj-chip:disabled`). A cópia leva só estes dois trechos: o artifact já tem mudanças de outras frentes ainda sem
+  merge (a situação Direcionada renomeada para Em andamento, as etiquetas Suspensa e Cancelada, o bloco de
+  Produtores), que entram no repositório com elas.

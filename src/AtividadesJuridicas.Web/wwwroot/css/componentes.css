@@ -1067,14 +1067,18 @@ textarea.aj-campo{padding:9px var(--espaco-12);resize:vertical}
 .aj-comentarios__novo>.aj-botao{align-self:flex-end;padding:0 20px}
 
 /* Consultas e atualizações do processo: a consulta é um balão sem avatar, com as versões anteriores recuadas logo
-   abaixo; o formulário (registro ou correção) ocupa o lugar da consulta; no conflito, a versão vigente fica acima. */
+   abaixo; o formulário (registro ou correção) ocupa o lugar da consulta; no conflito, a versão vigente fica acima.
+   A cabeça de cada versão anterior ("Versão N · escrita por…") tem destaque; a última movimentação fica um tom acima
+   da data. */
 .aj-consulta{flex-direction:column;gap:var(--espaco-8)}
 .aj-consulta__formulario{display:flex;flex-direction:column;gap:var(--espaco-10)}
 .aj-consulta__atual{display:flex;flex-direction:column}
 .aj-consulta__correcao{display:flex;flex-wrap:wrap;align-items:center;gap:var(--espaco-4) var(--espaco-10)}
+.aj-consulta__movimentacao{color:var(--tinta-suave)}
 .aj-consulta__anteriores{margin-left:var(--espaco-16)}
 .aj-consulta__versoes{display:flex;flex-direction:column;gap:var(--espaco-10);margin:0;padding:0 0 0 var(--espaco-12);border-left:2px solid var(--borda-suave);list-style:none}
 .aj-consulta__versoes>li{display:flex;flex-direction:column;gap:var(--espaco-4)}
+.aj-consulta__versoes .aj-consulta__cabeca{font-size:13.5px;font-weight:600;color:var(--tinta)}
 
 /* Novo comentário no tablet (dentro de aj-campo-com-botao): o campo com mais respiro e o botão de enviar quadrado de
    48px. */
