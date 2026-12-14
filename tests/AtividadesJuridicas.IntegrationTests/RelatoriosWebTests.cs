@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using AtividadesJuridicas.Application.Auditoria;
+using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Auditoria;
 using AtividadesJuridicas.Infrastructure.Persistencia;
 using AtividadesJuridicas.Web.Infra;
@@ -113,6 +114,30 @@ public class RelatoriosWebTests(BancoFixture banco) : IAsyncLifetime
         await DeveSerVazia(
             await _app.NovoCliente().GetAsync(Endereco(_pedro, MesCorrente(), "pdf")), HttpStatusCode.Unauthorized);
         (await AcessosAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sessao_revogada_da_401_sem_redirecionar()
+    {
+        var admin = await _app.IdDoUsuarioAsync(AplicacaoDeTeste.EmailDoAdmin);
+        var davi = await _app.ExecutarAsync(admin, new CriarUsuario(
+            "Davi Diretor", "davi@x.com", "senha-do-davi", await _app.IdDoPerfilDiretorAsync(), null));
+        davi.Sucesso.Should().BeTrue(davi.Mensagem);
+        var cliente = await _app.ClienteAutenticadoAsync("davi@x.com", "senha-do-davi");
+        (await cliente.GetAsync(Endereco(_pedro, MesCorrente(), "pdf"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await _app.ExecutarAsync(admin, new DefinirAtivoUsuario(davi.Valor, false))).Sucesso.Should().BeTrue();
+
+        await DeveSerVazia(await cliente.GetAsync(Endereco(_pedro, MesCorrente(), "pdf")), HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Rota_que_nao_casa_sob_relatorios_da_404_sem_pagina()
+    {
+        var cliente = await _app.ClienteAutenticadoAsync();
+
+        await DeveSerVazia(await cliente.GetAsync("/relatorios/produtividade/nao-e-um-id?mes=2026-01&formato=pdf"), HttpStatusCode.NotFound);
+        await DeveSerVazia(await cliente.GetAsync("/relatorios/outro"), HttpStatusCode.NotFound);
     }
 
     [Fact]

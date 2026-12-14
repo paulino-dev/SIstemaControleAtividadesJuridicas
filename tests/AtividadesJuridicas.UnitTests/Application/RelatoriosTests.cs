@@ -39,6 +39,15 @@ public class RelatoriosTests
     }
 
     [Fact]
+    public void Texto_no_lugar_do_zero_so_vale_para_numero()
+    {
+        var criar = () => Tabela([new ColunaDoRelatorio("Título", TipoDeColuna.Texto, TextoQuandoZero: "Nada")], Linha(new CelulaDeTexto("a")));
+
+        criar.Should().Throw<ArgumentException>();
+        ((Func<TabelaDoRelatorio>)(() => Tabela([Atraso], Linha(new CelulaDeNumero(0))))).Should().NotThrow();
+    }
+
+    [Fact]
     public void Linha_com_numero_errado_de_celulas_e_recusada()
     {
         var criar = () => Tabela([Titulo, Entrega], Linha(new CelulaDeTexto("a")));

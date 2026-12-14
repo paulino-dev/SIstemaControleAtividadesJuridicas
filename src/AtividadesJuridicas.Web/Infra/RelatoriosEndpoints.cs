@@ -49,7 +49,13 @@ public static class RelatoriosEndpoints
     /// <summary>Grava o status sem corpo, com a página de status desligada para esta resposta.</summary>
     public static void ResponderSemPaginaDeStatus(HttpContext contexto, int status)
     {
-        if (contexto.Features.Get<IStatusCodePagesFeature>() is { } paginaDeStatus) paginaDeStatus.Enabled = false;
+        DesligarPaginaDeStatus(contexto);
         contexto.Response.StatusCode = status;
+    }
+
+    /// <summary>Desliga a página de status (<c>UseStatusCodePagesWithReExecute</c>) para esta resposta.</summary>
+    public static void DesligarPaginaDeStatus(HttpContext contexto)
+    {
+        if (contexto.Features.Get<IStatusCodePagesFeature>() is { } paginaDeStatus) paginaDeStatus.Enabled = false;
     }
 }

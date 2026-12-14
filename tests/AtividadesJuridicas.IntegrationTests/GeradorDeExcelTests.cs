@@ -132,6 +132,17 @@ public class GeradorDeExcelTests
     }
 
     [Fact]
+    public void Nome_de_aba_cortado_nao_termina_em_apostrofo_nem_parte_emoji()
+    {
+        var comApostrofo = new string('a', 30) + "'abc";
+        var comEmoji = new string('b', 30) + "\U0001F642z";
+        using var livro = Abrir(Gerar(RelatorioDeExemplo.Com(
+            [DeTexto(comApostrofo, "a"), DeTexto(comEmoji, "a"), DeTexto("   " + new string('c', 31), "a")])));
+
+        Assert.Equal([new string('a', 30), new string('b', 30), new string('c', 31)], livro.Worksheets.Skip(1).Select(a => a.Name));
+    }
+
+    [Fact]
     public void Tabela_vazia_tem_so_cabecalho_e_texto_de_vazio()
     {
         using var livro = Abrir(Gerar(RelatorioDeExemplo.Com([DeTexto("Vazia")])));

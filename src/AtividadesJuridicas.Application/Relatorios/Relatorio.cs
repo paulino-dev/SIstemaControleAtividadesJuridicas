@@ -44,6 +44,8 @@ public sealed record TabelaDoRelatorio
         if (RotuloDoGrupo is not null) titulos.Add(RotuloDoGrupo);
         if (titulos.Distinct(StringComparer.OrdinalIgnoreCase).Count() != titulos.Count)
             throw new ArgumentException("Os títulos das colunas (e o do grupo) precisam ser únicos.", nameof(Colunas));
+        if (Colunas.Any(c => c.TextoQuandoZero is not null && c.Tipo != TipoDeColuna.Numero))
+            throw new ArgumentException("O texto no lugar do zero só vale para coluna de número.", nameof(Colunas));
 
         foreach (var linha in Grupos.SelectMany(g => g.Linhas))
         {

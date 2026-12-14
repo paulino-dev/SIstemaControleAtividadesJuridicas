@@ -202,19 +202,27 @@ public sealed class GeradorDeExcel
     /// </summary>
     internal static string NomeDeAba(string titulo, ISet<string> usados)
     {
-        var limpo = new string([.. titulo.Where(c => Array.IndexOf(ProibidosNaAba, c) < 0 && !char.IsControl(c))])
-            .Trim().Trim('\'').Trim();
+        var limpo = Aparar(Cortar(Aparar(
+            new string([.. titulo.Where(c => Array.IndexOf(ProibidosNaAba, c) < 0 && !char.IsControl(c))])), MaximoDoNomeDeAba));
         if (limpo.Length == 0) limpo = AbaPadrao;
-        if (limpo.Length > MaximoDoNomeDeAba) limpo = limpo[..MaximoDoNomeDeAba].TrimEnd();
 
         var nome = limpo;
         for (var n = 2; !usados.Add(nome); n++)
         {
             var sufixo = $" ({n})";
-            var raiz = limpo.Length + sufixo.Length > MaximoDoNomeDeAba ? limpo[..(MaximoDoNomeDeAba - sufixo.Length)].TrimEnd() : limpo;
-            nome = raiz + sufixo;
+            nome = Aparar(Cortar(limpo, MaximoDoNomeDeAba - sufixo.Length)) + sufixo;
         }
 
         return nome;
+    }
+
+    /// <summary>Sem espaço nem apóstrofo nas pontas (o Excel recusa o apóstrofo), depois de cada corte.</summary>
+    private static string Aparar(string texto) => texto.Trim().Trim('\'').Trim();
+
+    /// <summary>Até <paramref name="maximo"/> caracteres, sem partir um par de surrogates (emoji).</summary>
+    private static string Cortar(string texto, int maximo)
+    {
+        if (texto.Length <= maximo) return texto;
+        return char.IsHighSurrogate(texto[maximo - 1]) ? texto[..(maximo - 1)] : texto[..maximo];
     }
 }
