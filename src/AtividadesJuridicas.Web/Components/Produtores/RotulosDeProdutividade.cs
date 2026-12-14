@@ -1,5 +1,6 @@
 using System.Globalization;
 using AtividadesJuridicas.Application.Atividades;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Web.Infra;
 
 namespace AtividadesJuridicas.Web.Components.Produtores;
@@ -85,6 +86,10 @@ public static class RotulosDeProdutividade
     /// <summary>A tela do produtor, com o mês no endereço quando houver.</summary>
     public static string EnderecoDoProdutor(Guid produtorId, DateOnly? mes) =>
         mes is { } m ? $"/produtores/{produtorId}?mes={Chave(m)}" : $"/produtores/{produtorId}";
+
+    /// <summary>O download do relatório do mês: <c>/relatorios/produtividade/{id}?mes=2026-11&amp;formato=pdf</c>.</summary>
+    public static string EnderecoDeExportacao(Guid produtorId, DateOnly mes, FormatoDeRelatorio formato) =>
+        $"{RelatoriosEndpoints.Prefixo}/produtividade/{produtorId}?mes={Chave(mes)}&formato={formato.Chave()}";
 
     /// <summary>"Complexidade 2": o cabeçalho da coluna de totais.</summary>
     public static string Coluna(int complexidade) => TextosDeProdutividade.Coluna(complexidade);

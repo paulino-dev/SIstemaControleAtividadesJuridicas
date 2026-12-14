@@ -1,3 +1,4 @@
+@using AtividadesJuridicas.Application.Relatorios
 @inject FusoDoEscritorio Fuso
 
 @* O painel só mostra: a tela do produtor faz a consulta e decide o mês (o do endereço). *@
@@ -11,10 +12,20 @@
 <section class="aj-painel">
     <div class="aj-painel__cabecalho">
         <h2>Produtividade</h2>
-        @* O grupo dos controles do cabeçalho: o Mês do desktop e do tablet (no celular ele fica acima do painel) e, com a
-           exportação (#8), os links de PDF e Excel, fora do aj-desktop-tablet. *@
+        @* O grupo dos controles do cabeçalho: o Mês do desktop e do tablet (no celular ele fica acima do painel) e os links
+           de PDF e Excel, fora do aj-desktop-tablet, à vista nas três visões. *@
         <div class="aj-painel__botoes aj-painel__botoes--centralizados">
             <div class="aj-desktop-tablet"><label class="aj-campo-filtro"><span>Mês</span>@SeletorDoMes("mes-desktop")</label></div>
+            @* Só com os números do mês na tela: carregando ou depois de uma falha, o arquivo seria de outro mês.
+               Links fora da navegação do Blazor: são downloads, não páginas. O atributo "download" é o que impede o
+               roteador do Blazor de interceptar o clique; não o remova. *@
+            @if (Produtividade is not null && !Carregando)
+            {
+                <div class="aj-painel__botoes" role="group" aria-label="Exportar relatório">
+                    <a href="@RotulosDeProdutividade.EnderecoDeExportacao(ProdutorId, Mes, FormatoDeRelatorio.Pdf)" download data-enhance-nav="false" aria-label="Exportar em PDF" class="aj-botao aj-botao--secundario aj-botao--compacto aj-botao--com-icone"><Icone Nome="baixar" />PDF</a>
+                    <a href="@RotulosDeProdutividade.EnderecoDeExportacao(ProdutorId, Mes, FormatoDeRelatorio.Excel)" download data-enhance-nav="false" aria-label="Exportar em Excel" class="aj-botao aj-botao--secundario aj-botao--compacto aj-botao--com-icone"><Icone Nome="baixar" />Excel</a>
+                </div>
+            }
         </div>
     </div>
 
