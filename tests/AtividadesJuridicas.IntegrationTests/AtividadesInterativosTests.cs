@@ -461,4 +461,45 @@ public class AtividadesInterativosTests : TelaInterativa
         Despachante.Recebidas.OfType<ListarUsuarios>().Should().BeEmpty();
         Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("true");
     }
+
+    // Outro endereço com uma consulta em curso: quando ela volta, a lista é consultada de novo com o filtro do endereço,
+    // e não fica a lista velha sob o seletor novo.
+    [Fact]
+    public void Troca_de_url_com_uma_consulta_em_curso_consulta_de_novo_com_o_filtro_novo()
+    {
+        var tela = Lista(AtorDaDiretoria);
+        var resposta = new TaskCompletionSource<Resultado<PaginaDeAtividades>>();
+        Despachante.RespondeDepois<ListarAtividades, Resultado<PaginaDeAtividades>>(resposta.Task);
+        Chip(tela, "Feitas").Click();
+
+        Navegacao.NavigateTo("/atividades?situacao=em-aberto");
+        resposta.SetResult(Resultado<PaginaDeAtividades>.Ok(Pagina()));
+
+        tela.WaitForAssertion(() => Consultas.Should().HaveCount(3));
+        UltimaConsulta.Grupo.Should().Be(GrupoDeSituacao.EmAberto);
+        UltimaConsulta.Status.Should().BeNull();
+        Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("false");
+        CampoDaBarra(tela, "Situação").QuerySelector("option[selected]")!.TextContent.Should().Be("Em aberto");
+    }
+
+    // Outro endereço antes de o acesso chegar: a tela continua carregando (não diz que o acesso acabou) e consulta uma vez,
+    // com o endereço mais recente.
+    [Fact]
+    public void Troca_de_url_antes_do_acesso_chegar_continua_carregando()
+    {
+        var acesso = new TaskCompletionSource<UsuarioAutenticado?>();
+        Despachante
+            .RespondeDepois<ObterMeuAcesso, UsuarioAutenticado?>(acesso.Task)
+            .Responde<ListarUsuarios, Resultado<IReadOnlyList<UsuarioResumo>>>(Resultado<IReadOnlyList<UsuarioResumo>>.Ok([Diana, Pedro]))
+            .Responde<ListarAtividades, Resultado<PaginaDeAtividades>>(Resultado<PaginaDeAtividades>.Ok(Pagina()));
+        var tela = Desenhar<Atividades>();
+
+        Navegacao.NavigateTo("/atividades?situacao=feita");
+
+        tela.Markup.Should().Contain("Carregando…").And.NotContain("Seu acesso foi encerrado");
+        acesso.SetResult(AtorDaDiretoria);
+        tela.WaitForAssertion(() => Consultas.Should().ContainSingle());
+        UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
+        tela.Markup.Should().NotContain("Seu acesso foi encerrado");
+    }
 }

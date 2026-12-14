@@ -164,10 +164,15 @@ else
     private bool _urlAplicada;
     private string? _situacaoDaUrl;
 
+    // O acesso e os usuários já chegaram. Antes disso, outro endereço não decide nada: a carga do fim de
+    // OnInitializedAsync lê o endereço mais recente.
+    private bool _iniciado;
+
     protected override async Task OnInitializedAsync()
     {
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
         if (_ator is { EhDiretoria: true }) await CarregarUsuariosAsync();
+        _iniciado = true;
     }
 
     /// <summary>
@@ -177,6 +182,8 @@ else
     /// </summary>
     protected override async Task OnParametersSetAsync()
     {
+        if (!_iniciado) return;
+
         if (_ator is not null && (!_urlAplicada || !string.Equals(Situacao, _situacaoDaUrl, StringComparison.Ordinal)))
         {
             // O recado de outra tela vale para a chegada; trocar de endereço com a tela aberta o tira.
@@ -217,7 +224,8 @@ else
         _revisores = [.. _responsaveis.Where(u => u.TipoPerfil == TipoPerfil.Diretoria)];
     }
 
-    // Uma consulta por vez: o clique duplo num chip ou na paginação não dispara outra.
+    // Uma consulta por vez: o clique duplo num chip ou na paginação não dispara outra. Só o endereço troca o filtro
+    // aplicado com uma consulta em curso; quando ela volta, a lista é consultada de novo, com o filtro do endereço.
     private async Task CarregarAsync(int pagina)
     {
         if (_ocupado) return;
@@ -225,7 +233,13 @@ else
         _ocupado = true;
         try
         {
+            var aplicado = _aplicado;
             await ConsultarAsync(pagina);
+            while (_ator is not null && !ReferenceEquals(aplicado, _aplicado))
+            {
+                aplicado = _aplicado;
+                await ConsultarAsync(1);
+            }
         }
         finally
         {
