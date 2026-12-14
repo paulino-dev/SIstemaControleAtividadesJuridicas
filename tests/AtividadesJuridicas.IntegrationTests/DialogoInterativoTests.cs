@@ -1,7 +1,7 @@
 using AtividadesJuridicas.Web.Components.Layout;
 using Bunit;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 
 namespace AtividadesJuridicas.IntegrationTests;
 
@@ -80,19 +80,28 @@ public class DialogoInterativoTests : TelaInterativa
         _modulo.Invocations["abrir"].Should().HaveCount(2);
     }
 
+    // O Esc (e o voltar do Android) chega ao componente pelo cancel do <dialog>, que o módulo recusa e repassa ao .NET
+    // (PedirParaFechar), com o foco em qualquer lugar da caixa ou fora dela. O bUnit não dispara o cancel: o teste chama
+    // o que o módulo chamaria.
     [Fact]
-    public void Esc_e_o_botao_de_fechar_pedem_para_fechar()
+    public void O_cancel_do_navegador_e_o_botao_de_fechar_pedem_para_fechar()
     {
         var dialogo = Dialogo();
 
-        dialogo.Find("dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        dialogo.InvokeAsync(() => dialogo.Instance.PedirParaFecharAsync());
         _pedidosDeFechar.Should().Be(1);
-
-        dialogo.Find("dialog").KeyDown(new KeyboardEventArgs { Key = "Enter" });
-        _pedidosDeFechar.Should().Be(1, "só o Esc fecha");
 
         dialogo.Find("button[aria-label='Fechar']").Click();
         _pedidosDeFechar.Should().Be(2);
+    }
+
+    [Fact]
+    public void O_modulo_recebe_o_componente_para_avisar_o_cancel_e_o_close()
+    {
+        Dialogo();
+
+        _modulo.Invocations["abrir"].Should().ContainSingle()
+            .Which.Arguments[1].Should().BeOfType<DotNetObjectReference<Dialogo>>();
     }
 
     [Fact]
@@ -100,9 +109,123 @@ public class DialogoInterativoTests : TelaInterativa
     {
         var dialogo = Dialogo(ocupado: true);
 
-        dialogo.Find("dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        dialogo.InvokeAsync(() => dialogo.Instance.PedirParaFecharAsync());
 
         _pedidosDeFechar.Should().Be(0);
         dialogo.Find("button[aria-label='Fechar']").HasAttribute("disabled").Should().BeTrue();
+    }
+
+    // O navegador fechou a caixa sozinho (o Esc repetido sem outro gesto no meio, que ele não deixa recusar): com uma
+    // ação em curso, o diálogo volta a abrir; sem ela, conta como pedido de fechar. Nunca fica "aberto" sem aparecer.
+    [Fact]
+    public void Fechado_pelo_navegador_com_acao_em_curso_volta_a_abrir()
+    {
+        var dialogo = Dialogo(ocupado: true);
+
+        dialogo.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
+
+        _pedidosDeFechar.Should().Be(0);
+        _modulo.Invocations["reabrir"].Should().ContainSingle()
+            .Which.Arguments[0].ShouldBeElementReferenceTo(dialogo.Find("dialog"));
+    }
+
+    [Fact]
+    public void Fechado_pelo_navegador_sem_acao_em_curso_pede_para_fechar()
+    {
+        var dialogo = Dialogo();
+
+        dialogo.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
+
+        _pedidosDeFechar.Should().Be(1);
+        _modulo.Invocations["reabrir"].Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Fechado_pelo_navegador_depois_de_fechar_nao_faz_nada()
+    {
+        var dialogo = Dialogo();
+        dialogo.Render(p => p.Add(d => d.Aberto, false));
+
+        dialogo.InvokeAsync(() => dialogo.Instance.FechouPeloNavegadorAsync());
+
+        _pedidosDeFechar.Should().Be(0);
+        _modulo.Invocations["reabrir"].Should().BeEmpty();
+    }
+
+    // O "voltar" do aparelho ou do navegador fecha só o diálogo: ao abrir, o módulo empilha uma entrada no histórico
+    // (mesma URL); o voltar a consome e o módulo pergunta ao .NET se fechou (VoltouPeloHistorico). Fechado de outro jeito
+    // (Voltar, Esc, gravou), o .NET pede ao módulo para tirar a entrada (soltar), sem sair da tela.
+    [Fact]
+    public async Task O_voltar_do_historico_fecha_o_dialogo()
+    {
+        var dialogo = Dialogo();
+
+        var fechou = await dialogo.InvokeAsync(() => dialogo.Instance.VoltouPeloHistoricoAsync());
+
+        fechou.Should().BeTrue();
+        _pedidosDeFechar.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task O_voltar_do_historico_com_acao_em_curso_nao_fecha_e_a_entrada_volta()
+    {
+        var dialogo = Dialogo(ocupado: true);
+
+        var fechou = await dialogo.InvokeAsync(() => dialogo.Instance.VoltouPeloHistoricoAsync());
+
+        fechou.Should().BeFalse("o módulo repõe a entrada do histórico");
+        _pedidosDeFechar.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task O_voltar_do_historico_depois_de_fechar_nao_faz_nada()
+    {
+        var dialogo = Dialogo();
+        dialogo.Render(p => p.Add(d => d.Aberto, false));
+
+        var fechou = await dialogo.InvokeAsync(() => dialogo.Instance.VoltouPeloHistoricoAsync());
+
+        fechou.Should().BeTrue("não há entrada a repor");
+        _pedidosDeFechar.Should().Be(0);
+    }
+
+    [Fact]
+    public void Fechar_pede_ao_modulo_para_tirar_a_entrada_do_historico()
+    {
+        var dialogo = Dialogo();
+        _modulo.Invocations["soltar"].Should().BeEmpty();
+
+        dialogo.Render(p => p.Add(d => d.Aberto, false));
+        dialogo.Render();
+
+        _modulo.Invocations["soltar"].Should().ContainSingle("só na passagem de aberto para fechado");
+    }
+
+    [Fact]
+    public async Task Descartado_aberto_tira_a_entrada_do_historico()
+    {
+        Dialogo();
+
+        await DisposeComponentsAsync();
+
+        _modulo.Invocations["soltar"].Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Descartado_fechado_nao_mexe_no_historico()
+    {
+        Dialogo(aberto: false);
+
+        await DisposeComponentsAsync();
+
+        _modulo.Invocations["soltar"].Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Teclar_no_dialogo_nao_vai_ao_circuito()
+    {
+        var dialogo = Dialogo();
+
+        dialogo.Find("dialog").HasAttribute("blazor:onkeydown").Should().BeFalse();
     }
 }

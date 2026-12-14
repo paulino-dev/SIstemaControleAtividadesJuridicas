@@ -400,28 +400,45 @@ else
     private void MudancaRecusada() => _mudancaRecusada = true;
 
     // Voltar, Esc ou o botão de fechar: o foco volta ao botão que abriu. Depois de uma recusa, a ficha relê a atividade,
-    // para os botões acompanharem o que o servidor permite agora.
+    // para os botões acompanharem o que o servidor permite agora; enquanto relê, os botões ficam travados e o foco só
+    // volta depois (um botão desabilitado não recebe foco).
     private async Task FecharMudancaAsync()
     {
         if (_mudando is not { } acao) return;
 
         _mudando = null;
-        _focoDeVolta = QuemAbriu(acao);
-        if (!_mudancaRecusada) return;
+        if (_mudancaRecusada)
+        {
+            _mudancaRecusada = false;
+            await RecarregarTravandoAsync();
+        }
 
-        _mudancaRecusada = false;
-        await RecarregarAsync();
+        _focoDeVolta = QuemAbriu(acao);
     }
 
-    // Gravou: o diálogo fecha, a ficha relê e o resultado aparece no topo (o aviso leva o foco a si).
+    // Gravou: o diálogo fecha, a ficha relê (com os botões travados) e o resultado aparece no topo (o aviso leva o foco
+    // a si).
     private async Task SituacaoMudadaAsync(string resultado)
     {
         _mudando = null;
         _mudancaRecusada = false;
         _recado = null;
-        var atualizada = await RecarregarAsync();
+        var atualizada = await RecarregarTravandoAsync();
         if (_ator is null) return;
         Avisar(atualizada ? resultado : $"{resultado.TrimEnd('.')}, mas não foi possível atualizar a ficha.", falhou: !atualizada);
+    }
+
+    private async Task<bool> RecarregarTravandoAsync()
+    {
+        _ocupado = true;
+        try
+        {
+            return await RecarregarAsync();
+        }
+        finally
+        {
+            _ocupado = false;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -7,7 +7,9 @@ using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Web.Components.Pages;
 using Bunit;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
+using AtividadesJuridicas.Web.Components.Layout;
+using AtividadesJuridicas.Web.Infra;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AtividadesJuridicas.IntegrationTests;
 
@@ -263,7 +265,8 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
                 ficha.Find("dialog button[aria-label='Fechar']").Click();
                 break;
             default:
-                Dialogo(ficha).KeyDown(new KeyboardEventArgs { Key = "Escape" });
+                // O Esc chega pelo cancel do <dialog>, que o módulo repassa ao componente.
+                ficha.InvokeAsync(() => ficha.FindComponent<Dialogo>().Instance.PedirParaFecharAsync());
                 break;
         }
 
@@ -316,14 +319,108 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
     [Fact]
     public void Abrir_o_dialogo_fecha_a_confirmacao_aberta_e_tira_o_recado()
     {
+        Services.GetRequiredService<Recados>().Deixar("Responsáveis salvos.");
         var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        ficha.Markup.Should().Contain("Responsáveis salvos.");
         ficha.Find("#excluir-atividade-desktop").Click();
         ficha.FindAll("[role=alertdialog]").Should().ContainSingle();
 
         Abrir(ficha, "#suspender-desktop");
 
         ficha.FindAll("[role=alertdialog]").Should().BeEmpty();
+        ficha.Markup.Should().NotContain("Responsáveis salvos.");
         Aberto(ficha).Should().BeTrue();
+    }
+
+    // O navegador fechou a caixa sozinho (o voltar do Android repetido, por exemplo): o módulo avisa e a ficha fecha o
+    // diálogo de verdade; o botão volta a abri-lo.
+    [Fact]
+    public void Fechado_pelo_navegador_a_ficha_fecha_e_o_botao_abre_de_novo()
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Abrir(ficha, "#suspender-desktop");
+
+        ficha.InvokeAsync(() => ficha.FindComponent<Dialogo>().Instance.FechouPeloNavegadorAsync());
+
+        Aberto(ficha).Should().BeFalse();
+        Abrir(ficha, "#suspender-desktop");
+        Aberto(ficha).Should().BeTrue();
+    }
+
+    // O "voltar" do aparelho ou do navegador fecha só o diálogo: a pessoa continua na ficha (sem reler a atividade), como
+    // no "Voltar" do próprio diálogo, e o foco volta ao botão que abriu.
+    [Fact]
+    public async Task O_voltar_do_aparelho_fecha_so_o_dialogo()
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Abrir(ficha, "#suspender-desktop");
+        var leituras = Despachante.Recebidas.OfType<ObterAtividade>().Count();
+
+        var fechou = await ficha.InvokeAsync(() => ficha.FindComponent<Dialogo>().Instance.VoltouPeloHistoricoAsync());
+
+        fechou.Should().BeTrue();
+        Aberto(ficha).Should().BeFalse();
+        ficha.Find("#suspender-desktop").Should().NotBeNull();
+        Despachante.Recebidas.OfType<ObterAtividade>().Should().HaveCount(leituras);
+        ficha.WaitForAssertion(() => UltimoSeletorFocado().Should().Contain("#suspender-desktop"));
+    }
+
+    // Depois de gravar, enquanto a ficha relê a atividade, os botões ficam travados: um clique rápido não reabre o
+    // diálogo com a atividade de antes.
+    [Fact]
+    public void Enquanto_a_ficha_rele_depois_de_gravar_os_botoes_ficam_travados()
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        var releitura = new TaskCompletionSource<Resultado<AtividadeDetalhe>>();
+        Despachante.RespondeDepois<ObterAtividade, Resultado<AtividadeDetalhe>>(releitura.Task);
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Aguardando o cliente.");
+
+        Enviar(ficha);
+
+        ficha.WaitForAssertion(() => Aberto(ficha).Should().BeFalse());
+        ficha.Find("#suspender-desktop").HasAttribute("disabled").Should().BeTrue();
+        ficha.Find("#cancelar-atividade-desktop").HasAttribute("disabled").Should().BeTrue();
+
+        ficha.InvokeAsync(() => releitura.SetResult(Resultado<AtividadeDetalhe>.Ok(Atividade(StatusAtividade.Suspensa, DaSuspensa))));
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade suspensa."));
+        ficha.Find("#retomar-faixa").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Gravou_mas_a_releitura_falhou()
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Despachante.Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(
+            Resultado<AtividadeDetalhe>.Falha(TipoErro.Validacao, "Falha de teste."));
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Aguardando o cliente.");
+
+        Enviar(ficha);
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--erro").TextContent
+            .Should().Be("Atividade suspensa, mas não foi possível atualizar a ficha."));
+        Aberto(ficha).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Recusa_sem_mensagem_e_depois_sucesso_no_mesmo_dialogo()
+    {
+        var ficha = Ficha(Atividade(StatusAtividade.EmAndamento, DaEmAndamento));
+        Despachante.Responde<SuspenderAtividade, Resultado>(Resultado.Falha(TipoErro.Validacao, null!));
+        Abrir(ficha, "#suspender-desktop");
+        Escrever(ficha, "Aguardando o cliente.");
+
+        Enviar(ficha);
+
+        ficha.WaitForAssertion(() => ficha.Find("dialog p.aj-aviso--erro").TextContent.Should().Be("Não foi possível concluir a ação."));
+
+        Despachante.Responde<SuspenderAtividade, Resultado>(Resultado.Ok());
+        Enviar(ficha);
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade suspensa."));
+        Aberto(ficha).Should().BeFalse();
     }
 
     [Fact]

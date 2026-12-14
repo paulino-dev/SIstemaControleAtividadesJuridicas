@@ -4,12 +4,15 @@
 
 @* O diálogo do design system (aj-dialogo): a ação simples abre sobre a tela atual (princípio 1 de
    docs/principios-da-aplicacao.md). Aberto, é um <dialog> que o módulo abre com showModal(): o resto da página fica
-   inerte, o foco fica preso na caixa e vai ao primeiro campo do corpo. O título é o nome acessível. Esc e o botão de
-   fechar pedem para fechar (AoFechar), exceto com Ocupado; o "Voltar" do rodapé é de quem usa, que também decide para
-   onde o foco volta depois de fechar. Fechado, não desenha nada. *@
+   inerte, o foco fica preso na caixa e vai ao primeiro campo do corpo. O título é o nome acessível. Esc (pelo cancel do
+   <dialog>, que o módulo recusa e repassa) e o botão de fechar pedem para fechar (AoFechar), exceto com Ocupado; o
+   "Voltar" do rodapé é de quem usa, que também decide para onde o foco volta depois de fechar. Se o navegador fechar a
+   caixa sozinho, ela volta a abrir com Ocupado e, sem ele, conta como pedido de fechar. O "voltar" do aparelho ou do
+   navegador fecha só o diálogo (o módulo empilha uma entrada no histórico ao abrir), exceto com Ocupado. Um diálogo
+   aberto por vez. Fechado, não desenha nada. *@
 @if (Aberto)
 {
-    <dialog class="aj-dialogo" id="@Id" aria-modal="true" aria-labelledby="@IdDoTitulo" @ref="_caixa" @onkeydown="AoTeclarAsync">
+    <dialog class="aj-dialogo" id="@Id" aria-modal="true" aria-labelledby="@IdDoTitulo" @ref="_caixa">
         <div class="aj-dialogo__cabeca"><h2 class="aj-dialogo__titulo" id="@IdDoTitulo">@Titulo</h2><button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="Fechar" disabled="@Ocupado" @onclick="PedirParaFecharAsync"><Icone Nome="fechar" /></button></div>
         <div class="aj-dialogo__corpo">@ChildContent</div>
         <div class="aj-dialogo__rodape">@Rodape</div>
@@ -41,46 +44,118 @@
     private ElementReference _caixa;
     private bool _abertoAntes;
     private bool _abrir;
+    private bool _soltar;
     private IJSObjectReference? _modulo;
+    private DotNetObjectReference<Dialogo>? _referencia;
 
     protected override void OnParametersSet()
     {
         if (Aberto && !_abertoAntes) _abrir = true;
+        if (!Aberto && _abertoAntes) _soltar = true;
         _abertoAntes = Aberto;
     }
 
-    // Só na passagem de fechado para aberto: um desenho de novo com o diálogo aberto não tira o foco de onde está.
+    // Só na passagem de fechado para aberto: um desenho de novo com o diálogo aberto não tira o foco de onde está. Na
+    // passagem de aberto para fechado, o módulo tira a entrada que empilhou no histórico.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_soltar)
+        {
+            _soltar = false;
+            await SoltarAsync();
+        }
+
         if (!_abrir || !Aberto) return;
 
         _abrir = false;
         try
         {
             _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/Dialogo.razor.js");
-            await _modulo.InvokeVoidAsync("abrir", _caixa);
+            _referencia ??= DotNetObjectReference.Create(this);
+            await _modulo.InvokeVoidAsync("abrir", _caixa, _referencia);
         }
         catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
         {
-            // Sem o módulo (circuito caindo), o diálogo fica na página sem o showModal: a tela segue sem travar.
+            // Sem o módulo (circuito caindo), o <dialog> fica na página sem o showModal, isto é, escondido: a ação não
+            // abre, mas a ficha continua de pé.
         }
     }
 
-    private Task AoTeclarAsync(KeyboardEventArgs e) => e.Key == "Escape" ? PedirParaFecharAsync() : Task.CompletedTask;
-
-    private Task PedirParaFecharAsync() => Ocupado ? Task.CompletedTask : AoFechar.InvokeAsync();
-
-    public async ValueTask DisposeAsync()
+    private async Task SoltarAsync()
     {
-        if (_modulo is null) return;
-
         try
         {
-            await _modulo.DisposeAsync();
+            if (_modulo is not null) await _modulo.InvokeVoidAsync("soltar");
         }
         catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
         {
-            // O circuito caiu: não há módulo a liberar.
+            // O circuito caiu: não há histórico a arrumar.
         }
+    }
+
+    /// <summary>
+    /// Esc (ou o voltar do Android), pelo cancel do &lt;dialog&gt; que o módulo recusa e repassa, com o foco em qualquer
+    /// lugar; e o botão de fechar. Com uma ação em curso, não fecha.
+    /// </summary>
+    [JSInvokable("PedirParaFechar")]
+    public Task PedirParaFecharAsync() => Ocupado ? Task.CompletedTask : AoFechar.InvokeAsync();
+
+    /// <summary>
+    /// O "voltar" do aparelho ou do navegador consumiu a entrada que o módulo empilhou ao abrir: fecha só o diálogo, e a
+    /// pessoa continua na tela. Com uma ação em curso, não fecha e devolve falso, para o módulo repor a entrada.
+    /// </summary>
+    [JSInvokable("VoltouPeloHistorico")]
+    public async Task<bool> VoltouPeloHistoricoAsync()
+    {
+        if (!Aberto) return true;
+        if (Ocupado) return false;
+
+        await AoFechar.InvokeAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// O navegador fechou a caixa sem passar pelo componente (o cancel que ele não deixa recusar, como o Esc repetido sem
+    /// outro gesto no meio). Com uma ação em curso, a caixa volta a abrir; sem ela, conta como pedido de fechar. Assim o
+    /// diálogo nunca fica "aberto" sem aparecer.
+    /// </summary>
+    [JSInvokable("FechouPeloNavegador")]
+    public async Task FechouPeloNavegadorAsync()
+    {
+        if (!Aberto) return;
+
+        if (!Ocupado)
+        {
+            await AoFechar.InvokeAsync();
+            return;
+        }
+
+        try
+        {
+            if (_modulo is not null) await _modulo.InvokeVoidAsync("reabrir", _caixa);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // O circuito caiu: não há caixa a reabrir.
+        }
+    }
+
+    // Descartado aberto (a tela trocou o conteúdo ou saiu), a entrada do histórico sai junto, se ainda for a atual.
+    public async ValueTask DisposeAsync()
+    {
+        if (_modulo is not null)
+        {
+            if (_abertoAntes) await SoltarAsync();
+            try
+            {
+                await _modulo.DisposeAsync();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException or OperationCanceledException)
+            {
+                // O circuito caiu: não há módulo a liberar.
+            }
+        }
+
+        _referencia?.Dispose();
     }
 }
