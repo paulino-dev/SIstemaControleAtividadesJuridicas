@@ -31,8 +31,8 @@ public static class SolicitacoesOpcoes
 }
 
 /// <summary>
-/// A situação que o cliente enxerga. As duas últimas vêm da atividade viva vinculada; sem atividade viva
-/// vale a situação da própria solicitação.
+/// A situação que o cliente enxerga. Com atividade viva vinculada, ela decide: concluída, cancelada ou em andamento;
+/// sem atividade viva, vale a situação da própria solicitação.
 /// </summary>
 public enum SituacaoParaOCliente
 {

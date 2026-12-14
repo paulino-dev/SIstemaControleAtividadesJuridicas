@@ -25,6 +25,7 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(a => a.ClienteId == clienteId);
         if (filtro.ProcessoId is { } processoId) consulta = consulta.Where(a => a.ProcessoId == processoId);
         if (filtro.SomenteAtrasadas) consulta = SoAtrasadas(consulta, filtro.Hoje);
+        if (filtro.Grupo is { } grupo) consulta = DoGrupo(consulta, grupo);
 
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
@@ -86,7 +87,16 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         consulta.Where(a => a.Responsaveis.Any(r => r.UsuarioId == responsavelId));
 
     private static IQueryable<Atividade> SoAtrasadas(IQueryable<Atividade> consulta, DateOnly hoje) =>
-        consulta.Where(a => a.Status != StatusAtividade.Concluida && a.DataEntrega < hoje);
+        SoEmAberto(consulta).Where(a => a.DataEntrega < hoje);
+
+    private static IQueryable<Atividade> SoEmAberto(IQueryable<Atividade> consulta) =>
+        consulta.Where(a => SituacoesDaAtividade.EmAberto.Contains(a.Status));
+
+    private static IQueryable<Atividade> DoGrupo(IQueryable<Atividade> consulta, GrupoDeSituacao grupo)
+    {
+        var situacoes = SituacoesDaAtividade.Do(grupo);
+        return consulta.Where(a => situacoes.Contains(a.Status));
+    }
 
     public async Task<IReadOnlyList<AtividadeRealizada>> ListarRealizadasAsync(
         Guid responsavelId, DateTime deUtc, DateTime ateUtc, CancellationToken ct)
@@ -121,18 +131,22 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         var doCliente = db.Atividades.AsNoTracking().Where(a => a.ClienteId == clienteId);
 
         // Os totais são do cliente, não do filtro.
+        var naoEncerradas = doCliente.Where(a => SituacoesDaAtividade.NaoEncerradas.Contains(a.Status));
         var concluidas = await doCliente.CountAsync(a => a.Status == StatusAtividade.Concluida, ct);
-        var emAndamento = await doCliente.CountAsync(a => a.Status != StatusAtividade.Concluida, ct);
+        var canceladas = await doCliente.CountAsync(a => a.Status == StatusAtividade.Cancelada, ct);
+        var emAndamento = await naoEncerradas.CountAsync(ct);
 
         var (consulta, total) = situacao switch
         {
             SituacaoDoAndamento.Concluida => (doCliente.Where(a => a.Status == StatusAtividade.Concluida), concluidas),
-            SituacaoDoAndamento.EmAndamento => (doCliente.Where(a => a.Status != StatusAtividade.Concluida), emAndamento),
-            _ => (doCliente, concluidas + emAndamento),
+            SituacaoDoAndamento.Cancelada => (doCliente.Where(a => a.Status == StatusAtividade.Cancelada), canceladas),
+            SituacaoDoAndamento.EmAndamento => (naoEncerradas, emAndamento),
+            _ => (doCliente, emAndamento + concluidas + canceladas),
         };
 
+        // Em andamento primeiro, depois as concluídas e, por último, as canceladas.
         var linhas = await consulta
-            .OrderBy(a => a.Status == StatusAtividade.Concluida)
+            .OrderBy(a => a.Status == StatusAtividade.Concluida ? 1 : a.Status == StatusAtividade.Cancelada ? 2 : 0)
             .ThenByDescending(a => a.Status == StatusAtividade.Concluida ? a.ConcluidaEm : (DateTime?)a.CriadoEm)
             .ThenByDescending(a => a.Id)
             .Skip((pagina - 1) * tamanho).Take(tamanho)
@@ -161,7 +175,8 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
                 situacaoDaLinha == SituacaoDoAndamento.Concluida ? a.ConcluidaEm : null);
         }).ToList();
 
-        return new AndamentoDoCliente(new Pagina<AtividadeDoAndamento>(itens, total, pagina, tamanho), emAndamento, concluidas);
+        return new AndamentoDoCliente(
+            new Pagina<AtividadeDoAndamento>(itens, total, pagina, tamanho), emAndamento, concluidas, canceladas);
     }
 
     public void Adicionar(Atividade atividade) => db.Atividades.Add(atividade);

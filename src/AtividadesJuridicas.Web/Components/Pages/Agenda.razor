@@ -20,7 +20,7 @@
         {
             <div class="aj-segmentado aj-segmentado--recuado aj-segmentado--claro" role="group" aria-label="Visualização">@Visoes(Periodo.NoMobile, semanaLarga: false)</div>
             <div class="aj-barra-superior__periodo">
-                <strong>@RotulosDeAgenda.MesDoMobile(Periodo.Data)</strong>
+                <strong>@ComOTipo(RotulosDeAgenda.MesDoMobile(Periodo.Data))</strong>
                 <div class="aj-barra-superior__setas" role="group" aria-label="Período">
                     <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="@RotuloDoAnterior(PassoNoMobile)" @onclick="() => IrPara(Periodo.Anterior(PassoNoMobile))"><Icone Nome="voltar" /></button>
                     <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="@RotuloDoProximo(PassoNoMobile)" @onclick="() => IrPara(Periodo.Proximo(PassoNoMobile))"><Icone Nome="avancar" /></button>
@@ -146,6 +146,9 @@ else
 
     [SupplyParameterFromQuery(Name = "data")] public string? DataDoEndereco { get; set; }
 
+    /// <summary>O filtro de tipo, que mora no endereço (o atalho da tela inicial chega com ele).</summary>
+    [SupplyParameterFromQuery(Name = "tipo")] public string? TipoDoEndereco { get; set; }
+
     private bool _carregado;
     private bool _carregando;
     private bool _filtrosAbertos;
@@ -188,11 +191,15 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _hoje = Hoje();
-        var periodo = PeriodoDaAgenda.Ler(VisaoDoEndereco, DataDoEndereco, _hoje);
-        // O recado de outra tela vale para o período em que se chegou: trocar de período o tira da tela.
+        var periodo = PeriodoDaAgenda.Ler(VisaoDoEndereco, DataDoEndereco, _hoje, TipoDoEndereco);
+        // O recado de outra tela vale para o período em que se chegou: trocar de período (ou de tipo) o tira da tela.
         if (_periodo is not null && periodo.Endereco != _periodo.Endereco) _recado = null;
-        // Só a troca de período decide o anúncio: o redesenho que vem do layout não o liga nem o cala.
+        // Só a troca de endereço decide o anúncio: o redesenho que vem do layout não o liga nem o cala.
         if (_periodo is null || periodo.Endereco != _periodo.Endereco) _calarPeriodo = _focarTituloDoDia;
+        // O tipo aplicado é sempre o do endereço. O campo só é regravado quando o tipo do endereço muda (chegada, "Filtrar",
+        // voltar do navegador, menu): a troca de período mantém o tipo e não mexe no que está escolhido e não aplicado.
+        if (_periodo is null || periodo.Tipo != _periodo.Tipo) _filtro.Tipo = periodo.Tipo;
+        _filtroAplicado = _filtroAplicado with { Tipo = periodo.Tipo };
         _periodo = periodo;
         if (_ator is not null) await ConsultarAsync();
         _carregado = true;
@@ -308,13 +315,22 @@ else
     // "Tentar de novo" repete o último pedido (o mesmo intervalo e o mesmo filtro), uma vez por clique.
     private Task TentarDeNovoAsync() => _carregando || _pedido is null ? Task.CompletedTask : CarregarAsync(_pedido);
 
-    // "Filtrar" (na barra do desktop e no painel) é o único lugar que grava o filtro aplicado.
+    // "Filtrar" (na barra do desktop e no painel) é o único lugar que grava o filtro aplicado. O participante fica no
+    // estado da tela; o tipo mora no endereço: com outro tipo, a tela navega, e a consulta (uma só, já com o participante
+    // novo) acontece pela troca de endereço.
     private Task FiltrarAsync()
     {
-        _filtroAplicado = _filtro.Aplicar();
+        var escolhido = _filtro.Aplicar();
+        _filtroAplicado = escolhido with { Tipo = Periodo.Tipo };
         _recado = null;
         // O foco no título do Dia que um "+N" pediu e que ainda não aconteceu cai: quem filtrou fica com o foco.
         _focarTituloDoDia = false;
+        if (escolhido.Tipo != Periodo.Tipo)
+        {
+            IrPara(Periodo.ComTipo(escolhido.Tipo));
+            return Task.CompletedTask;
+        }
+
         return ConsultarAsync();
     }
 
@@ -405,12 +421,16 @@ else
 
     private string? SubtituloDoMobile => !Pronto ? null : SubtituloDe(Periodo.NoMobile);
 
-    private string SubtituloDe(VisaoDaAgenda visao) => visao switch
+    private string SubtituloDe(VisaoDaAgenda visao) => ComOTipo(visao switch
     {
         VisaoDaAgenda.Dia => RotulosDeAgenda.SubtituloDoDia(Periodo.Data),
         VisaoDaAgenda.Mes => RotulosDeAgenda.SubtituloDoMes(Periodo.Data),
         _ => RotulosDeAgenda.SubtituloDaSemana(Periodo.Semana[0]),
-    };
+    });
+
+    // Filtrada por tipo, a agenda diz isso no subtítulo, no anúncio do período e na linha do mês do mobile:
+    // "Semana de 14/12 a 20/12/2026 · só audiências".
+    private string ComOTipo(string texto) => Periodo.Tipo is { } tipo ? $"{texto} · {RotulosDeAgenda.SoDoTipo(tipo)}" : texto;
 
     private string Expandido => _filtrosAbertos ? "true" : "false";
 

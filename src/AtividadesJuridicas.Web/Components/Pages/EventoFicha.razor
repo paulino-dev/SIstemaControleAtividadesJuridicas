@@ -111,6 +111,9 @@ else
     /// <summary>A data da agenda de onde se veio (<c>?data=</c>): volta com ela.</summary>
     [SupplyParameterFromQuery(Name = "data")] public string? Data { get; set; }
 
+    /// <summary>O tipo em que a agenda de onde se veio estava filtrada (<c>?tipo=</c>): volta com ele.</summary>
+    [SupplyParameterFromQuery(Name = "tipo")] public string? Tipo { get; set; }
+
     private bool _carregado;
     private UsuarioAutenticado? _ator;
     private EventoDetalhe? _detalhe;
@@ -131,7 +134,7 @@ else
     private string? _focoDeVolta;
 
     /// <summary>O período da agenda de onde se veio, só com o que a agenda aceitaria ("" sem origem).</summary>
-    private string ConsultaDeOrigem => PeriodoDaAgenda.ConsultaDeOrigem(Visao, Data);
+    private string ConsultaDeOrigem => PeriodoDaAgenda.ConsultaDeOrigem(Visao, Data, Tipo);
 
     private string Voltar => $"/agenda{ConsultaDeOrigem}";
 

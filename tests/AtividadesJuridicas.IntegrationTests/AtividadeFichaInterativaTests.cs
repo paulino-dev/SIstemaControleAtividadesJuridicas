@@ -19,7 +19,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 {
     private static readonly Guid Id = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a7");
 
-    private static readonly AcoesDaAtividade SemAcoes = new(false, false, false, false, false, false, false);
+    private static readonly AcoesDaAtividade SemAcoes = new(false, false, false, false, false, false, false, false, false, false, false);
 
     /// <summary>A atividade do quadro: Feita, com uma responsável que concluiu e um pendente, versão 7.</summary>
     private static AtividadeDetalhe Detalhe(
@@ -115,8 +115,8 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Combinar(Detalhe(StatusAtividade.ParaCorrecao, historico:
         [
             new(null, StatusAtividade.Criada, null, new DateTime(2026, 10, 1, 13, 2, 0, DateTimeKind.Utc), null),
-            new(StatusAtividade.Criada, StatusAtividade.Direcionada, "Marina Couto", new DateTime(2026, 10, 1, 13, 20, 0, DateTimeKind.Utc), null),
-            new(StatusAtividade.Direcionada, StatusAtividade.Feita, "Otávio Brandão", new DateTime(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.Criada, StatusAtividade.EmAndamento, "Marina Couto", new DateTime(2026, 10, 1, 13, 20, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.EmAndamento, StatusAtividade.Feita, "Otávio Brandão", new DateTime(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc), null),
             new(StatusAtividade.Feita, StatusAtividade.ParaCorrecao, "Marina Couto", new DateTime(2026, 10, 8, 14, 0, 0, DateTimeKind.Utc),
                 "Conferir os valores da cláusula terceira."),
         ]));
@@ -125,7 +125,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
         // O desktop vem antes na marcação; o tablet e o mobile repetem o mesmo painel.
         ficha.FindAll(".aj-so-desktop .aj-historico__mudanca").Select(e => e.TextContent).Should()
-            .Equal("Criada", "Criada → Direcionada", "Direcionada → Feita", "Feita → Para correção");
+            .Equal("Criada", "Criada → Em andamento", "Em andamento → Feita", "Feita → Para correção");
         ficha.FindAll(".aj-so-desktop .aj-historico__autor").Select(e => e.TextContent).Should()
             .Equal("Sistema · 01/10/2026 10:02", "Marina Couto · 01/10/2026 10:20", "Otávio Brandão · 08/10/2026 09:15",
                 "Marina Couto · 08/10/2026 11:00");
@@ -134,7 +134,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
             .Equal(null, null, null, "Conferir os valores da cláusula terceira.");
         ficha.FindAll(".aj-so-desktop .aj-historico__ponto").Select(p => p.ClassName).Should().Equal(
             "aj-historico__ponto",
-            "aj-historico__ponto aj-historico__ponto--direcionada",
+            "aj-historico__ponto aj-historico__ponto--andamento",
             "aj-historico__ponto aj-historico__ponto--feita",
             "aj-historico__ponto aj-historico__ponto--correcao aj-historico__ponto--atual");
         ficha.FindAll(".aj-so-desktop .aj-historico__linha").Should().HaveCount(3);
@@ -264,7 +264,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
     private static AcoesDaAtividade Acoes(bool editar = false, bool responsaveis = false, bool trocarRevisor = false,
         bool concluir = false, bool aprovar = false, bool reabrir = false, bool excluir = false) =>
-        new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir);
+        new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir, false, false, false, false);
 
     private static void Clicar<T>(IRenderedComponent<T> tela, string seletor, string texto) where T : IComponent =>
         tela.FindAll(seletor).First(e => e.TextContent == texto).Click();
@@ -292,7 +292,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         bool editar, bool responsaveis, bool trocarRevisor, bool concluir, bool aprovar, bool reabrir, bool excluir,
         string faixa, bool divisor, string maisAcoes, string barraFixa)
     {
-        Combinar(Detalhe(acoes: new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir)));
+        Combinar(Detalhe(acoes: new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir, false, false, false, false)));
 
         var ficha = FichaComBarra();
 
@@ -316,7 +316,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         Despachante
             .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => Resultado<AtividadeDetalhe>.Ok(concluida
                 ? Detalhe(StatusAtividade.Feita)
-                : Detalhe(StatusAtividade.Direcionada, Acoes(concluir: true))))
+                : Detalhe(StatusAtividade.EmAndamento, Acoes(concluir: true))))
             .Responde<ConcluirMinhaParte, Resultado>(_ =>
             {
                 concluida = true;
@@ -493,7 +493,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     public void Clique_duplo_em_concluir_minha_parte_envia_uma_vez()
     {
         var resposta = new TaskCompletionSource<Resultado>();
-        Combinar(Detalhe(StatusAtividade.Direcionada, Acoes(concluir: true)), ator: AtorDaProducao);
+        Combinar(Detalhe(StatusAtividade.EmAndamento, Acoes(concluir: true)), ator: AtorDaProducao);
         Despachante.RespondeDepois<ConcluirMinhaParte, Resultado>(resposta.Task);
         var ficha = Ficha();
         Clicar(ficha, NaFaixa, "Concluir minha parte");
@@ -664,7 +664,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     [Theory]
     [InlineData("Concluir minha parte", "#concluir-minha-parte-faixa, #concluir-minha-parte-barra")]
     [InlineData("Aprovar", "#aprovar-faixa, #aprovar-barra")]
-    [InlineData("Excluir", "#excluir-atividade-desktop, #excluir-atividade-tablet, .aj-menu-acoes > [aria-label=\"Mais ações\"]")]
+    [InlineData("Excluir", "#excluir-atividade-desktop, #excluir-atividade-tablet, .aj-barra-superior .aj-menu-acoes > [aria-label=\"Mais ações\"]")]
     public void Cancelar_devolve_o_foco_ao_botao_que_abriu_a_confirmacao(string acao, string seletor)
     {
         var acoes = acao switch
@@ -701,7 +701,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
     [Fact]
     public void Concluir_minha_parte_leva_o_foco_ao_aviso_de_resultado()
     {
-        Combinar(Detalhe(StatusAtividade.Direcionada, Acoes(concluir: true)), ator: AtorDaProducao);
+        Combinar(Detalhe(StatusAtividade.EmAndamento, Acoes(concluir: true)), ator: AtorDaProducao);
         Despachante.Responde<ConcluirMinhaParte, Resultado>(Resultado.Ok());
         var ficha = Ficha();
         Clicar(ficha, NaFaixa, "Concluir minha parte");
@@ -712,5 +712,112 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         var aviso = ficha.Find("p.aj-aviso--sucesso");
         aviso.GetAttribute("tabindex").Should().Be("-1");
         UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(aviso);
+    }
+
+    // ---- Suspender, retomar, cancelar e reativar ----
+
+    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir,
+    // Suspender, Retomar, Cancelar, Reativar.
+    private static readonly AcoesDaAtividade DaEmAndamento = new(true, true, true, false, false, false, true, true, false, true, false);
+    private static readonly AcoesDaAtividade DaSuspensa = new(true, false, true, false, false, false, true, false, true, true, false);
+    private static readonly AcoesDaAtividade DaCancelada = new(false, false, false, false, false, false, true, false, false, false, true);
+
+    // A faixa sem o "Mais ações" do tablet (o que o desktop mostra) e só ele (o que vai para o menu no tablet).
+    private static List<string> FaixaDoDesktop<T>(IRenderedComponent<T> tela) where T : IComponent =>
+        Textos(tela.FindAll(".aj-painel__botoes--faixa :is(a, button)").Where(e => e.Closest(".aj-so-tablet") is null));
+
+    private static List<string> MenuDaFaixa<T>(IRenderedComponent<T> tela) where T : IComponent =>
+        Textos(tela.FindAll(".aj-painel__botoes--faixa .aj-so-tablet .aj-menu-acoes__item"));
+
+    [Fact]
+    public void Faixa_com_suspender_e_cancelar_atividade_e_no_tablet_o_mais_acoes()
+    {
+        var solicitacao = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d9");
+        Combinar(Detalhe(StatusAtividade.EmAndamento, DaEmAndamento) with { SolicitacaoId = solicitacao });
+
+        var ficha = FichaComBarra();
+
+        FaixaDoDesktop(ficha).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        ficha.Find("#suspender-desktop").ClassName.Should().Be("aj-botao aj-botao--fantasma");
+        ficha.Find("#cancelar-atividade-desktop").ClassName.Should().Be("aj-botao aj-botao--fantasma");
+        ficha.FindAll(".aj-painel__botoes--faixa .aj-so-tablet button[aria-label='Mais ações']").Should().ContainSingle();
+        MenuDaFaixa(ficha).Should().Equal("Suspender", "Cancelar atividade");
+        Textos(ficha.FindAll(".aj-barra-superior .aj-menu-acoes__item")).Should().Equal(
+            "Editar", "Responsáveis", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
+        ficha.FindAll("a[href$='/suspender'], a[href$='/cancelar']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Suspensa_tem_Retomar()
+    {
+        Combinar(Detalhe(StatusAtividade.Suspensa, DaSuspensa));
+        var suspensa = FichaComBarra();
+
+        FaixaDoDesktop(suspensa).Should().Equal("Retomar", "Editar", "Trocar revisor", "Cancelar atividade", "Excluir");
+        MenuDaFaixa(suspensa).Should().Equal("Cancelar atividade");
+        suspensa.Find("#retomar-faixa").ClassName.Should().Be("aj-botao aj-botao--secundario");
+        suspensa.Find("#retomar-faixa").TagName.Should().Be("BUTTON");
+        Textos(suspensa.FindAll(".aj-acoes--fixa a, .aj-acoes--fixa button")).Should().Equal("Retomar");
+        suspensa.Find("#retomar-barra").TextContent.Should().Be("Retomar");
+        suspensa.Markup.Should().NotContain(">Suspender<");
+    }
+
+    [Fact]
+    public void Cancelada_tem_Reativar()
+    {
+        Combinar(Detalhe(StatusAtividade.Cancelada, DaCancelada));
+        var cancelada = FichaComBarra();
+
+        FaixaDoDesktop(cancelada).Should().Equal("Reativar", "Excluir");
+        cancelada.FindAll(".aj-painel__botoes--faixa .aj-menu-acoes").Should().BeEmpty("sem Suspender nem Cancelar, o tablet não tem o menu");
+        cancelada.Find("#reativar-faixa").TextContent.Should().Be("Reativar");
+        Textos(cancelada.FindAll(".aj-acoes--fixa a, .aj-acoes--fixa button")).Should().Equal("Reativar");
+        cancelada.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<");
+    }
+
+    // O caso de sete ações (Feita, Diretoria revisora): no tablet, a faixa fica com Aprovar, Devolver, Editar, Trocar
+    // revisor, o "Mais ações" (Suspender e Cancelar atividade) e o Excluir só com o ícone.
+    [Fact]
+    public void Sete_acoes_no_tablet_cabem_com_o_mais_acoes()
+    {
+        Combinar(Detalhe(StatusAtividade.Feita,
+            new(true, false, true, false, true, false, true, true, false, true, false)));
+
+        var ficha = FichaComBarra();
+
+        FaixaDoDesktop(ficha).Should().Equal(
+            "Aprovar", "Devolver", "Editar", "Trocar revisor", "Suspender", "Cancelar atividade", "Excluir");
+        // O que o tablet mostra: os filhos da faixa sem os blocos do desktop; de cada bloco do tablet, o primeiro botão (o
+        // do "Mais ações", não os itens dele). Botão só de ícone conta pelo aria-label.
+        var tablet = new List<string>();
+        foreach (var filho in ficha.Find(".aj-painel__botoes--faixa").Children)
+        {
+            if (filho.ClassList.Contains("aj-so-desktop")) continue;
+            var alvo = filho.ClassList.Contains("aj-so-tablet") ? filho.QuerySelector("button")! : filho;
+            tablet.Add(alvo.TextContent.Trim() is { Length: > 0 } texto ? texto : alvo.GetAttribute("aria-label")!);
+        }
+        tablet.Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Mais ações", "Excluir atividade");
+    }
+
+    [Fact]
+    public void Producao_ve_a_suspensa_sem_acoes()
+    {
+        Combinar(Detalhe(StatusAtividade.Suspensa, SemAcoes, historico:
+        [
+            new(null, StatusAtividade.Criada, null, new DateTime(2026, 10, 1, 13, 2, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.Criada, StatusAtividade.EmAndamento, "Marina Couto", new DateTime(2026, 10, 1, 13, 20, 0, DateTimeKind.Utc), null),
+            new(StatusAtividade.EmAndamento, StatusAtividade.Suspensa, "Marina Couto", new DateTime(2026, 10, 8, 14, 0, 0, DateTimeKind.Utc),
+                "Aguardando documentos do cliente."),
+        ]), AtorDaProducao);
+
+        var ficha = FichaComBarra();
+
+        ficha.FindAll(".aj-etiqueta--suspensa").Should().NotBeEmpty();
+        ficha.FindAll(".aj-so-desktop .aj-historico__mudanca").Select(e => e.TextContent).Last().Should().Be("Em andamento → Suspensa");
+        ficha.FindAll(".aj-so-desktop .aj-historico__motivo").Select(e => e.TextContent).Should().Equal("Aguardando documentos do cliente.");
+        ficha.FindAll(".aj-so-desktop .aj-historico__ponto").Last().ClassName
+            .Should().Be("aj-historico__ponto aj-historico__ponto--suspensa aj-historico__ponto--atual");
+        ficha.Markup.Should().NotContain(">Suspender<").And.NotContain(">Retomar<").And.NotContain(">Cancelar atividade<")
+            .And.NotContain(">Reativar<");
     }
 }

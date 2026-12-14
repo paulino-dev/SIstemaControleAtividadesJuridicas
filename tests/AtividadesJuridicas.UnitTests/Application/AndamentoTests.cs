@@ -69,16 +69,18 @@ public class AndamentoTests
 
     [Theory]
     [InlineData(StatusAtividade.Criada, SituacaoDoAndamento.EmAndamento)]
-    [InlineData(StatusAtividade.Direcionada, SituacaoDoAndamento.EmAndamento)]
+    [InlineData(StatusAtividade.EmAndamento, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.Feita, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.ParaCorrecao, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.Corrigida, SituacaoDoAndamento.EmAndamento)]
     [InlineData(StatusAtividade.Concluida, SituacaoDoAndamento.Concluida)]
     [InlineData(StatusAtividade.Reaberta, SituacaoDoAndamento.EmAndamento)]
-    public void Situacao_do_andamento_para_cada_status(StatusAtividade status, SituacaoDoAndamento esperada)
+    [InlineData(StatusAtividade.Suspensa, SituacaoDoAndamento.EmAndamento)]
+    [InlineData(StatusAtividade.Cancelada, SituacaoDoAndamento.Cancelada)]
+    public void SituacaoDe_com_as_nove(StatusAtividade status, SituacaoDoAndamento esperada)
     {
         Andamento.SituacaoDe(status).Should().Be(esperada);
-        Enum.GetValues<StatusAtividade>().Should().HaveCount(7);
+        Enum.GetValues<StatusAtividade>().Should().HaveCount(9);
     }
 
     [Fact]
@@ -149,6 +151,25 @@ public class AndamentoTests
 
         resultado.Erro.Should().Be(TipoErro.Validacao);
         resultado.Mensagem.Should().Be("Situação inválida.");
+    }
+
+    [Fact]
+    public async Task ListarMeuAndamento_aceita_Cancelada_e_recusa_4()
+    {
+        await MontarAsync();
+        var cancelada = await CriadaAsync("Cancelada da Maria", _maria);
+        await DirecionarAsync(cancelada);
+        (await new CancelarAtividadeManipulador(_c.Como(_c.Diretor), _c.Atividades, _c.Relogio, _c.Unidade)
+            .ManipularAsync(new CancelarAtividade(cancelada, "O cliente desistiu"), default)).Sucesso.Should().BeTrue();
+
+        var canceladas = (await Consultar(_carla, new ListarMeuAndamento(SituacaoDoAndamento.Cancelada))).Valor!;
+        var quatro = await Consultar(_carla, new ListarMeuAndamento((SituacaoDoAndamento)4));
+
+        canceladas.Atividades.Itens.Should().ContainSingle().Which.Should().Be(
+            new AtividadeDoAndamento("Cancelada da Maria", null, null, SituacaoDoAndamento.Cancelada, null));
+        canceladas.Should().Match<AndamentoDoCliente>(a => a.EmAndamento == 2 && a.Concluidas == 1 && a.Canceladas == 1);
+        quatro.Erro.Should().Be(TipoErro.Validacao);
+        quatro.Mensagem.Should().Be("Situação inválida.");
     }
 
     [Fact]

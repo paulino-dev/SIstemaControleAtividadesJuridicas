@@ -954,6 +954,168 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Migrations
                     b.ToTable("processos_clientes", (string)null);
                 });
 
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.ProcessoConsulta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<Guid?>("AtualizadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("atualizado_por");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autor_id");
+
+                    b.Property<DateTime>("ConsultadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consultada_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid?>("CriadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criado_por");
+
+                    b.Property<DateTime?>("ExcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("excluido_em");
+
+                    b.Property<Guid?>("ExcluidoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("excluido_por");
+
+                    b.Property<int>("NumeroDaVersao")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_da_versao");
+
+                    b.Property<Guid>("ProcessoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("processo_id");
+
+                    b.Property<DateTime>("RegistradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrada_em");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("texto");
+
+                    b.Property<DateOnly?>("UltimaMovimentacaoEm")
+                        .HasColumnType("date")
+                        .HasColumnName("ultima_movimentacao_em");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTime>("VersaoEscritaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("versao_escrita_em");
+
+                    b.Property<Guid>("VersaoEscritaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("versao_escrita_por");
+
+                    b.HasKey("Id")
+                        .HasName("pk_processos_consultas");
+
+                    b.HasIndex("AutorId")
+                        .HasDatabaseName("ix_processos_consultas_autor_id");
+
+                    b.HasIndex("VersaoEscritaPor")
+                        .HasDatabaseName("ix_processos_consultas_versao_escrita_por");
+
+                    b.HasIndex("ProcessoId", "ConsultadaEm")
+                        .HasDatabaseName("ix_processos_consultas_processo_id_consultada_em");
+
+                    b.ToTable("processos_consultas", (string)null);
+                });
+
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.ProcessoConsultaVersao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<Guid?>("AtualizadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("atualizado_por");
+
+                    b.Property<Guid>("ConsultaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consulta_id");
+
+                    b.Property<DateTime>("ConsultadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consultada_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid?>("CriadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criado_por");
+
+                    b.Property<DateTime>("EscritaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("escrita_em");
+
+                    b.Property<Guid>("EscritaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("escrita_por");
+
+                    b.Property<DateTime?>("ExcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("excluido_em");
+
+                    b.Property<Guid?>("ExcluidoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("excluido_por");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("texto");
+
+                    b.Property<DateOnly?>("UltimaMovimentacaoEm")
+                        .HasColumnType("date")
+                        .HasColumnName("ultima_movimentacao_em");
+
+                    b.HasKey("Id")
+                        .HasName("pk_processos_consultas_versoes");
+
+                    b.HasIndex("EscritaPor")
+                        .HasDatabaseName("ix_processos_consultas_versoes_escrita_por");
+
+                    b.HasIndex("ConsultaId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_processos_consultas_versoes_consulta_id_numero");
+
+                    b.ToTable("processos_consultas_versoes", (string)null);
+                });
+
             modelBuilder.Entity("AtividadesJuridicas.Domain.Documentos.Documento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1638,6 +1800,47 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_processos_clientes_processos_processo_id");
                 });
 
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.ProcessoConsulta", b =>
+                {
+                    b.HasOne("AtividadesJuridicas.Domain.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_processos_consultas_usuarios_autor_id");
+
+                    b.HasOne("AtividadesJuridicas.Domain.Cadastros.Processo", null)
+                        .WithMany()
+                        .HasForeignKey("ProcessoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_processos_consultas_processos_processo_id");
+
+                    b.HasOne("AtividadesJuridicas.Domain.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("VersaoEscritaPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_processos_consultas_usuarios_versao_escrita_por");
+                });
+
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.ProcessoConsultaVersao", b =>
+                {
+                    b.HasOne("AtividadesJuridicas.Domain.Cadastros.ProcessoConsulta", null)
+                        .WithMany("VersoesAnteriores")
+                        .HasForeignKey("ConsultaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_processos_consultas_versoes_processos_consultas_consulta_id");
+
+                    b.HasOne("AtividadesJuridicas.Domain.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("EscritaPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_processos_consultas_versoes_usuarios_escrita_por");
+                });
+
             modelBuilder.Entity("AtividadesJuridicas.Domain.Documentos.Documento", b =>
                 {
                     b.HasOne("AtividadesJuridicas.Domain.Atividades.Atividade", null)
@@ -1747,6 +1950,11 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Migrations
             modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.Processo", b =>
                 {
                     b.Navigation("Clientes");
+                });
+
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.ProcessoConsulta", b =>
+                {
+                    b.Navigation("VersoesAnteriores");
                 });
 
             modelBuilder.Entity("AtividadesJuridicas.Domain.Documentos.Documento", b =>

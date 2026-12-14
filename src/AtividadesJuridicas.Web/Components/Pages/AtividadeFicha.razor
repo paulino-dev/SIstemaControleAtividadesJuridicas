@@ -126,6 +126,10 @@ else
             <div class="aj-acoes aj-acoes--fixa">@BotaoDevolver(a.Acoes)@AcaoPrimaria(a.Acoes, "barra")</div>
         </div>
     }
+
+    @* Suspender, retomar, cancelar e reativar abrem um diálogo sobre a ficha; fechado, ele não desenha nada. *@
+    <MudancaDeSituacao Detalhe="a" Acao="_mudando" AoFechar="FecharMudancaAsync" AoConcluir="SituacaoMudadaAsync"
+                       AoRecusar="MudancaRecusada" AoPerderOAcesso="EncerrarAcesso" />
 }
 
 @code {
@@ -186,6 +190,7 @@ else
         _aba = "detalhes";
         _mensagem = null;
         _confirmando = Confirmacao.Nenhuma;
+        _mudando = null;
 
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
         if (_ator is not null) await RecarregarAsync();
@@ -235,12 +240,14 @@ else
         _ator = null;
         _detalhe = null;
         _confirmando = Confirmacao.Nenhuma;
+        _mudando = null;
         _mensagem = null;
     }
 
     private string Rota(string acao) => $"/atividades/{Id}/{acao}{OrigemDaAtividade.Consulta(De, Produtor)}";
 
-    private static bool TemAcaoPrincipal(AcoesDaAtividade a) => a.ConcluirMinhaParte || a.AprovarOuDevolver || a.Reabrir;
+    private static bool TemAcaoPrincipal(AcoesDaAtividade a) =>
+        a.ConcluirMinhaParte || a.AprovarOuDevolver || a.Reabrir || a.Retomar || a.Reativar;
 
     // Quando a atividade permite redefinir os responsáveis, o painel "Revisor" da tela de responsáveis já troca o revisor.
     private static bool SoTrocaORevisor(AcoesDaAtividade a) => a.TrocarRevisor && !a.DefinirResponsaveis;
@@ -248,10 +255,12 @@ else
     // "Ver solicitação" é da faixa de cadastro: o servidor só entrega o SolicitacaoId à Diretoria, e é ele que faz a faixa e
     // o "Mais ações" aparecerem mesmo quando nenhuma outra ação de cadastro vale.
     private static bool TemAcaoDeCadastro(AtividadeDetalhe a) =>
-        a.Acoes.Editar || a.Acoes.DefinirResponsaveis || SoTrocaORevisor(a.Acoes) || a.Acoes.Excluir || a.SolicitacaoId is not null;
+        a.Acoes.Editar || a.Acoes.DefinirResponsaveis || SoTrocaORevisor(a.Acoes) || a.Acoes.Suspender || a.Acoes.Cancelar ||
+        a.Acoes.Excluir || a.SolicitacaoId is not null;
 
     /// <summary>
-    /// A ação primária: Concluir minha parte, ou Aprovar, ou Reabrir (as regras do servidor não deixam duas valerem juntas).
+    /// A ação primária: Concluir minha parte, ou Aprovar, ou Reabrir, ou Retomar (a suspensa), ou Reativar (a cancelada); as
+    /// regras do servidor não deixam duas valerem juntas.
     /// Aparece na faixa ("faixa") e na barra fixa do mobile ("barra"); o id de cada cópia leva a visão, para o foco voltar
     /// à que está à vista quando a confirmação é cancelada.
     /// </summary>
@@ -260,15 +269,21 @@ else
         else if (acoes.AprovarOuDevolver)
         {<button type="button" class="aj-botao aj-botao--primario aj-botao--com-icone" id="@($"aprovar-{visao}")" disabled="@_ocupado" @onclick="PedirAprovacao"><Icone Nome="confirmar" />Aprovar</button>}
         else if (acoes.Reabrir)
-        {<a href="@Rota("reabrir")" class="aj-botao aj-botao--secundario">Reabrir</a>}</text>;
+        {<a href="@Rota("reabrir")" class="aj-botao aj-botao--secundario">Reabrir</a>}
+        else if (acoes.Retomar)
+        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"retomar-{visao}")" disabled="@_ocupado" @onclick="PedirRetomada">Retomar</button>}
+        else if (acoes.Reativar)
+        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"reativar-{visao}")" disabled="@_ocupado" @onclick="PedirReativacao">Reativar</button>}</text>;
 
     private RenderFragment BotaoDevolver(AcoesDaAtividade acoes) => @<text>@if (acoes.AprovarOuDevolver)
         {<a href="@Rota("devolver")" class="aj-botao aj-botao--secundario aj-botao--com-icone"><Icone Nome="devolver" />Devolver</a>}</text>;
 
     /// <summary>
     /// A faixa do desktop e do tablet, na ordem do quadro: a ação primária, Devolver, o divisor (só no desktop, e só com
-    /// ação dos dois lados), Editar, Responsáveis, Trocar revisor, Ver solicitação (só com solicitação de origem) e, à
-    /// direita, Excluir (com texto no desktop, só o ícone no tablet).
+    /// ação dos dois lados), Editar, Responsáveis, Trocar revisor, Ver solicitação (só com solicitação de origem), Suspender,
+    /// Cancelar atividade e, à direita, Excluir (com texto no desktop, só o ícone no tablet). No tablet, Suspender e
+    /// Cancelar atividade vão para um "Mais ações", para a faixa caber numa linha com as sete ações (a Feita com a
+    /// Diretoria revisora).
     /// </summary>
     private RenderFragment FaixaDeAcoes(AtividadeDetalhe a)
     {
@@ -284,6 +299,8 @@ else
         {<a href="@Rota("responsaveis")" class="aj-botao aj-botao--fantasma">Trocar revisor</a>}
         @if (a.SolicitacaoId is { } solicitacao)
         {<a href="@($"/solicitacoes/{solicitacao}")" class="aj-botao aj-botao--fantasma">Ver solicitação</a>}
+        @if (acoes.Suspender || acoes.Cancelar)
+        {<span class="aj-so-desktop">@if (acoes.Suspender) {<button type="button" class="aj-botao aj-botao--fantasma" id="suspender-desktop" disabled="@_ocupado" @onclick="PedirSuspensao">Suspender</button>}@if (acoes.Cancelar) {<button type="button" class="aj-botao aj-botao--fantasma" id="cancelar-atividade-desktop" disabled="@_ocupado" @onclick="PedirCancelamento">Cancelar atividade</button>}</span><span class="aj-so-tablet"><MenuDeAcoes Rotulo="Mais ações">@ItensDeSituacao(acoes)</MenuDeAcoes></span>}
         @if (acoes.Excluir)
         {<span class="aj-so-desktop"><button type="button" class="aj-botao aj-botao--perigo aj-botao--com-icone-menor aj-botao--ao-fim" id="excluir-atividade-desktop" disabled="@_ocupado" @onclick="PedirExclusao"><Icone Nome="excluir" />Excluir</button></span><span class="aj-so-tablet"><button type="button" class="aj-botao aj-botao--perigo aj-botao--icone aj-botao--ao-fim" aria-label="Excluir atividade" id="excluir-atividade-tablet" disabled="@_ocupado" @onclick="PedirExclusao"><Icone Nome="excluir" /></button></span>}</text>;
     }
@@ -300,9 +317,16 @@ else
         {<a href="@Rota("responsaveis")" class="aj-menu-acoes__item">Trocar revisor</a>}
         @if (a.SolicitacaoId is { } solicitacao)
         {<a href="@($"/solicitacoes/{solicitacao}")" class="aj-menu-acoes__item">Ver solicitação</a>}
+        @ItensDeSituacao(acoes)
         @if (acoes.Excluir)
         {<button type="button" class="aj-menu-acoes__item aj-menu-acoes__item--perigo" disabled="@_ocupado" @onclick="PedirExclusao">Excluir</button>}</MenuDeAcoes>;
     }
+
+    /// <summary>Suspender e Cancelar atividade como itens de menu: o "Mais ações" do tablet, na faixa, e o do mobile.</summary>
+    private RenderFragment ItensDeSituacao(AcoesDaAtividade acoes) => @<text>@if (acoes.Suspender)
+        {<button type="button" class="aj-menu-acoes__item" disabled="@_ocupado" @onclick="PedirSuspensao">Suspender</button>}
+        @if (acoes.Cancelar)
+        {<button type="button" class="aj-menu-acoes__item" disabled="@_ocupado" @onclick="PedirCancelamento">Cancelar atividade</button>}</text>;
 
     // Métodos, e não lambdas de atribuição, nos @onclick: as confirmações têm regras.
     private void Pedir(Confirmacao confirmacao)
@@ -327,14 +351,95 @@ else
     // O botão que abriu a confirmação cancelada: o foco volta a ele depois do desenho.
     private string? _focoDeVolta;
 
+    // Os dois "Mais ações": o da faixa (tablet: Suspender e Cancelar atividade) e o da barra de voltar (mobile). O módulo
+    // de foco escolhe o primeiro à vista em ordem de documento, e por isso cada um é nomeado pelo lugar dele.
+    private const string MaisAcoesDaFaixa = ".aj-painel__botoes--faixa .aj-menu-acoes > [aria-label=\"Mais ações\"]";
+    private const string MaisAcoesDaBarra = ".aj-barra-superior .aj-menu-acoes > [aria-label=\"Mais ações\"]";
+
     // O botão que abre cada confirmação, com as suas cópias por visão; o módulo de foco leva o foco à que está à vista.
     private static string? QuemAbriu(Confirmacao confirmacao) => confirmacao switch
     {
         Confirmacao.Concluir => "#concluir-minha-parte-faixa, #concluir-minha-parte-barra",
         Confirmacao.Aprovar => "#aprovar-faixa, #aprovar-barra",
-        Confirmacao.Excluir => "#excluir-atividade-desktop, #excluir-atividade-tablet, .aj-menu-acoes > [aria-label=\"Mais ações\"]",
+        Confirmacao.Excluir => $"#excluir-atividade-desktop, #excluir-atividade-tablet, {MaisAcoesDaBarra}",
         _ => null,
     };
+
+    // O botão que abre cada diálogo de situação, como acima.
+    private static string QuemAbriu(MudancaDeSituacao.AcaoDeSituacao acao) => acao switch
+    {
+        MudancaDeSituacao.AcaoDeSituacao.Suspender => $"#suspender-desktop, {MaisAcoesDaFaixa}, {MaisAcoesDaBarra}",
+        MudancaDeSituacao.AcaoDeSituacao.Cancelar => $"#cancelar-atividade-desktop, {MaisAcoesDaFaixa}, {MaisAcoesDaBarra}",
+        MudancaDeSituacao.AcaoDeSituacao.Retomar => "#retomar-faixa, #retomar-barra",
+        _ => "#reativar-faixa, #reativar-barra",
+    };
+
+    // O diálogo de situação aberto (nulo: fechado) e se o servidor recusou o envio dele: a ficha relê ao fechar.
+    private MudancaDeSituacao.AcaoDeSituacao? _mudando;
+    private bool _mudancaRecusada;
+
+    private void PedirMudanca(MudancaDeSituacao.AcaoDeSituacao acao)
+    {
+        if (_ocupado || _detalhe is null) return;
+
+        _recado = null;
+        _mensagem = null;
+        _confirmando = Confirmacao.Nenhuma;
+        _mudancaRecusada = false;
+        _mudando = acao;
+    }
+
+    private void PedirSuspensao() => PedirMudanca(MudancaDeSituacao.AcaoDeSituacao.Suspender);
+
+    private void PedirRetomada() => PedirMudanca(MudancaDeSituacao.AcaoDeSituacao.Retomar);
+
+    private void PedirCancelamento() => PedirMudanca(MudancaDeSituacao.AcaoDeSituacao.Cancelar);
+
+    private void PedirReativacao() => PedirMudanca(MudancaDeSituacao.AcaoDeSituacao.Reativar);
+
+    private void MudancaRecusada() => _mudancaRecusada = true;
+
+    // Voltar, Esc ou o botão de fechar: o foco volta ao botão que abriu. Depois de uma recusa, a ficha relê a atividade,
+    // para os botões acompanharem o que o servidor permite agora; enquanto relê, os botões ficam travados e o foco só
+    // volta depois (um botão desabilitado não recebe foco).
+    private async Task FecharMudancaAsync()
+    {
+        if (_mudando is not { } acao) return;
+
+        _mudando = null;
+        if (_mudancaRecusada)
+        {
+            _mudancaRecusada = false;
+            await RecarregarTravandoAsync();
+        }
+
+        _focoDeVolta = QuemAbriu(acao);
+    }
+
+    // Gravou: o diálogo fecha, a ficha relê (com os botões travados) e o resultado aparece no topo (o aviso leva o foco
+    // a si).
+    private async Task SituacaoMudadaAsync(string resultado)
+    {
+        _mudando = null;
+        _mudancaRecusada = false;
+        _recado = null;
+        var atualizada = await RecarregarTravandoAsync();
+        if (_ator is null) return;
+        Avisar(atualizada ? resultado : $"{resultado.TrimEnd('.')}, mas não foi possível atualizar a ficha.", falhou: !atualizada);
+    }
+
+    private async Task<bool> RecarregarTravandoAsync()
+    {
+        _ocupado = true;
+        try
+        {
+            return await RecarregarAsync();
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

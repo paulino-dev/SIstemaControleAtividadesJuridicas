@@ -247,4 +247,14 @@ public class EventoFichaWebTests(BancoFixture banco) : IAsyncLifetime
         naoEncontrado.Should().Contain("Evento não encontrado.")
             .And.MatchRegex("<a href=\"/agenda\\?visao=mes&data=2026-10-07\" class=\"aj-voltar\">");
     }
+
+    [Fact]
+    public async Task Vinda_da_agenda_filtrada_leva_o_tipo_ao_voltar_e_ao_editar()
+    {
+        var html = await PaginaAsync($"/agenda/{_audiencia}?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        html.Should()
+            .MatchRegex("<a href=\"/agenda\\?visao=semana&data=2026-12-14&tipo=audiencia\" class=\"aj-voltar\">")
+            .And.Contain($"<a href=\"/agenda/{_audiencia}/editar?visao=semana&data=2026-12-14&tipo=audiencia\" class=\"aj-botao aj-botao--primario\">Editar</a>");
+    }
 }

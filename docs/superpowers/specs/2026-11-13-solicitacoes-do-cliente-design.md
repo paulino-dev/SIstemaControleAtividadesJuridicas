@@ -38,7 +38,7 @@ os status internos da atividade.
 | Documento levado para a atividade | Um `DocumentoAtividade` novo que aponta para o mesmo arquivo gravado; nada é copiado |
 | Tela de criação da atividade | O formulário de atividade atual, em `/atividades/nova?solicitacao={id}`, com um bloco a mais |
 | Cancelamento ou edição durante a criação | Conferidos pelo servidor na gravação, pela versão da solicitação |
-| Situação mostrada ao cliente | A do andamento do portal: "Em andamento" ou "Concluída" |
+| Situação mostrada ao cliente | A do andamento do portal: "Em andamento", "Concluída" ou "Cancelada" (a terceira desde 2026-12-14) |
 | Atividade excluída | A solicitação perde o vínculo e volta ao estado que tinha antes de virar atividade |
 | Vínculo nos dois sentidos | `Atividade.SolicitacaoId` e `SolicitacaoDoCliente.AtividadeId`, ambos anuláveis |
 
@@ -116,7 +116,7 @@ que o diretor que abriu o formulário antes da mudança seja avisado.
 | Requisição | O que faz |
 |---|---|
 | `AbrirSolicitacao(Descricao, Urgencia, Arquivos)` | Cria a solicitação e os documentos dela numa só gravação. Os arquivos são gravados no armazenamento antes, e removidos se a gravação falhar (como `ArquivoEnviado` já faz para um) |
-| `ListarMinhasSolicitacoes(Situacao?, Pagina)` | As solicitações do cliente do ator, da mais recente para a mais antiga. O filtro usa as quatro situações que o cliente vê (Aguardando análise, Cancelada, Em andamento, Concluída): as duas últimas vêm da atividade viva vinculada, pela regra do andamento do portal |
+| `ListarMinhasSolicitacoes(Situacao?, Pagina)` | As solicitações do cliente do ator, da mais recente para a mais antiga. O filtro usa as quatro situações que o cliente vê (Aguardando análise, Cancelada, Em andamento, Concluída): "Em andamento", "Concluída" e "Cancelada" também vêm da atividade viva vinculada, pela precedência da seção 6 da spec `2026-12-14-situacoes-da-atividade-design.md` |
 | `ObterMinhaSolicitacao(Id)` | A ficha: descrição, urgência, quem abriu, quando, documentos, situação; se em atividade, o título e a situação simplificada dela |
 | `AlterarMinhaSolicitacao(Id, Descricao, Urgencia, VersaoEsperada)` | Só em `Aguardando` |
 | `AnexarDocumentoASolicitacao(Id, arquivo, VersaoEsperada)` | Só em `Aguardando` |
@@ -204,7 +204,7 @@ Cliente inativo: a criação é recusada como hoje ("O cliente está inativo.").
 
 - Depois de abrir, a tela vai para a ficha da solicitação e mostra o aviso das 24 horas úteis.
 - Cancelar pede confirmação dentro da página (sem diálogo do navegador).
-- Situação mostrada: "Aguardando análise", "Cancelada", "Em andamento" ou "Concluída".
+- Situação mostrada: "Aguardando análise", "Cancelada", "Em andamento" ou "Concluída". Desde 2026-12-14, "Cancelada" também vale quando a atividade viva vinculada está cancelada.
 - As quatro rotas são só do portal: entram na guarda inversa do layout ("Página não encontrada" para a equipe).
 - Menu: o grupo "Portal" ganha "Solicitações", depois de Andamento. No trilho (tablet) ganha o item; na barra
   inferior (mobile) fica em "Mais". O início do cliente ganha o atalho "Nova solicitação".
@@ -363,6 +363,9 @@ As fases A e B estão concluídas, e a spec do portal e a modelagem de domínio 
   `Concluida`), calculada na própria consulta da lista: atividade viva concluída vale "Concluída", atividade viva vale
   "Em andamento" e, sem atividade viva, vale a da solicitação (cancelada ou aguardando análise). O filtro usa a mesma
   expressão.
+  Nota de 2026-12-14: a precedência passou a ser atividade viva concluída ("Concluída"), atividade viva cancelada
+  ("Cancelada"), outra atividade viva ("Em andamento") e, sem atividade viva, a da solicitação. Ver
+  `2026-12-14-situacoes-da-atividade-design.md`, seção 6.
 - Feito na A: o trecho da descrição (`SolicitacoesOpcoes.Trecho`) mantém os espaços que ficam no corte, sem aparar, e
   nunca parte um par substituto (um emoji, por exemplo) ao meio: se o 140º caractere abriria um par, o trecho termina
   um antes.

@@ -762,4 +762,165 @@ public class AgendaInterativaTests : TelaInterativa
         Subtitulo(tela).Should().Be("Quarta-feira, 14/10/2026");
         SeletoresFocados.Should().BeEmpty();
     }
+
+    // ---- Tipo no endereço (#13) ----
+
+    private const string AnuncioDoPeriodo = "div.aj-desktop-tablet > p.aj-so-leitor[role=status]";
+    private const string AnuncioDoPeriodoNoMobile = "div.aj-so-mobile > p.aj-so-leitor[role=status]";
+
+    private static string? Escolhido<T>(IRenderedComponent<T> tela, IElement campo) where T : IComponent =>
+        campo.QuerySelector("option[selected]")?.GetAttribute("value");
+
+    [Fact]
+    public void Tipo_no_endereco_consulta_com_ele_e_marca_o_campo_nas_duas_barras()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        Consultas.Should().ContainSingle().Which.Tipo.Should().Be(TipoEvento.Audiencia);
+        Escolhido(tela, CampoDaBarra(tela, "Tipo")).Should().Be(nameof(TipoEvento.Audiencia));
+        Escolhido(tela, CampoDoPainel(tela, "Tipo")).Should().Be(nameof(TipoEvento.Audiencia));
+    }
+
+    [Fact]
+    public void Tipo_desconhecido_vale_todos_e_nao_aparece_nos_links()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=xyz", null,
+            Evento("Reunião de pauta", Local(2026, 12, 15, 9)));
+
+        Consultas.Should().ContainSingle().Which.Tipo.Should().BeNull();
+        tela.FindAll("a[href]").Select(a => a.GetAttribute("href")).Should().NotContain(h => h!.Contains("tipo="));
+    }
+
+    [Fact]
+    public void Setas_hoje_e_visoes_mantem_o_tipo()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=reuniao");
+
+        Botao(tela, Desktop, "Próximo período").Click();
+        Endereco.Should().EndWith("/agenda?visao=semana&data=2026-12-21&tipo=reuniao");
+        Opcao(tela, VisoesDoDesktop, "Dia").Click();
+        Endereco.Should().EndWith("/agenda?visao=dia&data=2026-12-21&tipo=reuniao");
+        tela.FindAll($"{Desktop} button").Single(b => b.TextContent == "Hoje").Click();
+        Endereco.Should().EndWith("&tipo=reuniao");
+        Consultas.Should().OnlyContain(c => c.Tipo == TipoEvento.Reuniao);
+    }
+
+    [Fact]
+    public void Cartao_e_novo_evento_levam_o_tipo()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=reuniao", null,
+            Evento("Reunião de pauta", Local(2026, 12, 15, 9)));
+
+        tela.Find("header.aj-cabecalho a.aj-botao--primario").GetAttribute("href")
+            .Should().Be("/agenda/novo?visao=semana&data=2026-12-14&tipo=reuniao");
+        tela.FindAll("a.aj-evento").Should().NotBeEmpty()
+            .And.OnlyContain(a => a.GetAttribute("href")!.EndsWith("?visao=semana&data=2026-12-14&tipo=reuniao"));
+    }
+
+    [Fact]
+    public void Filtrar_com_outro_tipo_navega_e_consulta_uma_vez_com_o_participante_junto()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        CampoDaBarra(tela, "Tipo").Change(nameof(TipoEvento.Prazo));
+        CampoDaBarra(tela, "Participante").Change(Pedro.Id.ToString());
+
+        tela.Find("form.aj-barra-filtros__grupo").Submit();
+
+        Endereco.Should().EndWith("/agenda?visao=semana&data=2026-12-14&tipo=prazo");
+        Consultas.Should().HaveCount(2);
+        Consultas[1].Tipo.Should().Be(TipoEvento.Prazo);
+        Consultas[1].ParticipanteId.Should().Be(Pedro.Id);
+    }
+
+    [Fact]
+    public void Filtrar_todos_tira_o_tipo_do_endereco()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        CampoDaBarra(tela, "Tipo").Change("");
+
+        tela.Find("form.aj-barra-filtros__grupo").Submit();
+
+        Endereco.Should().EndWith("/agenda?visao=semana&data=2026-12-14");
+        Consultas.Should().HaveCount(2);
+        Consultas[1].Tipo.Should().BeNull();
+    }
+
+    [Fact]
+    public void Filtrar_so_com_outro_participante_nao_navega()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        var antes = Endereco;
+        CampoDaBarra(tela, "Participante").Change(Pedro.Id.ToString());
+
+        tela.Find("form.aj-barra-filtros__grupo").Submit();
+
+        Endereco.Should().Be(antes);
+        Consultas.Should().HaveCount(2);
+        Consultas[1].Tipo.Should().Be(TipoEvento.Audiencia);
+        Consultas[1].ParticipanteId.Should().Be(Pedro.Id);
+    }
+
+    [Fact]
+    public void Troca_de_periodo_nao_regrava_o_campo_tipo_editado()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        CampoDaBarra(tela, "Tipo").Change(nameof(TipoEvento.Prazo));
+
+        Botao(tela, Desktop, "Próximo período").Click();
+
+        Consultas.Should().HaveCount(2);
+        Consultas[1].Tipo.Should().Be(TipoEvento.Audiencia);
+        Escolhido(tela, CampoDaBarra(tela, "Tipo")).Should().Be(nameof(TipoEvento.Prazo));
+    }
+
+    [Fact]
+    public void Voltar_do_navegador_regrava_o_campo_tipo_e_consulta_uma_vez()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+        CampoDaBarra(tela, "Tipo").Change(nameof(TipoEvento.Prazo));
+        tela.Find("form.aj-barra-filtros__grupo").Submit();
+        Consultas.Should().HaveCount(2);
+
+        // O voltar do navegador leva ao endereço anterior.
+        Navegacao.NavigateTo("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        Consultas.Should().HaveCount(3);
+        Consultas[2].Tipo.Should().Be(TipoEvento.Audiencia);
+        Escolhido(tela, CampoDaBarra(tela, "Tipo")).Should().Be(nameof(TipoEvento.Audiencia));
+    }
+
+    [Fact]
+    public void Menu_agenda_volta_o_campo_a_todos()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        Navegacao.NavigateTo("/agenda");
+
+        Consultas.Should().HaveCount(2);
+        Consultas[1].Tipo.Should().BeNull();
+        Escolhido(tela, CampoDaBarra(tela, "Tipo")).Should().BeNull();
+    }
+
+    [Fact]
+    public void Subtitulo_regioes_e_linha_do_mes_dizem_o_tipo()
+    {
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        Subtitulo(tela).Should().Be("Semana de 14/12 a 20/12/2026 · só audiências");
+        Texto(tela.Find(AnuncioDoPeriodo)).Should().Be("Semana de 14/12 a 20/12/2026 · só audiências");
+        Texto(tela.Find(AnuncioDoPeriodoNoMobile)).Should().Be("Semana de 14/12 a 20/12/2026 · só audiências");
+        Texto(tela.Find(".aj-barra-superior__periodo strong")).Should().Be("Dezembro 2026 · só audiências");
+    }
+
+    [Fact]
+    public void Trocar_o_tipo_tira_o_recado()
+    {
+        Services.GetRequiredService<Recados>().Deixar("Evento excluído.", TipoDeAviso.Sucesso);
+        var tela = Agenda("/agenda?visao=semana&data=2026-12-14");
+        tela.Markup.Should().Contain("Evento excluído.");
+
+        Navegacao.NavigateTo("/agenda?visao=semana&data=2026-12-14&tipo=reuniao");
+
+        tela.Markup.Should().NotContain("Evento excluído.");
+    }
 }

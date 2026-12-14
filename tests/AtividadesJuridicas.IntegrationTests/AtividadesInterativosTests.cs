@@ -8,14 +8,16 @@ using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Web.Components.Pages;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AtividadesJuridicas.IntegrationTests;
 
 public class AtividadesInterativosTests : TelaInterativa
 {
     private static readonly AtividadeResumo Contestacao = new(
-        Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000f1"), "Contestação — cobrança de ISS", StatusAtividade.Direcionada,
+        Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000f1"), "Contestação — cobrança de ISS", StatusAtividade.EmAndamento,
         new DateOnly(2026, 10, 6), true, "Construtora Serra Azul Ltda.", "Serra Azul × Município — ISS", "Tributário",
         ["Pedro Produção"], "Diana Diretora", 2);
 
@@ -136,8 +138,9 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.Find(Painel).HasAttribute("hidden").Should().BeFalse();
         SeletoresFocados.Should().Equal(CamposDoPainel("filtros-de-atividades"));
         CampoDoPainel(tela, "Situação").QuerySelectorAll("option").Select(o => o.TextContent).Should().Equal(
-            "Todas", "Criada", "Direcionada", "Feita", "Para correção", "Corrigida", "Concluída", "Reaberta");
-        CampoDoPainel(tela, "Situação").Change("Criada");
+            "Todas", "Em aberto", "Criada", "Em andamento", "Suspensa", "Cancelada", "Reaberta", "Para correção", "Corrigida", "Feita",
+            "Concluída");
+        CampoDoPainel(tela, "Situação").Change("criada");
         CampoDoPainel(tela, "Revisor").Change(Diana.Id.ToString());
         tela.Find("form#filtros-de-atividades").Submit();
 
@@ -149,13 +152,13 @@ public class AtividadesInterativosTests : TelaInterativa
         SeletoresFocados.Should().Equal(CamposDoPainel("filtros-de-atividades"), BotaoDoPainel("filtros-de-atividades"));
 
         tela.Find("button[aria-controls=filtros-de-atividades]").Click();
-        Escolhida(CampoDoPainel(tela, "Situação")).Should().Be("Criada");
+        Escolhida(CampoDoPainel(tela, "Situação")).Should().Be("criada");
         Escolhida(CampoDoPainel(tela, "Revisor")).Should().Be(Diana.Id.ToString());
         var consultas = Despachante.Recebidas.OfType<ListarAtividades>().Count();
         tela.Find("form#filtros-de-atividades").QuerySelectorAll("button").Single(b => b.TextContent == "Limpar").Click();
 
         Despachante.Recebidas.OfType<ListarAtividades>().Should().HaveCount(consultas);   // limpar não consulta
-        CampoDoPainel(tela, "Situação").QuerySelector("option[selected]").Should().BeNull();   // nada escolhido: o navegador mostra "Todas"
+        CampoDoPainel(tela, "Situação").QuerySelector("option[selected]")!.TextContent.Should().Be("Todas");
         Escolhida(CampoDoPainel(tela, "Situação")).Should().BeEmpty();
         Escolhida(CampoDoPainel(tela, "Revisor")).Should().BeEmpty();
         tela.Find("form#filtros-de-atividades").Submit();
@@ -247,7 +250,7 @@ public class AtividadesInterativosTests : TelaInterativa
         SeletoresFocados.Should().Equal(CamposDoPainel("filtros-de-atividades"));
         tela.Find(CamposDoPainel("filtros-de-atividades")).ParentElement!.QuerySelector("span")!.TextContent.Should().Be("Situação");
         var consultas = Despachante.Recebidas.OfType<ListarAtividades>().Count();
-        CampoDoPainel(tela, "Situação").Change("Criada");
+        CampoDoPainel(tela, "Situação").Change("criada");
 
         CampoDoPainel(tela, "Situação").KeyDown(new KeyboardEventArgs { Key = "Escape" });
 
@@ -289,7 +292,7 @@ public class AtividadesInterativosTests : TelaInterativa
         // Fechado e reaberto, o painel mostra o aplicado: a situação do chip, nenhum responsável, nenhum revisor.
         tela.Find(BotaoQueAbre).Click();
         tela.Find(BotaoQueAbre).Click();
-        Escolhida(CampoDoPainel(tela, "Situação")).Should().Be("Feita");
+        Escolhida(CampoDoPainel(tela, "Situação")).Should().Be("feita");
         Escolhida(CampoDoPainel(tela, "Responsável")).Should().BeEmpty();
         Escolhida(CampoDoPainel(tela, "Revisor")).Should().BeEmpty();
         tela.Find($"{Painel} label.aj-opcao input").HasAttribute("checked").Should().BeFalse();
@@ -324,5 +327,179 @@ public class AtividadesInterativosTests : TelaInterativa
         UltimaConsulta.Busca.Should().Be("contestação");
         UltimaConsulta.ResponsavelId.Should().Be(Pedro.Id);
         UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
+    }
+
+    private NavigationManager Navegacao => Services.GetRequiredService<NavigationManager>();
+
+    private List<ListarAtividades> Consultas => [.. Despachante.Recebidas.OfType<ListarAtividades>()];
+
+    // A lista aberta por um endereço com ?situacao=.
+    private IRenderedComponent<Atividades> ListaEm(string endereco, UsuarioAutenticado ator)
+    {
+        Navegacao.NavigateTo(endereco);
+        return Lista(ator);
+    }
+
+    private static IEnumerable<string> RotulosDosChips<T>(IRenderedComponent<T> tela, string grupo) where T : IComponent =>
+        tela.FindAll($"{grupo} button").Skip(2).Select(b => b.TextContent);
+
+    [Fact]
+    public void Chips_do_tablet_e_do_mobile()
+    {
+        var tela = Lista(AtorDaDiretoria);
+
+        RotulosDosChips(tela, ".aj-so-tablet .aj-chips").Should().Equal(
+            "Em andamento", "Feitas", "Para correção", "Corrigidas", "Concluídas");
+        // Os do mobile ficam na barra superior, que só existe com o layout.
+        var comBarra = Desenhar<ComBarraSuperior<Atividades>>();
+        RotulosDosChips(comBarra, ".aj-chips--barra").Should().Equal("Em andamento", "Feitas", "Para correção", "Concluídas");
+    }
+
+    [Fact]
+    public void Url_com_situacao_abre_filtrada()
+    {
+        var tela = ListaEm("/atividades?situacao=suspensa", AtorDaDiretoria);
+
+        Consultas.Should().ContainSingle();
+        UltimaConsulta.Status.Should().Be(StatusAtividade.Suspensa);
+        UltimaConsulta.Grupo.Should().BeNull();
+        Escolhida(CampoDaBarra(tela, "Situação")).Should().Be("suspensa");
+        Escolhida(CampoDoPainel(tela, "Situação")).Should().Be("suspensa");
+        tela.FindAll(".aj-chips button").Should().OnlyContain(b => b.GetAttribute("aria-pressed") == "false");
+    }
+
+    [Fact]
+    public void Url_em_aberto()
+    {
+        var tela = ListaEm("/atividades?situacao=em-aberto", AtorDaDiretoria);
+
+        Consultas.Should().ContainSingle();
+        UltimaConsulta.Grupo.Should().Be(GrupoDeSituacao.EmAberto);
+        UltimaConsulta.Status.Should().BeNull();
+        CampoDaBarra(tela, "Situação").QuerySelector("option[selected]")!.TextContent.Should().Be("Em aberto");
+        Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("false");
+
+        // Um chip de situação troca o grupo pela situação.
+        Chip(tela, "Feitas").Click();
+
+        UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
+        UltimaConsulta.Grupo.Should().BeNull();
+    }
+
+    [Fact]
+    public void Url_desconhecida_abre_Todas()
+    {
+        var tela = ListaEm("/atividades?situacao=xyz", AtorDaDiretoria);
+
+        Consultas.Should().ContainSingle();
+        UltimaConsulta.Status.Should().BeNull();
+        UltimaConsulta.Grupo.Should().BeNull();
+        Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("true");
+        Escolhida(CampoDaBarra(tela, "Situação")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Painel_filtra_por_em_aberto()
+    {
+        var tela = Lista(AtorDaDiretoria);
+        tela.Find(BotaoQueAbre).Click();
+
+        CampoDoPainel(tela, "Situação").Change("em-aberto");
+        tela.Find(Painel).Submit();
+
+        UltimaConsulta.Grupo.Should().Be(GrupoDeSituacao.EmAberto);
+        UltimaConsulta.Status.Should().BeNull();
+        Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("false");
+    }
+
+    [Fact]
+    public void Troca_de_url_com_a_pagina_aberta()
+    {
+        var tela = ListaDeTresPaginas(AtorDaDiretoria);
+        tela.Find("form.aj-linha-filtros input").Change("contestação");
+        tela.Find("form.aj-linha-filtros").Submit();
+        Chip(tela, "Atrasadas · 1").Click();
+        tela.Find(".aj-so-tablet .aj-paginacao__proxima").Click();
+        tela.Find(BotaoQueAbre).Click();
+        var antes = Consultas.Count;
+
+        Navegacao.NavigateTo("/atividades?situacao=feita");
+
+        tela.WaitForAssertion(() => Consultas.Should().HaveCount(antes + 1));
+        UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
+        UltimaConsulta.Busca.Should().BeNull();
+        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Pagina.Should().Be(1);
+        tela.Find(Painel).HasAttribute("hidden").Should().BeTrue();
+        ((IHtmlInputElement)tela.Find("form.aj-linha-filtros input")).Value.Should().BeEmpty();
+        Escolhida(CampoDaBarra(tela, "Situação")).Should().Be("feita");
+        Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("true");
+        Chip(tela, "Atrasadas · 1").GetAttribute("aria-pressed").Should().Be("false");
+
+        Navegacao.NavigateTo("/atividades");
+
+        tela.WaitForAssertion(() => Consultas.Should().HaveCount(antes + 2));
+        UltimaConsulta.Status.Should().BeNull();
+        UltimaConsulta.Grupo.Should().BeNull();
+        Chip(tela, "Todas · 45").GetAttribute("aria-pressed").Should().Be("true");
+
+        // O mesmo endereço não consulta de novo.
+        Navegacao.NavigateTo("/atividades");
+        tela.Render();
+
+        Consultas.Should().HaveCount(antes + 2);
+    }
+
+    [Fact]
+    public void Producao_com_url()
+    {
+        var tela = ListaEm("/atividades?situacao=feita", AtorDaProducao);
+
+        Consultas.Should().ContainSingle();
+        UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
+        UltimaConsulta.ResponsavelId.Should().BeNull("o servidor prende a Produção ao próprio escopo");
+        Despachante.Recebidas.OfType<ListarUsuarios>().Should().BeEmpty();
+        Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("true");
+    }
+
+    // Outro endereço com uma consulta em curso: quando ela volta, a lista é consultada de novo com o filtro do endereço,
+    // e não fica a lista velha sob o seletor novo.
+    [Fact]
+    public void Troca_de_url_com_uma_consulta_em_curso_consulta_de_novo_com_o_filtro_novo()
+    {
+        var tela = Lista(AtorDaDiretoria);
+        var resposta = new TaskCompletionSource<Resultado<PaginaDeAtividades>>();
+        Despachante.RespondeDepois<ListarAtividades, Resultado<PaginaDeAtividades>>(resposta.Task);
+        Chip(tela, "Feitas").Click();
+
+        Navegacao.NavigateTo("/atividades?situacao=em-aberto");
+        resposta.SetResult(Resultado<PaginaDeAtividades>.Ok(Pagina()));
+
+        tela.WaitForAssertion(() => Consultas.Should().HaveCount(3));
+        UltimaConsulta.Grupo.Should().Be(GrupoDeSituacao.EmAberto);
+        UltimaConsulta.Status.Should().BeNull();
+        Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("false");
+        CampoDaBarra(tela, "Situação").QuerySelector("option[selected]")!.TextContent.Should().Be("Em aberto");
+    }
+
+    // Outro endereço antes de o acesso chegar: a tela continua carregando (não diz que o acesso acabou) e consulta uma vez,
+    // com o endereço mais recente.
+    [Fact]
+    public void Troca_de_url_antes_do_acesso_chegar_continua_carregando()
+    {
+        var acesso = new TaskCompletionSource<UsuarioAutenticado?>();
+        Despachante
+            .RespondeDepois<ObterMeuAcesso, UsuarioAutenticado?>(acesso.Task)
+            .Responde<ListarUsuarios, Resultado<IReadOnlyList<UsuarioResumo>>>(Resultado<IReadOnlyList<UsuarioResumo>>.Ok([Diana, Pedro]))
+            .Responde<ListarAtividades, Resultado<PaginaDeAtividades>>(Resultado<PaginaDeAtividades>.Ok(Pagina()));
+        var tela = Desenhar<Atividades>();
+
+        Navegacao.NavigateTo("/atividades?situacao=feita");
+
+        tela.Markup.Should().Contain("Carregando…").And.NotContain("Seu acesso foi encerrado");
+        acesso.SetResult(AtorDaDiretoria);
+        tela.WaitForAssertion(() => Consultas.Should().ContainSingle());
+        UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
+        tela.Markup.Should().NotContain("Seu acesso foi encerrado");
     }
 }

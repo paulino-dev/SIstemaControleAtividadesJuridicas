@@ -49,6 +49,7 @@ public static class DependencyInjection
         servicos.AddScoped<IAreaAtuacaoRepositorio, AreaAtuacaoRepositorio>();
         servicos.AddScoped<IClienteRepositorio, ClienteRepositorio>();
         servicos.AddScoped<IProcessoRepositorio, ProcessoRepositorio>();
+        servicos.AddScoped<IProcessoConsultaRepositorio, ProcessoConsultaRepositorio>();
         servicos.AddScoped<IDocumentoRepositorio, DocumentoRepositorio>();
         servicos.AddScoped<IAtividadeRepositorio, AtividadeRepositorio>();
         servicos.AddScoped<ISolicitacaoRepositorio, SolicitacaoRepositorio>();
