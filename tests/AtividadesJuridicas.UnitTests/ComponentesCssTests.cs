@@ -50,4 +50,34 @@ public class ComponentesCssTests
         medio.Should().BeGreaterThan(-1);
         fixaMedia.Should().BeGreaterThan(medio);
     }
+
+    private static string Tokens() =>
+        File.ReadAllText(Path.Combine(
+            GravacoesPorForaTests.RaizDoRepositorio(), "src", "AtividadesJuridicas.Web", "wwwroot", "css", "tokens.css"));
+
+    // As situações da atividade (2026-12-14): "Direcionada" passou a "Em andamento", e entraram Suspensa e Cancelada.
+    [Fact]
+    public void Etiquetas_de_suspensa_e_cancelada()
+    {
+        var css = Componentes();
+        css.Should()
+            .Contain(".aj-etiqueta--suspensa{background:var(--situacao-suspensa-fundo);color:var(--situacao-suspensa-texto)}")
+            .And.Contain(".aj-etiqueta--cancelada{background:var(--situacao-cancelada-fundo);color:var(--situacao-cancelada-texto)}")
+            .And.Contain(".aj-historico__ponto--suspensa{color:var(--situacao-suspensa-texto)}")
+            .And.Contain(".aj-historico__ponto--cancelada{color:var(--situacao-cancelada-texto)}")
+            .And.Contain(".aj-historico__ponto--andamento{color:var(--situacao-direcionada-texto)}")
+            .And.Contain(".aj-etiqueta--andamento{background:var(--situacao-direcionada-fundo);color:var(--situacao-direcionada-texto)}")
+            .And.NotContain("aj-etiqueta--direcionada")
+            .And.NotContain("aj-historico__ponto--direcionada");
+    }
+
+    [Fact]
+    public void Tokens_de_suspensa_e_cancelada()
+    {
+        Tokens().Should()
+            .Contain("--situacao-suspensa-fundo: #E5E9EC;")
+            .And.Contain("--situacao-suspensa-texto: #3D4F5C;")
+            .And.Contain("--situacao-cancelada-fundo: #ECE7E7;")
+            .And.Contain("--situacao-cancelada-texto: #6B4B4B;");
+    }
 }

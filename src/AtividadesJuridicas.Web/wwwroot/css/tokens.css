@@ -65,6 +65,10 @@
   --situacao-concluida-fundo: var(--verde);
   --situacao-reaberta-fundo: #FBE6DE;
   --situacao-reaberta-texto: #8A3517;
+  --situacao-suspensa-fundo: #E5E9EC;
+  --situacao-suspensa-texto: #3D4F5C;
+  --situacao-cancelada-fundo: #ECE7E7;
+  --situacao-cancelada-texto: #6B4B4B;
   --situacao-atrasada-fundo: var(--erro);
   --evento-reuniao-fundo: var(--selecao-fundo);
   --evento-reuniao-rotulo: var(--sucesso);
