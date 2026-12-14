@@ -26,10 +26,12 @@ public abstract class TesteComBanco(BancoFixture banco) : IAsyncLifetime
     {
         _conexao = banco.NovaConexao();
         var conexao = _conexao;
-        _raiz = new ServiceCollection()
+        var servicos = new ServiceCollection();
+        servicos
             .AddApplication()
-            .AddInfrastructure(_ => conexao, _ => PastaDeArquivos, criarPastaDeArquivos: true)
-            .BuildServiceProvider();
+            .AddInfrastructure(_ => conexao, _ => PastaDeArquivos, criarPastaDeArquivos: true);
+        ConfigurarServicos(servicos);
+        _raiz = servicos.BuildServiceProvider();
 
         await EmEscopoAsync(null, async sp =>
         {
@@ -49,6 +51,11 @@ public abstract class TesteComBanco(BancoFixture banco) : IAsyncLifetime
         {
             await banco.RemoverAsync(_conexao);
         }
+    }
+
+    /// <summary>Troca serviços antes de o provedor ser montado (um relógio parado, por exemplo).</summary>
+    protected virtual void ConfigurarServicos(IServiceCollection servicos)
+    {
     }
 
     /// <summary>Roda em um escopo novo, como o despachante faz, agindo como <paramref name="usuarioId"/>.</summary>

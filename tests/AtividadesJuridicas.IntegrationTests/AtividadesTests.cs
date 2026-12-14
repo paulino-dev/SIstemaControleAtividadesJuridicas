@@ -946,9 +946,4 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         DadosDe(alteracao).GetProperty("Complexidade").GetProperty("de").GetInt32().Should().Be(2);
         DadosDe(alteracao).GetProperty("Complexidade").GetProperty("para").GetInt32().Should().Be(3);
     }
-
-    private sealed class RelogioDeTeste(DateTime agora) : IRelogio
-    {
-        public DateTime AgoraUtc => agora;
-    }
 }
