@@ -170,13 +170,6 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
         return criada.Valor;
     }
 
-    private async Task<string> PainelAsync(Guid produtor, string nome) => WebUtility.HtmlDecode(
-        await TelaDeTeste.RenderizarAsync<PainelDeProdutividade>(_app, _admin, new()
-        {
-            [nameof(PainelDeProdutividade.ProdutorId)] = produtor,
-            [nameof(PainelDeProdutividade.ProdutorNome)] = nome,
-        }));
-
     private static List<string> Textos(string html, string padrao) =>
         [.. Regex.Matches(html, padrao).Select(m => m.Groups[1].Value)];
 
@@ -311,25 +304,138 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
         resposta.Headers.Location!.AbsolutePath.Should().Be("/conta/entrar");
     }
 
-    // ---- Painel ----
+    // ---- Tela do produtor ----
+
+    private string ChaveDoMesCorrente => RotulosDeProdutividade.Chave(RotulosDeProdutividade.MesDe(Hoje()));
+
+    /// <summary>Uma atividade concluída do Pedro com a conclusão acertada para o instante informado.</summary>
+    private async Task ConcluidaEmAsync(string titulo, DateTime concluidaEm)
+    {
+        var id = await ConcluidaAgoraAsync(titulo, 2);
+        await _app.EmEscopoAsync(null, async sp =>
+        {
+            var db = sp.GetRequiredService<AppDbContext>();
+            var atividade = await db.Atividades.SingleAsync(a => a.Id == id);
+            db.Entry(atividade).Property(a => a.ConcluidaEm).CurrentValue = concluidaEm;
+            return await db.SaveChangesAsync();
+        });
+    }
+
+    private Task<int> AcessosDeProdutividadeAsync() => _app.EmEscopoAsync(null, sp =>
+        sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking().CountAsync(a => a.TipoRecurso == "Produtividade"));
+
+    private async Task<string> TelaAsync(string endereco, HttpClient? cliente = null) =>
+        WebUtility.HtmlDecode(await (cliente ?? await _app.ClienteAutenticadoAsync()).GetStringAsync(endereco));
 
     [Fact]
-    public async Task Painel_abre_no_mes_corrente_com_os_totais_e_as_atividades_de_cada_complexidade()
+    public async Task Tela_do_produtor_mostra_o_cabecalho_e_o_painel()
+    {
+        var cliente = await _app.ClienteAutenticadoAsync();
+        var listagensAntes = await _app.EmEscopoAsync(null, sp => sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking()
+            .CountAsync(a => a.TipoRecurso == "Usuario" && a.Acao == AcaoDeAcesso.Listou));
+
+        var html = await TelaAsync($"/produtores/{_pedro}", cliente);
+
+        html.Should().Contain("<title>Pedro Produção</title>")
+            .And.Contain("<h1 class=\"aj-titulo\">Pedro Produção</h1>")
+            .And.Contain("<p class=\"aj-subtitulo\">Produção · sem OAB · Ativo</p>")
+            .And.MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>")
+            .And.Contain("<h2>Produtividade</h2>")
+            .And.MatchRegex("<div class=\"aj-painel__botoes aj-painel__botoes--centralizados\">\\s*<div class=\"aj-desktop-tablet\"><label class=\"aj-campo-filtro\"><span>Mês</span><select");
+        BlocoDeVisao.De(html, "aj-so-mobile").Should()
+            .Contain("<div class=\"aj-linha-filtros\"><label class=\"aj-campo-filtro\"><span>Mês</span><select");
+        html.Should().NotContain("style=").And.NotContain("aj-lado-a-lado").And.NotContain("Produtividade —");
+        (await _app.EmEscopoAsync(null, sp => sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking()
+            .CountAsync(a => a.TipoRecurso == "Usuario" && a.Acao == AcaoDeAcesso.Listou)))
+            .Should().Be(listagensAntes, "a tela do produtor não lista os usuários");
+    }
+
+    [Fact]
+    public async Task Tela_do_produtor_inativo_e_com_oab()
+    {
+        var producao = await _app.EmEscopoAsync(null, async sp =>
+            (await sp.GetRequiredService<AppDbContext>().Perfis.AsNoTracking()
+                .FirstAsync(p => p.Tipo == TipoPerfil.Producao && p.Ativo)).Id);
+        var iara = await _app.ExecutarAsync(_admin, new CriarUsuario("Iara Inativa", "iara@x.com", "senha-da-iara", producao, null));
+        (await _app.ExecutarAsync(_admin, new DefinirAtivoUsuario(iara.Valor, false))).Sucesso.Should().BeTrue();
+        var olga = await _app.ExecutarAsync(_admin, new CriarUsuario("Olga Oab", "olga@x.com", "senha-da-olga", producao, "AL 12345"));
+
+        (await TelaAsync($"/produtores/{iara.Valor}")).Should().Contain("<p class=\"aj-subtitulo\">Produção · sem OAB · Inativo</p>");
+        (await TelaAsync($"/produtores/{olga.Valor}")).Should().Contain("<p class=\"aj-subtitulo\">Produção · OAB AL 12345 · Ativo</p>");
+    }
+
+    [Theory]
+    [InlineData("novo")]
+    [InlineData("vazio")]
+    [InlineData("admin")]
+    [InlineData("portal")]
+    public async Task Quem_nao_e_produtor_ve_nao_encontrado_sem_registro(string quem)
+    {
+        var id = quem switch
+        {
+            "novo" => Guid.NewGuid(),
+            "vazio" => Guid.Empty,
+            "admin" => _admin,
+            _ => (await _app.CriarCarlaAsync()).UsuarioId,
+        };
+
+        var html = await TelaAsync($"/produtores/{id}");
+
+        html.Should().Contain("Produtor não encontrado.").And.Contain("<h1 class=\"aj-titulo\">Produtor</h1>")
+            .And.MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\">")
+            .And.NotContain("aj-blocos");
+        (await AcessosDeProdutividadeAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Producao_recebe_acesso_negado_sem_consultar()
+    {
+        var cliente = await _app.ClienteAutenticadoAsync(AplicacaoDeTeste.EmailDoPedro, AplicacaoDeTeste.SenhaDoPedro);
+
+        var html = await TelaAsync($"/produtores/{_pedro}", cliente);
+
+        html.Should().Contain("Acesso negado.").And.NotContain("aj-blocos").And.NotContain("<h1 class=\"aj-titulo\">Pedro Produção</h1>");
+        (await _app.EventosAsync(EventosDeSeguranca.AcessoNegado)).Should().BeEmpty();
+        (await AcessosDeProdutividadeAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Anonimo_na_tela_do_produtor_vai_ao_login()
+    {
+        var resposta = await _app.NovoCliente().GetAsync($"/produtores/{_pedro}");
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        resposta.Headers.Location!.AbsolutePath.Should().Be("/conta/entrar");
+    }
+
+    [Fact]
+    public async Task Abrir_a_tela_fica_no_registro_de_consultas()
+    {
+        await TelaAsync($"/produtores/{_pedro}");
+
+        // A pré-renderização e o circuito podem gravar dois: não se conta, só se confere que há.
+        var acessos = await _app.EmEscopoAsync(null, sp =>
+            sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking().ToListAsync());
+        acessos.Should().Contain(a => a.TipoRecurso == "Produtividade" && a.Acao == AcaoDeAcesso.Visualizou
+            && a.RecursoId == _pedro && a.UsuarioId == _admin);
+    }
+
+    [Fact]
+    public async Task Abre_no_mes_corrente_com_os_totais_e_as_atividades_de_cada_complexidade()
     {
         var peticao = await ConcluidaAgoraAsync("Petição simples", 1);
         await ConcluidaAgoraAsync("Parecer difícil", 3);
         await ConcluidaAgoraAsync("Recurso difícil", 3);
         var mesCorrente = RotulosDeProdutividade.Mes(RotulosDeProdutividade.MesDe(Hoje()));
 
-        var html = await PainelAsync(_pedro, "Pedro Produção");
+        var html = await TelaAsync($"/produtores/{_pedro}");
 
-        html.Should().Contain("Produtividade — Pedro Produção");
-        // Sem conclusão mais antiga, o seletor traz só o mês corrente, e ele está escolhido. O campo do desktop
-        // e o do tablet e do mobile são o mesmo controle: trazem as mesmas opções.
-        var desktop = BlocoDeVisao.De(html, "aj-so-desktop");
+        // Sem conclusão mais antiga, o seletor traz só o mês corrente, e ele está escolhido. O campo do desktop e do
+        // tablet e o do celular trazem as mesmas opções.
+        var desktop = BlocoDeVisao.De(html, "aj-desktop-tablet");
         Meses(desktop).Should().Equal(mesCorrente);
         Textos(desktop, @"<option[^>]*selected[^>]*>\s*([^<]*?)\s*</option>").Should().Equal(mesCorrente);
-        Meses(BlocoDeVisao.De(html, "aj-tablet-mobile")).Should().Equal(Meses(desktop));
+        Meses(BlocoDeVisao.De(html, "aj-so-mobile")).Should().Equal(Meses(desktop));
 
         // Totais, na ordem dos blocos: complexidade 1, 2, 3 e o total (em destaque).
         Textos(html, "<div class=\"aj-bloco[^\"]*\">\\s*<span class=\"aj-ajuda\">(Complexidade \\d|Total)</span>")
@@ -347,71 +453,74 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
             .And.BeLessThan(html.IndexOf("Recurso difícil", StringComparison.Ordinal));
         // Só o grupo vazio diz que está vazio.
         Regex.Matches(html, "Nenhuma atividade\\.").Count.Should().Be(1);
-        // "Abrir" (desktop) e a linha (tablet e mobile) levam à ficha, que volta ao painel do produtor.
-        var ficha = $"/atividades/{peticao}?de=produtores&produtor={_pedro}";
+        // "Abrir" (desktop) e a linha (tablet e mobile) levam à ficha, que volta à tela do produtor no mesmo mês.
+        var ficha = $"/atividades/{peticao}?de=produtores&produtor={_pedro}&mes={ChaveDoMesCorrente}";
         BlocoDeVisao.De(html, "aj-so-desktop").Should()
             .Contain($"<a href=\"{ficha}\" class=\"aj-botao aj-botao--fantasma aj-botao--seta\">Abrir<svg");
         BlocoDeVisao.De(html, "aj-tablet-mobile").Should()
             .Contain($"<a href=\"{ficha}\" class=\"aj-linha aj-linha--link\"><span class=\"aj-linha__texto\"><span class=\"aj-linha__titulo\">Petição simples</span>");
-        html.Should().Contain("Concluída em").And.NotContain("aj-linha--botao")
-            .And.NotContain("<button type=\"button\" class=\"aj-botao aj-botao--fantasma aj-botao--seta\"");
-        html.Should().NotContain("Tentar de novo").And.NotContain("Carregando");
+        html.Should().Contain("Concluída em").And.NotContain(">Tentar de novo</button>").And.NotContain("role=\"status\">Carregando");
     }
 
     [Fact]
-    public async Task Painel_de_quem_nunca_concluiu_mostra_zeros_e_so_o_mes_corrente()
+    public async Task Quem_nunca_concluiu_ve_zeros_e_so_o_mes_corrente()
     {
-        var html = await PainelAsync(_pedro, "Pedro Produção");
+        var html = await TelaAsync($"/produtores/{_pedro}");
 
         Textos(html, "<span class=\"aj-ajuda\">(?:Complexidade \\d|Total)</span>\\s*<b>(\\d+)</b>")
             .Should().Equal("0", "0", "0", "0");
         Regex.Matches(html, "Nenhuma atividade\\.").Count.Should().Be(3);
-        Meses(BlocoDeVisao.De(html, "aj-so-desktop")).Should().Equal(RotulosDeProdutividade.Mes(RotulosDeProdutividade.MesDe(Hoje())));
+        Meses(BlocoDeVisao.De(html, "aj-desktop-tablet")).Should().Equal(RotulosDeProdutividade.Mes(RotulosDeProdutividade.MesDe(Hoje())));
     }
 
     [Fact]
-    public async Task Painel_oferece_os_meses_desde_a_primeira_conclusao()
+    public async Task Oferece_os_meses_desde_a_primeira_conclusao_e_o_mes_do_endereco_escolhe()
     {
-        var antiga = await ConcluidaAgoraAsync("De três meses atrás", 2);
         var haTresMeses = DateTime.UtcNow.AddMonths(-3);
-        await _app.EmEscopoAsync(null, async sp =>
-        {
-            var db = sp.GetRequiredService<AppDbContext>();
-            var atividade = await db.Atividades.SingleAsync(a => a.Id == antiga);
-            db.Entry(atividade).Property(a => a.ConcluidaEm).CurrentValue = haTresMeses;
-            return await db.SaveChangesAsync();
-        });
-        var esperados = RotulosDeProdutividade.Lista(Hoje(), RotulosDeProdutividade.MesDe(_fuso, haTresMeses));
+        await ConcluidaEmAsync("De três meses atrás", haTresMeses);
+        var mesAntigo = RotulosDeProdutividade.MesDe(_fuso, haTresMeses);
+        var esperados = RotulosDeProdutividade.Lista(Hoje(), mesAntigo);
+        var selecionado = @"<option[^>]*selected[^>]*>\s*([^<]*?)\s*</option>";
 
-        var html = await PainelAsync(_pedro, "Pedro Produção");
+        var corrente = await TelaAsync($"/produtores/{_pedro}");
+        var doEndereco = await TelaAsync($"/produtores/{_pedro}?mes={RotulosDeProdutividade.Chave(mesAntigo)}");
 
         esperados.Count.Should().BeGreaterThan(1);
-        var desktop = BlocoDeVisao.De(html, "aj-so-desktop");
+        var desktop = BlocoDeVisao.De(corrente, "aj-desktop-tablet");
         Meses(desktop).Should().Equal(esperados.Select(RotulosDeProdutividade.Mes));
-        Meses(BlocoDeVisao.De(html, "aj-tablet-mobile")).Should().Equal(Meses(desktop));
-        // O painel abre no mês corrente, e a atividade antiga não é dele.
-        Textos(desktop, @"<option[^>]*selected[^>]*>\s*([^<]*?)\s*</option>")
-            .Should().Equal(RotulosDeProdutividade.Mes(esperados[0]));
-        html.Should().NotContain("De três meses atrás");
+        Meses(BlocoDeVisao.De(corrente, "aj-so-mobile")).Should().Equal(Meses(desktop));
+        // Sem mês no endereço, a tela abre no mês corrente, e a atividade antiga não é dele.
+        Textos(desktop, selecionado).Should().Equal(RotulosDeProdutividade.Mes(esperados[0]));
+        corrente.Should().NotContain("De três meses atrás");
+        // Com o mês no endereço, ele vem escolhido nos dois seletores, com a atividade dele e o link que o leva adiante.
+        Textos(BlocoDeVisao.De(doEndereco, "aj-desktop-tablet"), selecionado).Should().Equal(RotulosDeProdutividade.Mes(mesAntigo));
+        Textos(BlocoDeVisao.De(doEndereco, "aj-so-mobile"), selecionado).Should().Equal(RotulosDeProdutividade.Mes(mesAntigo));
+        doEndereco.Should().Contain("De três meses atrás").And.Contain($"&mes={RotulosDeProdutividade.Chave(mesAntigo)}\"");
+    }
+
+    [Theory]
+    [InlineData("lixo")]
+    [InlineData("2026-1")]
+    [InlineData("seguinte")]
+    public async Task Mes_estranho_ou_futuro_no_endereco_mostra_o_corrente(string mes)
+    {
+        await ConcluidaEmAsync("Do mês passado", DateTime.UtcNow.AddMonths(-1));
+        var valor = mes == "seguinte" ? RotulosDeProdutividade.Chave(RotulosDeProdutividade.MesDe(Hoje()).AddMonths(1)) : mes;
+
+        var html = await TelaAsync($"/produtores/{_pedro}?mes={valor}");
+
+        Textos(BlocoDeVisao.De(html, "aj-desktop-tablet"), @"<option[^>]*selected[^>]*>\s*([^<]*?)\s*</option>")
+            .Should().Equal(RotulosDeProdutividade.Mes(RotulosDeProdutividade.MesDe(Hoje())));
+        html.Should().NotContain("Do mês passado");
     }
 
     [Fact]
-    public async Task Abrir_o_painel_fica_no_registro_de_consultas()
+    public async Task Mes_antigo_sem_conclusao_mostra_zeros_e_estende_o_seletor()
     {
-        await PainelAsync(_pedro, "Pedro Produção");
+        var html = await TelaAsync($"/produtores/{_pedro}?mes=2000-01");
 
-        var acessos = await _app.EmEscopoAsync(null, sp =>
-            sp.GetRequiredService<AppDbContext>().RegistrosAcesso.AsNoTracking().ToListAsync());
-        acessos.Should().Contain(a => a.TipoRecurso == "Produtividade" && a.Acao == AcaoDeAcesso.Visualizou
-            && a.RecursoId == _pedro && a.UsuarioId == _admin);
-    }
-
-    [Fact]
-    public async Task Painel_de_quem_nao_e_produtor_mostra_o_erro_no_lugar_dos_numeros()
-    {
-        var html = await PainelAsync(_admin, "Diana Diretora");
-
-        html.Should().MatchRegex("(?s)<div class=\"aj-aviso aj-aviso--erro[^\"]*\"[^>]*>.*?Produtor não encontrado\\..*?Tentar de novo");
-        html.Should().NotContain("aj-blocos").And.NotContain("Complexidade 1").And.NotContain("Nenhuma atividade.");
+        Textos(html, "<span class=\"aj-ajuda\">(?:Complexidade \\d|Total)</span>\\s*<b>(\\d+)</b>")
+            .Should().Equal("0", "0", "0", "0");
+        Meses(BlocoDeVisao.De(html, "aj-desktop-tablet"))[^1].Should().Be("janeiro/2000");
     }
 }

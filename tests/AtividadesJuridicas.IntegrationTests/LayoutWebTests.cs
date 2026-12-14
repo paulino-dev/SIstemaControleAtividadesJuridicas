@@ -236,6 +236,21 @@ public class LayoutWebTests(BancoFixture banco) : IAsyncLifetime
             "o conteúdo abre com um bloco do design system, que dá a margem e o ritmo do quadro");
     }
 
+    [Fact]
+    public async Task Tela_do_produtor_abre_o_conteudo_com_um_bloco_do_design_system()
+    {
+        var pedro = await _app.CriarPedroAsync();
+        var admin = await _app.ClienteAutenticadoAsync();
+
+        var html = WebUtility.HtmlDecode(await admin.GetStringAsync($"/produtores/{pedro}"));
+
+        html.Should().Contain("<h1 class=\"aj-titulo\">Pedro Produção</h1>");
+        var primeiro = Regex.Match(html, "<main class=\"aj-app__conteudo\">(?:\\s|<!--.*?-->)*(<[a-z][^>]*>)",
+            RegexOptions.Singleline).Groups[1].Value;
+        primeiro.Should().MatchRegex("^<[a-z]+\\b[^>]*\\sclass=\"aj-",
+            "o conteúdo abre com um bloco do design system, que dá a margem e o ritmo do quadro");
+    }
+
     [Theory]
     [InlineData("Madonna", "M")]
     [InlineData("Maria Aparecida dos Santos Albuquerque Cavalcanti", "MC")]

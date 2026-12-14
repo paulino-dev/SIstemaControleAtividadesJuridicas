@@ -410,6 +410,7 @@ public class PortalDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
     [InlineData("/usuarios")]
     [InlineData("/usuarios/novo")]
     [InlineData("/produtores")]
+    [InlineData("/produtores/0199a3f2-7c1e-7000-8000-000000000001")]
     [InlineData("/perfis")]
     [InlineData("/auditoria")]
     public async Task Cliente_em_pagina_interna_ve_nao_encontrada_e_nenhum_dado(string endereco)

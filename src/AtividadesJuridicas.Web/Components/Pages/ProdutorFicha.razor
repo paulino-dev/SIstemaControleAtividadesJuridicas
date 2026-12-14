@@ -1,0 +1,143 @@
+@page "/produtores/{Id:guid}"
+@inject IDespachante Despachante
+@inject FusoDoEscritorio Fuso
+@inject NavigationManager Navegacao
+
+<PageTitle>@(_produtor?.ProdutorNome ?? "Produtor")</PageTitle>
+
+@if (_estado == EstadoDeCarga.Pronto && _produtor is { } produtor)
+{
+    <CabecalhoDeFicha Titulo="@produtor.ProdutorNome" Subtitulo="@Contexto(produtor)" Resumo="@Contexto(produtor)"
+                      TituloDaBarra="Produtor" VoltarPara="/produtores" Origem="Produtores" />
+
+    @* A chave é o produtor: outro produtor na mesma instância da página é outro painel. *@
+    <PainelDeProdutividade @key="Id" ProdutorId="Id" Produtividade="_produtividade" Mes="_mes" Carregando="_carregando"
+                           Erro="@_erroDoMes" TentarDeNovo="TentarDeNovoAsync" AoEscolherMes="EscolherMesAsync" />
+}
+else
+{
+    <CabecalhoDeDetalhe Titulo="Produtor" VoltarPara="/produtores" Origem="Produtores" />
+    <CargaDoFormulario Estado="_estado" Erro="@_erro" TextoNaoEncontrado="Produtor não encontrado." TentarDeNovo="TentarDeNovoAsync" />
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    /// <summary>O mês em exibição (<c>?mes=AAAA-MM</c>). Ausente, estranho ou futuro, vale o mês corrente.</summary>
+    [SupplyParameterFromQuery(Name = "mes")] public string? MesNoEndereco { get; set; }
+
+    private EstadoDeCarga _estado = EstadoDeCarga.Carregando;
+    private bool? _diretoria;
+    private int _geracao;
+    private (Guid Id, DateOnly Mes)? _carregado;
+    private DateOnly _mes;
+    private bool _carregando;
+    private string? _erro;
+    private string? _erroDoMes;
+
+    // O produtor da última consulta bem-sucedida (o cabeçalho) e os números do mês em exibição (o painel). Na troca de
+    // mês, o cabeçalho fica e os números saem até a resposta.
+    private ProdutividadeDoProdutor? _produtor;
+    private ProdutividadeDoProdutor? _produtividade;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var mes = RotulosDeProdutividade.MesDoEndereco(MesNoEndereco, Hoje());
+        if (_carregado == (Id, mes)) return;
+
+        await CarregarAsync(mes);
+    }
+
+    /// <summary>O dia de hoje no fuso do escritório.</summary>
+    private DateOnly Hoje() => DateOnly.FromDateTime(Fuso.ParaLocal(DateTime.UtcNow));
+
+    private async Task CarregarAsync(DateOnly mes)
+    {
+        // Uma resposta que chega depois de outra consulta mais nova é descartada.
+        var geracao = ++_geracao;
+        if (_produtor is not null && _produtor.ProdutorId != Id)
+        {
+            // Outro produtor na mesma instância da página: nada do anterior fica à vista enquanto o novo carrega.
+            _produtor = null;
+        }
+
+        _carregado = (Id, mes);
+        _mes = mes;
+        _carregando = true;
+        _produtividade = null;
+        _erroDoMes = null;
+        if (_produtor is null) _estado = EstadoDeCarga.Carregando;
+
+        try
+        {
+            // Quem não é da Diretoria nem chega a pedir a produtividade: abrir a tela não vira acesso negado na auditoria.
+            _diretoria ??= await Despachante.EnviarAsync(new ObterMeuAcesso()) is { EhDiretoria: true };
+            if (geracao != _geracao) return;
+            if (_diretoria != true)
+            {
+                Encerrar(EstadoDeCarga.AcessoNegado);
+                return;
+            }
+
+            var (deUtc, ateUtc) = RotulosDeProdutividade.Intervalo(Fuso, mes);
+            var resultado = await Despachante.EnviarAsync(new ObterProdutividadeDoProdutor(Id, deUtc, ateUtc));
+            if (geracao != _geracao) return;
+
+            if (resultado.Erro is TipoErro.AcessoNegado or TipoErro.NaoEncontrado)
+            {
+                // O acesso retirado no meio encerra a tela; o produtor que deixou de ser produtor também sai dela.
+                Encerrar(resultado.Erro == TipoErro.AcessoNegado ? EstadoDeCarga.AcessoNegado : EstadoDeCarga.NaoEncontrado);
+                return;
+            }
+
+            if (resultado.Valor is not { } produtividade)
+            {
+                var mensagem = resultado.Mensagem ?? "Não foi possível consultar a produtividade.";
+                // Sem o produtor ainda, a falha toma a tela; na troca de mês, só o painel, e o cabeçalho fica.
+                if (_produtor is null)
+                {
+                    _erro = mensagem;
+                    _estado = EstadoDeCarga.Falhou;
+                }
+                else
+                {
+                    _erroDoMes = mensagem;
+                }
+
+                return;
+            }
+
+            _produtor = produtividade;
+            _produtividade = produtividade;
+            _erro = null;
+            _estado = EstadoDeCarga.Pronto;
+        }
+        finally
+        {
+            if (geracao == _geracao) _carregando = false;
+        }
+    }
+
+    private void Encerrar(EstadoDeCarga estado)
+    {
+        _produtor = null;
+        _produtividade = null;
+        _estado = estado;
+    }
+
+    private Task TentarDeNovoAsync() => _carregando ? Task.CompletedTask : CarregarAsync(_mes);
+
+    private async Task EscolherMesAsync(DateOnly mes)
+    {
+        if (_carregando || mes == _mes) return;
+
+        // O endereço guarda o mês, sem um passo a mais no histórico. A página relê o endereço, mas o par já carregado
+        // fica marcado antes da navegação, para a mesma consulta não correr duas vezes.
+        _carregado = (Id, mes);
+        Navegacao.NavigateTo(RotulosDeProdutividade.EnderecoDoProdutor(Id, mes), replace: true);
+        await CarregarAsync(mes);
+    }
+
+    private static string Contexto(ProdutividadeDoProdutor produtor) =>
+        RotulosDeProdutividade.Contexto(produtor.PerfilNome, produtor.NumeroOab, produtor.Ativo);
+}
