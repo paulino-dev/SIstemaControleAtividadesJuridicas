@@ -69,6 +69,10 @@ ganhou a linha "Produtividade do produtor".
 - Um mês válido anterior à primeira conclusão do produtor é aceito, e mostra zeros. A lista de meses do seletor vai
   do corrente até o mais antigo entre a primeira conclusão e o mês do endereço, como o painel já faz hoje com o mês
   em exibição.
+- Emenda de 2026-12-14 (revisão final): o mês do endereço tem piso em janeiro de 2000, o mesmo ano mínimo dos
+  eventos. Antes dele vale o mês corrente, na tela do produtor e no `mes` que a ficha e as telas de ação levam
+  adiante (`RotulosDeProdutividade.TentarLerDoEndereco`). Sem o piso, `?mes=0001-01` derrubava a tela, e meses
+  muito antigos punham dezenas de milhares de opções no seletor.
 - Trocar o Mês no seletor navega para `/produtores/{id}?mes=AAAA-MM` com `replace: true`, para o histórico não
   guardar um passo por mês. A página relê o endereço e refaz a consulta.
 - Pelo `FocoNoTitulo`, a mesma página com outra consulta não refoca nem rola.

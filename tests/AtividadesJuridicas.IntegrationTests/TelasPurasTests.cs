@@ -837,6 +837,8 @@ public class OrigemDaAtividadeTests
         OrigemDaAtividade.Consulta("produtores", "lixo", "2026-10").Should().Be("?de=produtores");
         OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "<script>").Should().Be($"?de=produtores&produtor={Produtor}");
         OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "2026-1").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "0001-01").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "1999-12").Should().Be($"?de=produtores&produtor={Produtor}");
         OrigemDaAtividade.Consulta(null, Produtor.ToString(), "2026-10").Should().BeEmpty();
     }
 
@@ -858,6 +860,7 @@ public class OrigemDaAtividadeTests
             .Should().Be(($"/produtores/{Produtor}?mes=2026-10", "Produtor"));
         OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), null).Should().Be(($"/produtores/{Produtor}", "Produtor"));
         OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "lixo").Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "0001-01").Should().Be(($"/produtores/{Produtor}", "Produtor"));
         OrigemDaAtividade.Voltar("produtores", "lixo", "2026-10").Should().Be(("/produtores", "Produtores"));
         OrigemDaAtividade.Voltar("produtores", null, null).Should().Be(("/produtores", "Produtores"));
     }

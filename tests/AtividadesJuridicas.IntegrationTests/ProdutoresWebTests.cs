@@ -115,6 +115,8 @@ public class RotulosDeProdutividadeTests
     [InlineData("2026-13", 2026, 12)]
     [InlineData("2027-01", 2026, 12)]
     [InlineData("9999-12", 2026, 12)]
+    [InlineData("1999-12", 2026, 12)]
+    [InlineData("0001-01", 2026, 12)]
     public void Mes_do_endereco_aceita_mes_valido_ate_o_corrente(string? chave, int ano, int mes)
     {
         RotulosDeProdutividade.MesDoEndereco(chave, new DateOnly(2026, 12, 14)).Should().Be(new DateOnly(ano, mes, 1));
@@ -502,6 +504,8 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
     [InlineData("lixo")]
     [InlineData("2026-1")]
     [InlineData("seguinte")]
+    [InlineData("0001-01")]
+    [InlineData("1999-12")]
     public async Task Mes_estranho_ou_futuro_no_endereco_mostra_o_corrente(string mes)
     {
         await ConcluidaEmAsync("Do mês passado", DateTime.UtcNow.AddMonths(-1));

@@ -128,7 +128,7 @@ Item "Produtores" no grupo da Diretoria, depois de "Usuários".
 > **Emenda de 2026-12-14 (redesenho de Produtores):** o painel fica na tela própria do produtor, `/produtores/{id}`, abaixo do cabeçalho da página, que traz o nome, o perfil, a OAB e a situação.
 >
 > - O título do painel é só "Produtividade"; o nome está no cabeçalho da página.
-> - O Mês fica no cabeçalho do painel, ou acima do painel no celular, e vai no endereço (`?mes=AAAA-MM`). Mês ausente, inválido ou futuro abre o corrente. Trocar o mês atualiza o endereço sem passo novo no histórico.
+> - O Mês fica no cabeçalho do painel, ou acima do painel no celular, e vai no endereço (`?mes=AAAA-MM`). Mês ausente, inválido, anterior a janeiro de 2000 ou futuro abre o corrente. Trocar o mês atualiza o endereço sem passo novo no histórico.
 > - Não há botão Fechar nem seletor de produtor; o voltar da página leva à lista.
 > - "Abrir" leva à ficha da atividade com `de=produtores`, `produtor` e `mes`; o voltar da ficha e das telas de ação volta à tela do produtor no mesmo mês, com o texto "Produtor".
 

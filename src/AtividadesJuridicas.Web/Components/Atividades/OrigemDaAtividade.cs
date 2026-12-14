@@ -43,5 +43,5 @@ public static class OrigemDaAtividade
     }
 
     private static DateOnly? MesValido(string? mes) =>
-        mes is { Length: 7 } && RotulosDeProdutividade.TentarLer(mes, out var m) ? m : null;
+        RotulosDeProdutividade.TentarLerDoEndereco(mes, out var m) ? m : null;
 }
