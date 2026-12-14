@@ -42,6 +42,22 @@
     else if (_form is not null)
     {
         <form id="formulario-de-responsaveis" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
+            @if (_mensagem is not null)
+            {
+                @* A chave muda a cada recusa: o aviso se revela de novo, mesmo com a mesma frase. *@
+                @if (_conflito)
+                {
+                    <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">
+                        <ChildContent>@_mensagem</ChildContent>
+                        <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="RecarregarAsync">Recarregar</button></Acoes>
+                    </Aviso>
+                }
+                else
+                {
+                    <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
+                }
+            }
+
             <p class="aj-ajuda">@TextoDaAjuda</p>
 
             @if (_comCampoDeData)
@@ -142,6 +158,11 @@
     private string? _erroDaData;
     private string? _erroDoRevisor;
 
+    // A recusa do servidor no topo do quadro; no conflito, com o "Recarregar". A geração muda a cada recusa.
+    private string? _mensagem;
+    private bool _conflito;
+    private int _versaoDoErro;
+
     private bool _focarPrimeiro;
     private bool _focarBotao;
 
@@ -218,6 +239,8 @@
         _carregando = true;
         _erroDaCarga = null;
         _form = null;
+        _mensagem = null;
+        _conflito = false;
         _erroDosResponsaveis = _erroDaData = _erroDoRevisor = null;
 
         var atividade = await Despachante.EnviarAsync(new ObterAtividade(Atividade.Id));
@@ -301,6 +324,8 @@
         _form = null;
         _relida = null;
         _salvando = false;
+        _mensagem = null;
+        _conflito = false;
         _erroDosResponsaveis = _erroDaData = _erroDoRevisor = null;
         _focarBotao = focarBotao;
         await AoMudarEdicao.InvokeAsync(false);
@@ -346,33 +371,97 @@
     private void EscolherRevisor(ChangeEventArgs e) =>
         _form!.RevisorLivre = Guid.TryParse(e.Value as string, out var id) && id != Guid.Empty ? id : null;
 
-    private Task SalvarAsync()
+    // "Recarregar" do conflito: a releitura de abrir, com os mesmos desfechos; a marcação é descartada (outra pessoa
+    // mudou a atividade, e reaplicá-la por cima poderia desfazer essa mudança sem ninguém ver).
+    private Task RecarregarAsync()
     {
-        if (_salvando || _form is null || _relida is null) return Task.CompletedTask;
+        _focarAoCarregar = true;
+        return CarregarAsync();
+    }
 
+    private async Task SalvarAsync()
+    {
+        if (_salvando || _form is not { } form || _relida is not { } relida) return;
+
+        await AoLimparAvisos.InvokeAsync();
         _erroDosResponsaveis = _erroDaData = _erroDoRevisor = null;
-        var algumMarcado = _form.Linhas.Any(l => l.Marcado);
+        if (!Validar(form, relida)) return;
 
-        // As validações da Web, nesta ordem; a primeira que falha aparece no seu campo e nada vai ao servidor.
-        if (!algumMarcado && _relida.Status != StatusAtividade.Criada)
+        _salvando = true;
+        var fechou = false;
+        try
+        {
+            _mensagem = null;
+            _conflito = false;
+
+            // Exatamente as linhas marcadas; direcionamento em branco vai nulo, o preenchido vai aparado. O revisor vai
+            // nulo só com ninguém marcado e o seletor em "Selecione…"; a data, só quando o campo existe.
+            List<ResponsavelEntrada> marcados = [.. form.Linhas.Where(l => l.Marcado).Select(l => new ResponsavelEntrada(
+                l.UsuarioId, string.IsNullOrWhiteSpace(l.Direcionamento) ? null : l.Direcionamento.Trim()))];
+            var resultado = await Despachante.EnviarAsync(new DefinirResponsaveisDaAtividade(
+                relida.Id, marcados, DiretorUnico ?? form.RevisorLivre, relida.Versao,
+                _comCampoDeData ? form.DataEntrega : null));
+            const string texto = "Responsáveis salvos.";
+
+            if (resultado.Erro == TipoErro.AcessoNegado)
+            {
+                fechou = true;
+                await FecharAsync(focarBotao: false);
+                await OnAcessoEncerrado.InvokeAsync();
+                return;
+            }
+
+            if (resultado.Erro == TipoErro.NaoEncontrado)
+            {
+                fechou = true;
+                await FecharAsync(focarBotao: false);
+                await OnAtividadeNaoEncontrada.InvokeAsync();
+                return;
+            }
+
+            if (!resultado.Sucesso)
+            {
+                // Validação ou conflito: a mensagem do servidor no topo do quadro, e a marcação fica como está.
+                _mensagem = resultado.Mensagem;
+                _conflito = resultado.Erro == TipoErro.Conflito;
+                _versaoDoErro++;
+                return;
+            }
+
+            // Fecha antes de a ficha reler: a ficha destrava e relê com a trava dela; o foco vai ao aviso de sucesso.
+            fechou = true;
+            await FecharAsync(focarBotao: false);
+            await AoGravar.InvokeAsync(texto);
+        }
+        finally
+        {
+            if (!fechou) _salvando = false;
+        }
+    }
+
+    // As validações da Web, nesta ordem; a primeira que falha aparece no seu campo e nada vai ao servidor.
+    private bool Validar(Formulario form, AtividadeDetalhe relida)
+    {
+        var algumMarcado = form.Linhas.Any(l => l.Marcado);
+        if (!algumMarcado && relida.Status != StatusAtividade.Criada)
         {
             _erroDosResponsaveis = "A atividade precisa de ao menos um responsável.";
-            return Task.CompletedTask;
+            return false;
         }
 
-        if (algumMarcado && _comCampoDeData && _form.DataEntrega is null)
+        if (algumMarcado && _comCampoDeData && form.DataEntrega is null)
         {
             _erroDaData = "Informe a data de entrega.";
-            return Task.CompletedTask;
+            return false;
         }
 
-        if (algumMarcado && DiretorUnico is null && _form.RevisorLivre is null)
+        if (algumMarcado && DiretorUnico is null && form.RevisorLivre is null)
         {
             _erroDoRevisor = "Escolha o revisor.";
-            return Task.CompletedTask;
+            return false;
         }
 
-        return Task.CompletedTask;
+        return true;
     }
 
     private RenderFragment ListaDeResponsaveis(IReadOnlyList<ResponsavelDetalhe> responsaveis) => @<ul class="aj-responsaveis">

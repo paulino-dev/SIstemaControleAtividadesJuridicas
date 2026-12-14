@@ -492,4 +492,208 @@ public class ResponsaveisDaAtividadeInterativosTests : TelaInterativa
         quadro.Find("#erro-do-revisor").TextContent.Should().Be("Escolha o revisor.");
         Despachante.Recebidas.OfType<DefinirResponsaveisDaAtividade>().Should().BeEmpty();
     }
+
+    // ---- Salvar ----
+
+    private const string MensagemDeConflito = "A atividade foi alterada por outra pessoa. Recarregue e tente novamente.";
+
+    private static void Direcionar(IRenderedComponent<ResponsaveisDaAtividade> quadro, string nome, string texto) =>
+        quadro.FindAll("label.aj-rotulo--recuado").Single(l => l.TextContent.StartsWith($"Direcionamento de {nome}"))
+            .QuerySelector("textarea")!.Change(texto);
+
+    private static bool Marcado(IRenderedComponent<ResponsaveisDaAtividade> quadro, string nome) =>
+        Opcao(quadro, nome).QuerySelector("input")!.HasAttribute("checked");
+
+    private DefinirResponsaveisDaAtividade Enviada() => Despachante.Recebidas.OfType<DefinirResponsaveisDaAtividade>().Single();
+
+    [Fact]
+    public void Salvar_envia_os_marcados_aparados_o_revisor_a_versao_da_releitura_e_a_data()
+    {
+        // A ficha carregou a versão 7; a releitura ao abrir já está na 9 (uma parte concluída no meio-tempo).
+        var quadro = Abrir(Quadro(Criada(versao: 7, semEntrega: true), Criada(versao: 9, semEntrega: true)));
+        Marcar(quadro, "Beatriz Lins", true);
+        Marcar(quadro, "Camila Prado", true);
+        Direcionar(quadro, "Beatriz Lins", "  Redigir  ");
+        Direcionar(quadro, "Camila Prado", "   ");
+        quadro.Find("input[type=date]").Change("2026-11-03");
+        Revisor(quadro).Change(Marina.ToString());
+
+        Salvar(quadro);
+
+        var enviada = Enviada();
+        enviada.Id.Should().Be(Id);
+        enviada.Responsaveis.Should().Equal(new ResponsavelEntrada(Beatriz, "Redigir"), new ResponsavelEntrada(Camila, null));
+        enviada.RevisorId.Should().Be(Marina);
+        enviada.VersaoEsperada.Should().Be(9u);
+        enviada.DataEntrega.Should().Be(new DateOnly(2026, 11, 3));
+    }
+
+    [Fact]
+    public void Sem_campo_de_data_a_data_vai_nula()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+
+        Salvar(quadro);
+
+        Enviada().DataEntrega.Should().BeNull();
+        Enviada().Responsaveis.Select(r => r.UsuarioId).Should().Equal(Beatriz, Otavio, Ricardo);
+    }
+
+    [Fact]
+    public void Ninguem_marcado_em_criada_com_selecione_envia_revisor_nulo()
+    {
+        var quadro = Abrir(Quadro(Criada()));
+
+        Salvar(quadro);
+
+        Enviada().Responsaveis.Should().BeEmpty();
+        Enviada().RevisorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Revisor_travado_vai_como_revisor()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+        Marcar(quadro, "Helena Rocha", true);
+
+        Salvar(quadro);
+
+        Enviada().RevisorId.Should().Be(Helena);
+    }
+
+    [Fact]
+    public void Sucesso_fecha_e_chama_ao_gravar()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+
+        Salvar(quadro);
+
+        quadro.WaitForAssertion(() => _gravacoes.Should().Equal("Responsáveis salvos."));
+        _edicao.Should().Equal(true, false);
+        quadro.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+        // O foco vai ao aviso de sucesso da ficha, não ao botão.
+        SeletoresFocados.Should().NotContain(BotoesDeAbrir);
+    }
+
+    [Fact]
+    public void Clique_duplo_em_salvar_envia_uma_vez()
+    {
+        var resposta = new TaskCompletionSource<Resultado>();
+        var quadro = Abrir(Quadro(Atividade()));
+        Despachante.RespondeDepois<DefinirResponsaveisDaAtividade, Resultado>(resposta.Task);
+
+        Salvar(quadro);
+        Salvar(quadro);
+
+        Despachante.Recebidas.OfType<DefinirResponsaveisDaAtividade>().Should().ContainSingle();
+        quadro.FindAll("#formulario-de-responsaveis input, #formulario-de-responsaveis select, #formulario-de-responsaveis textarea, #formulario-de-responsaveis button")
+            .Should().OnlyContain(c => c.HasAttribute("disabled"));
+        resposta.SetResult(Resultado.Ok());
+        quadro.WaitForAssertion(() => _gravacoes.Should().ContainSingle());
+    }
+
+    [Fact]
+    public void Validacao_do_servidor_mostra_o_aviso_no_quadro_com_foco_e_mantem_a_marcacao()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+        Despachante.Responde<DefinirResponsaveisDaAtividade, Resultado>(
+            Resultado.Falha(TipoErro.Validacao, "O revisor precisa ser um usuário ativo da Diretoria."));
+        Marcar(quadro, "Camila Prado", true);
+
+        Salvar(quadro);
+
+        var aviso = quadro.Find(".aj-painel--responsaveis #formulario-de-responsaveis [role=alert]");
+        aviso.TextContent.Should().Be("O revisor precisa ser um usuário ativo da Diretoria.");
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(aviso);
+        Marcado(quadro, "Camila Prado").Should().BeTrue();
+        _edicao.Should().Equal(true);
+        _gravacoes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Segunda_recusa_com_a_mesma_mensagem_revela_de_novo()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+        Despachante.Responde<DefinirResponsaveisDaAtividade, Resultado>(
+            Resultado.Falha(TipoErro.Validacao, "O revisor precisa ser um usuário ativo da Diretoria."));
+
+        Salvar(quadro);
+        var antes = FocosDeElementoPedidos;
+        Salvar(quadro);
+
+        FocosDeElementoPedidos.Should().Be(antes + 1);
+    }
+
+    [Fact]
+    public void Conflito_mostra_recarregar_que_rele_descarta_a_marcacao_e_remonta()
+    {
+        var gravacoes = 0;
+        var quadro = Abrir(Quadro(Atividade(), Atividade(versao: 9)));
+        // Enquanto a edição estava aberta, outra pessoa pôs a Camila: a releitura do "Recarregar" já a traz.
+        Despachante
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(
+                Atividade(versao: 11, responsaveis: [.. TresResponsaveis, new(Camila, "Camila Prado", true, null, null)])))
+            .Responde<DefinirResponsaveisDaAtividade, Resultado>(_ => ++gravacoes == 1
+                ? Resultado.Falha(TipoErro.Conflito, MensagemDeConflito)
+                : Resultado.Ok());
+        Marcar(quadro, "Beatriz Lins", false);
+
+        Salvar(quadro);
+
+        var aviso = quadro.Find("#formulario-de-responsaveis .aj-aviso--erro");
+        aviso.TextContent.Should().Contain(MensagemDeConflito);
+        var focosAntes = SeletoresFocados.Count;
+        aviso.QuerySelectorAll("button").Single(b => b.TextContent == "Recarregar").Click();
+
+        quadro.WaitForAssertion(() => Despachante.Recebidas.OfType<ObterAtividade>().Should().HaveCount(2));
+        Despachante.Recebidas.OfType<ListarUsuarios>().Should().HaveCount(2);
+        quadro.FindAll("#formulario-de-responsaveis .aj-aviso").Should().BeEmpty();
+        Marcado(quadro, "Beatriz Lins").Should().BeTrue();
+        Marcado(quadro, "Camila Prado").Should().BeTrue();
+        SeletoresFocados.Should().HaveCount(focosAntes + 1);
+        UltimoSeletorFocado().Should().Be(PrimeiroControle);
+        _relidas.Should().HaveCount(2);
+
+        Salvar(quadro);
+
+        Despachante.Recebidas.OfType<DefinirResponsaveisDaAtividade>().Last().VersaoEsperada.Should().Be(11u);
+    }
+
+    [Fact]
+    public void Acesso_negado_ao_salvar_chama_o_encerramento()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+        Despachante.Responde<DefinirResponsaveisDaAtividade, Resultado>(Resultado.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+
+        Salvar(quadro);
+
+        quadro.WaitForAssertion(() => _avisos.Should().EndWith("acesso"));
+        _edicao.Should().Equal(true, false);
+        _gravacoes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Nao_encontrada_ao_salvar_fecha_e_chama_a_atividade_sumida()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+        Despachante.Responde<DefinirResponsaveisDaAtividade, Resultado>(
+            Resultado.Falha(TipoErro.NaoEncontrado, "Atividade não encontrada."));
+
+        Salvar(quadro);
+
+        quadro.WaitForAssertion(() => _avisos.Should().EndWith("sumiu"));
+        _edicao.Should().Equal(true, false);
+        quadro.FindAll("#formulario-de-responsaveis").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Enviar_limpa_os_avisos()
+    {
+        var quadro = Abrir(Quadro(Atividade()));
+        _avisos.Clear();
+
+        Salvar(quadro);
+
+        _avisos.Should().Equal("limpar");
+    }
 }
