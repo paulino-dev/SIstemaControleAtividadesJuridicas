@@ -386,6 +386,71 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
     }
 
     [Fact]
+    public async Task Suspender_recarregar_e_retomar_volta_a_situacao()
+    {
+        var id = await DirecionadaAsync();
+        var novaEntrega = new DateOnly(2090, 7, 1);
+
+        var suspensa = await ExecutarAsync(_davi, new SuspenderAtividade(id, "Cliente pediu para aguardar"));
+        suspensa.Sucesso.Should().BeTrue(suspensa.Mensagem);
+
+        // Outro escopo: a situação de volta sai do histórico relido do banco.
+        var detalhe = (await ExecutarAsync(_diana, new ObterAtividade(id))).Valor!;
+        detalhe.Status.Should().Be(StatusAtividade.Suspensa);
+        detalhe.SituacaoDeVolta.Should().Be(StatusAtividade.EmAndamento);
+        detalhe.Acoes.Retomar.Should().BeTrue();
+
+        var retomada = await ExecutarAsync(_diana, new RetomarAtividade(id, novaEntrega, null, detalhe.Versao));
+        retomada.Sucesso.Should().BeTrue(retomada.Mensagem);
+
+        var atividade = await AtividadeNoBancoAsync(id);
+        atividade.Status.Should().Be(StatusAtividade.EmAndamento);
+        atividade.DataEntrega.Should().Be(novaEntrega);
+        (await HistoricoNoBancoAsync(id)).Select(h => (h.StatusNovo, h.Motivo)).Should().Equal(
+            (StatusAtividade.Criada, (string?)null), (StatusAtividade.EmAndamento, null),
+            (StatusAtividade.Suspensa, "Cliente pediu para aguardar"), (StatusAtividade.EmAndamento, null));
+    }
+
+    [Fact]
+    public async Task Cadeia_suspensa_cancelada_reativada_com_banco()
+    {
+        var id = await DirecionadaAsync();
+
+        (await ExecutarAsync(_diana, new SuspenderAtividade(id, "Aguardando o cliente"))).Sucesso.Should().BeTrue();
+        (await ExecutarAsync(_diana, new CancelarAtividade(id, "O cliente desistiu"))).Sucesso.Should().BeTrue();
+        var cancelada = (await ExecutarAsync(_diana, new ObterAtividade(id))).Valor!;
+        cancelada.SituacaoDeVolta.Should().Be(StatusAtividade.EmAndamento);
+        var reativada = await ExecutarAsync(_diana, new ReativarAtividade(id, Entrega, "O cliente voltou", cancelada.Versao));
+        reativada.Sucesso.Should().BeTrue(reativada.Mensagem);
+
+        (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.EmAndamento);
+        (await HistoricoNoBancoAsync(id)).Select(h => h.StatusNovo).Should().Equal(
+            StatusAtividade.Criada, StatusAtividade.EmAndamento, StatusAtividade.Suspensa, StatusAtividade.Cancelada,
+            StatusAtividade.EmAndamento);
+    }
+
+    [Fact]
+    public async Task Suspender_e_concluir_a_ultima_parte_ao_mesmo_tempo()
+    {
+        var id = await DirecionadaAsync();
+        await ConcluirAsync(_paula, id);
+
+        // O escopo de Pedro carrega a atividade antes; a Diretoria suspende e grava noutro escopo; Pedro conclui por último.
+        var conclusao = await EmEscopoAsync(_pedro, async spPedro =>
+        {
+            (await spPedro.GetRequiredService<IAtividadeRepositorio>().ObterPorIdAsync(id, default)).Should().NotBeNull();
+
+            (await ExecutarAsync(_diana, new SuspenderAtividade(id, "Aguardando o cliente"))).Sucesso.Should().BeTrue();
+
+            return await spPedro.GetRequiredService<ExecutorDeRequisicoes>().ExecutarAsync(new ConcluirMinhaParte(id), default);
+        });
+
+        conclusao.Erro.Should().Be(TipoErro.Conflito);
+        (await AtividadeNoBancoAsync(id)).Status.Should().Be(StatusAtividade.Suspensa);
+        (await ResponsaveisNoBancoAsync(id)).Single(r => r.UsuarioId == _pedro).ConcluidoEm.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Banco_recusa_dois_responsaveis_vivos_iguais_na_mesma_atividade()
     {
         var id = await DirecionadaAsync();

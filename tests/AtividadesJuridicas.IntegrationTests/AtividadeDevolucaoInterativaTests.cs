@@ -17,9 +17,10 @@ public class AtividadeDevolucaoInterativaTests : TelaInterativa
     private static readonly Guid Otavio = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b005");
     private static readonly DateTime Concluida = new(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc);
 
-    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir.
-    private static readonly AcoesDaAtividade DaFeita = new(true, false, true, false, true, false, true);
-    private static readonly AcoesDaAtividade DaConcluida = new(true, false, false, false, false, true, true);
+    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir,
+    // Suspender, Retomar, Cancelar, Reativar.
+    private static readonly AcoesDaAtividade DaFeita = new(true, false, true, false, true, false, true, false, false, false, false);
+    private static readonly AcoesDaAtividade DaConcluida = new(true, false, false, false, false, true, true, false, false, false, false);
 
     private static AtividadeDetalhe Atividade(StatusAtividade status, AcoesDaAtividade acoes) => new(
         Id, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), status, false,

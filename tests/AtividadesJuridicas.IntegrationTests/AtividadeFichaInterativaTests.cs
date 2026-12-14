@@ -19,7 +19,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 {
     private static readonly Guid Id = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a7");
 
-    private static readonly AcoesDaAtividade SemAcoes = new(false, false, false, false, false, false, false);
+    private static readonly AcoesDaAtividade SemAcoes = new(false, false, false, false, false, false, false, false, false, false, false);
 
     /// <summary>A atividade do quadro: Feita, com uma responsável que concluiu e um pendente, versão 7.</summary>
     private static AtividadeDetalhe Detalhe(
@@ -264,7 +264,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
     private static AcoesDaAtividade Acoes(bool editar = false, bool responsaveis = false, bool trocarRevisor = false,
         bool concluir = false, bool aprovar = false, bool reabrir = false, bool excluir = false) =>
-        new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir);
+        new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir, false, false, false, false);
 
     private static void Clicar<T>(IRenderedComponent<T> tela, string seletor, string texto) where T : IComponent =>
         tela.FindAll(seletor).First(e => e.TextContent == texto).Click();
@@ -292,7 +292,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         bool editar, bool responsaveis, bool trocarRevisor, bool concluir, bool aprovar, bool reabrir, bool excluir,
         string faixa, bool divisor, string maisAcoes, string barraFixa)
     {
-        Combinar(Detalhe(acoes: new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir)));
+        Combinar(Detalhe(acoes: new(editar, responsaveis, trocarRevisor, concluir, aprovar, reabrir, excluir, false, false, false, false)));
 
         var ficha = FichaComBarra();
 

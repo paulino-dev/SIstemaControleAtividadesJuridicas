@@ -22,10 +22,11 @@ public class AtividadeResponsaveisInterativosTests : TelaInterativa
     private static readonly Guid Ricardo = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b006");
     private static readonly Guid Davi = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b007");
 
-    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir.
-    private static readonly AcoesDaAtividade Completa = new(true, true, true, false, false, false, true);
-    private static readonly AcoesDaAtividade SoRevisor = new(true, false, true, false, false, false, true);
-    private static readonly AcoesDaAtividade Nenhuma = new(true, false, false, false, false, false, true);
+    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir,
+    // Suspender, Retomar, Cancelar, Reativar.
+    private static readonly AcoesDaAtividade Completa = new(true, true, true, false, false, false, true, false, false, false, false);
+    private static readonly AcoesDaAtividade SoRevisor = new(true, false, true, false, false, false, true, false, false, false, false);
+    private static readonly AcoesDaAtividade Nenhuma = new(true, false, false, false, false, false, true, false, false, false, false);
 
     private static UsuarioResumo Usuario(Guid id, string nome, TipoPerfil tipo, bool ativo = true) =>
         new(id, nome, $"{id:N}@x.com", Guid.Empty, tipo == TipoPerfil.Diretoria ? "Diretoria" : "Produção", tipo, null, ativo, null);
