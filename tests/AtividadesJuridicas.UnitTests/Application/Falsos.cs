@@ -439,6 +439,32 @@ public sealed class AtividadeRepositorioFalso(
         return Task.FromResult(new ContagemDeAtividades(noEscopo.Count, noEscopo.Count(a => a.EstaAtrasada(hoje))));
     }
 
+    // Mesma regra da consulta real (sem ordem: quem ordena é o manipulador). A excluída já saiu de Itens.
+    public Task<IReadOnlyList<AtividadeNoCalendario>> ListarDoCalendarioAsync(FiltroDoCalendario filtro, CancellationToken ct)
+    {
+        string? Nome(Guid? id) => id is null ? null : usuarios.Itens.FirstOrDefault(u => u.Id == id)?.Nome;
+        var pessoas = filtro.PessoaIds;
+
+        return Task.FromResult<IReadOnlyList<AtividadeNoCalendario>>([.. Itens
+            .Where(a => a.DataEntrega >= filtro.De && a.DataEntrega < filtro.Ate)
+            .Where(a => filtro.IncluirEncerradasESuspensas || a.Status.EstaEmAberto())
+            .Where(a => filtro.AreaAtuacaoId is null || a.AreaAtuacaoId == filtro.AreaAtuacaoId)
+            .Where(a => !filtro.SemArea || a.AreaAtuacaoId is null)
+            .Where(a => filtro.SomenteResponsavel is null || a.EhResponsavel(filtro.SomenteResponsavel.Value))
+            .Where(a => pessoas is null
+                        || a.Responsaveis.Any(r => pessoas.Contains(r.UsuarioId))
+                        || (a.RevisorId is { } revisor && pessoas.Contains(revisor))
+                        || (filtro.SemResponsavel && a.Responsaveis.Count == 0))
+            .Select(a => new AtividadeNoCalendario(
+                a.Id, a.Titulo, a.Status, a.DataEntrega!.Value, a.EstaAtrasada(filtro.Hoje),
+                pessoas is not null && a.RevisorId is { } r && pessoas.Contains(r)
+                    && !a.Responsaveis.Any(x => pessoas.Contains(x.UsuarioId)),
+                clientes.Itens.FirstOrDefault(c => c.Id == a.ClienteId)?.Nome,
+                areas.Itens.FirstOrDefault(x => x.Id == a.AreaAtuacaoId)?.Nome,
+                [.. a.Responsaveis.Select(x => Nome(x.UsuarioId) ?? string.Empty).Order()],
+                Nome(a.RevisorId)))]);
+    }
+
     // Mesma regra da consulta real: concluída, no intervalo semiaberto, com o usuário entre os responsáveis.
     public Task<IReadOnlyList<AtividadeRealizada>> ListarRealizadasAsync(
         Guid responsavelId, DateTime deUtc, DateTime ateUtc, CancellationToken ct) =>

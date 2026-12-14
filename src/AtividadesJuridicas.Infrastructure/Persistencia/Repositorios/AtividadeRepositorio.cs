@@ -82,6 +82,9 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         return new ContagemDeAtividades(await noEscopo.CountAsync(ct), await SoAtrasadas(noEscopo, hoje).CountAsync(ct));
     }
 
+    public Task<IReadOnlyList<AtividadeNoCalendario>> ListarDoCalendarioAsync(FiltroDoCalendario filtro, CancellationToken ct) =>
+        throw new NotImplementedException();
+
     // A mesma regra na listagem e na contagem: o filtro "só atrasadas" e o contador de atrasadas contam igual.
     private static IQueryable<Atividade> DoResponsavel(IQueryable<Atividade> consulta, Guid responsavelId) =>
         consulta.Where(a => a.Responsaveis.Any(r => r.UsuarioId == responsavelId));

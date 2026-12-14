@@ -28,6 +28,23 @@ public sealed record PaginaDeAtividades(
 
 public sealed record ContagemDeAtividades(int Total, int Atrasadas);
 
+/// <summary>
+/// Uma atividade no dia da entrega, no calendário. <paramref name="SomenteRevisao"/>: entre as pessoas filtradas, ela
+/// só aparece como revisão (alguma é a revisora e nenhuma é responsável).
+/// </summary>
+public sealed record AtividadeNoCalendario(
+    Guid Id, string Titulo, StatusAtividade Status, DateOnly DataEntrega, bool Atrasada, bool SomenteRevisao,
+    string? ClienteNome, string? AreaNome, IReadOnlyList<string> Responsaveis, string? RevisorNome);
+
+/// <summary>
+/// O período <c>[De, Ate)</c> sobre a data de entrega. <paramref name="SomenteResponsavel"/> é o escopo de quem não é
+/// da Diretoria; <paramref name="PessoaIds"/> (nulo = todas) e <paramref name="SemResponsavel"/> são o filtro da
+/// Diretoria. Os dois lados nunca vêm juntos. <paramref name="Hoje"/>: para decidir o que está atrasado.
+/// </summary>
+public sealed record FiltroDoCalendario(
+    DateOnly De, DateOnly Ate, Guid? AreaAtuacaoId, bool SemArea, IReadOnlyCollection<Guid>? PessoaIds,
+    bool SemResponsavel, Guid? SomenteResponsavel, bool IncluirEncerradasESuspensas, DateOnly Hoje);
+
 /// <summary><paramref name="Direcionamento"/> só vem para a Diretoria e para o próprio responsável.</summary>
 public sealed record ResponsavelDetalhe(
     Guid UsuarioId, string Nome, bool DirecionamentoVisivel, string? Direcionamento, DateTime? ConcluidoEm);
@@ -139,6 +156,12 @@ public interface IAtividadeRepositorio
     /// e quantas delas estão atrasadas: em aberto, com entrega antes de <paramref name="hoje"/>. Nenhum outro filtro.
     /// </summary>
     Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct);
+
+    /// <summary>
+    /// As atividades vivas com entrega no período do filtro, sem ordem garantida (quem chama ordena). Sem a caixa de
+    /// encerradas, só as em aberto. Pessoas: responsável, revisora ou, com "sem responsável", a que não tem nenhum.
+    /// </summary>
+    Task<IReadOnlyList<AtividadeNoCalendario>> ListarDoCalendarioAsync(FiltroDoCalendario filtro, CancellationToken ct);
 
     void Adicionar(Atividade atividade);
 
