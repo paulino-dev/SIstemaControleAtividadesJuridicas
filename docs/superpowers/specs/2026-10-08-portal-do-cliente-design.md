@@ -209,6 +209,7 @@ O layout tem três navegações, e cada item fica assim nelas:
 
 - Menu lateral (desktop): o cliente tem o grupo "Portal" com os seis itens, "Solicitações" depois de Andamento. A Diretoria tem "Documentos comuns" no grupo "Cadastros", depois de Processos, e "Solicitações" depois de Atividades; a Produção não ganha nenhum dos dois itens.
 - Trilho (tablet): o cliente tem Início, Andamento, Solicitações, Meus documentos e Documentos comuns, mais "Mais". Minha senha fica no avatar do rodapé.
+- Minha senha continua no menu do cliente e no avatar do trilho, mas abre um modal sobre a tela atual, e não uma página (emenda de 2026-12-14, issue #15).
 - Barra inferior (mobile): o cliente tem Início, Andamento e "Documentos" (Meus documentos), mais "Mais". O restante, "Solicitações" inclusive, abre em "Mais", que mostra o menu completo.
 - No trilho e na barra inferior, a Diretoria chega a "Documentos comuns" e a "Solicitações" por "Mais".
 

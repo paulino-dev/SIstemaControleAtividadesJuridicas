@@ -62,6 +62,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Layout/Paginacao.razor",
         "Components/Layout/PainelDeFiltros.razor",
         "Components/Layout/RotuloDeCampo.razor",
+        "Components/Layout/TrocaDeSenha.razor",
         "Components/Pages/Agenda.razor",
         "Components/Pages/Andamento.razor",
         "Components/Pages/Areas.razor",

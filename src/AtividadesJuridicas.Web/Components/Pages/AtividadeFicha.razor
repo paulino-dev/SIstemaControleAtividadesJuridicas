@@ -106,7 +106,7 @@ else
                 @* A chave é a atividade: abrir outra ficha nesta mesma tela recria o quadro (e o pedido de abrir não passa
                    para ela). *@
                 <ResponsaveisDaAtividade @key="a.Id" Atividade="a" AbrirAoMostrar="_abrirResponsaveis"
-                                         Bloqueado="@(_ocupado || _confirmando != Confirmacao.Nenhuma || _mudando is not null)"
+                                         Bloqueado="@(_ocupado || _confirmando != Confirmacao.Nenhuma || _mudando is not null || _motivoAberto is not null)"
                                          AoMudarEdicao="MudarEdicaoDosResponsaveis" AoLimparAvisos="LimparAvisos"
                                          AoReler="AdotarRelida" AoNaoPermitirMais="AvisarQueNaoPermiteMais"
                                          AoGravar="ResponsaveisGravadosAsync" OnAcessoEncerrado="EncerrarAcesso"
@@ -132,17 +132,21 @@ else
         </div>
     </div>
 
-    @* Barra fixa do mobile: Devolver e a ação primária, nessa ordem (o quadro); sem ação primária, sem barra. *@
+    @* Barra fixa do mobile: Devolver e a ação primária, nessa ordem (o quadro); sem ação primária, sem barra. Os dois
+       abrem a confirmação ou um diálogo sobre a ficha. *@
     @if (TemAcaoPrincipal(a.Acoes))
     {
         <div class="aj-so-mobile">
-            <div class="aj-acoes aj-acoes--fixa">@BotaoDevolver(a.Acoes)@AcaoPrimaria(a.Acoes, "barra")</div>
+            <div class="aj-acoes aj-acoes--fixa">@BotaoDevolver(a.Acoes, "barra")@AcaoPrimaria(a.Acoes, "barra")</div>
         </div>
     }
 
     @* Suspender, retomar, cancelar e reativar abrem um diálogo sobre a ficha; fechado, ele não desenha nada. *@
     <MudancaDeSituacao Detalhe="a" Acao="_mudando" AoFechar="FecharMudancaAsync" AoConcluir="SituacaoMudadaAsync"
                        AoRecusar="MudancaRecusada" AoPerderOAcesso="EncerrarAcesso" />
+    @* Devolver e reabrir também: a ficha relê a atividade antes de abrir (PedirMotivoAsync). *@
+    <MotivoComResponsaveis Detalhe="a" Acao="_motivoAberto" AoFechar="FecharMotivoAsync" AoConcluir="MotivoGravadoAsync"
+                           AoRecusar="MotivoRecusado" AoPerderOAcesso="EncerrarAcesso" />
 }
 
 @code {
@@ -238,6 +242,7 @@ else
         _mensagem = null;
         _confirmando = Confirmacao.Nenhuma;
         _mudando = null;
+        _motivoAberto = null;
 
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
         if (_ator is not null) await RecarregarAsync();
@@ -292,6 +297,7 @@ else
         _editandoResponsaveis = false;
         _confirmando = Confirmacao.Nenhuma;
         _mudando = null;
+        _motivoAberto = null;
         _mensagem = null;
     }
 
@@ -356,14 +362,14 @@ else
         else if (acoes.AprovarOuDevolver)
         {<button type="button" class="aj-botao aj-botao--primario aj-botao--com-icone" id="@($"aprovar-{visao}")" disabled="@Travada" @onclick="PedirAprovacao"><Icone Nome="confirmar" />Aprovar</button>}
         else if (acoes.Reabrir)
-        {<a href="@Destino(Rota("reabrir"))" aria-disabled="@LinkDesabilitado" class="aj-botao aj-botao--secundario">Reabrir</a>}
+        {<button type="button" class="aj-botao aj-botao--secundario" id="@($"reabrir-{visao}")" disabled="@Travada" @onclick="PedirReaberturaAsync">Reabrir</button>}
         else if (acoes.Retomar)
         {<button type="button" class="aj-botao aj-botao--secundario" id="@($"retomar-{visao}")" disabled="@Travada" @onclick="PedirRetomada">Retomar</button>}
         else if (acoes.Reativar)
         {<button type="button" class="aj-botao aj-botao--secundario" id="@($"reativar-{visao}")" disabled="@Travada" @onclick="PedirReativacao">Reativar</button>}</text>;
 
-    private RenderFragment BotaoDevolver(AcoesDaAtividade acoes) => @<text>@if (acoes.AprovarOuDevolver)
-        {<a href="@Destino(Rota("devolver"))" aria-disabled="@LinkDesabilitado" class="aj-botao aj-botao--secundario aj-botao--com-icone"><Icone Nome="devolver" />Devolver</a>}</text>;
+    private RenderFragment BotaoDevolver(AcoesDaAtividade acoes, string visao) => @<text>@if (acoes.AprovarOuDevolver)
+        {<button type="button" class="aj-botao aj-botao--secundario aj-botao--com-icone" id="@($"devolver-{visao}")" disabled="@Travada" @onclick="PedirDevolucaoAsync"><Icone Nome="devolver" />Devolver</button>}</text>;
 
     /// <summary>
     /// A faixa do desktop e do tablet, na ordem do quadro: a ação primária, Devolver, o divisor (só no desktop, e só com
@@ -375,7 +381,7 @@ else
     private RenderFragment FaixaDeAcoes(AtividadeDetalhe a)
     {
         var acoes = a.Acoes;
-        return @<text>@AcaoPrimaria(acoes, "faixa")@BotaoDevolver(acoes)
+        return @<text>@AcaoPrimaria(acoes, "faixa")@BotaoDevolver(acoes, "faixa")
         @if (TemAcaoPrincipal(acoes) && TemAcaoDeCadastro(a))
         {<span class="aj-so-desktop"><span class="aj-painel__divisor" aria-hidden="true"></span></span>}
         @if (acoes.Editar)
@@ -517,6 +523,77 @@ else
         {
             _ocupado = false;
         }
+    }
+
+    // ---- Devolver e reabrir ----
+
+    // O diálogo de motivo aberto (nulo: fechado) e se o servidor recusou o envio dele: a ficha relê ao fechar.
+    private MotivoComResponsaveis.AcaoDeMotivo? _motivoAberto;
+    private bool _motivoRecusado;
+
+    // O botão que abre cada diálogo de motivo, nas duas visões; o módulo de foco leva o foco ao que está à vista.
+    private static string QuemAbriu(MotivoComResponsaveis.AcaoDeMotivo acao) => acao == MotivoComResponsaveis.AcaoDeMotivo.Reabrir
+        ? "#reabrir-faixa, #reabrir-barra"
+        : "#devolver-faixa, #devolver-barra";
+
+    private Task PedirDevolucaoAsync() => PedirMotivoAsync(MotivoComResponsaveis.AcaoDeMotivo.Devolver);
+
+    private Task PedirReaberturaAsync() => PedirMotivoAsync(MotivoComResponsaveis.AcaoDeMotivo.Reabrir);
+
+    /// <summary>
+    /// Abre o devolver ou o reabrir depois de reler a atividade, diferente dos diálogos de situação: as duas ações não
+    /// mandam versão, e as caixas precisam ser os responsáveis de agora (um acrescentado depois que a ficha carregou não
+    /// teria a parte reaberta, sem erro nenhum). Enquanto relê, a ficha fica travada (um segundo clique não relê de novo).
+    /// Se a ação não vale mais, a ficha avisa e não abre; se a releitura falhar, a ficha mostra o que o servidor disse.
+    /// </summary>
+    private async Task PedirMotivoAsync(MotivoComResponsaveis.AcaoDeMotivo acao)
+    {
+        if (Travada || _detalhe is null) return;
+
+        _recado = null;
+        _mensagem = null;
+        _confirmando = Confirmacao.Nenhuma;
+        if (!await RecarregarTravandoAsync() || _ator is null || _detalhe is null) return;
+
+        var permitida = acao == MotivoComResponsaveis.AcaoDeMotivo.Reabrir ? _detalhe.Acoes.Reabrir : _detalhe.Acoes.AprovarOuDevolver;
+        if (!permitida)
+        {
+            AvisarQueNaoPermiteMais();
+            return;
+        }
+
+        _motivoRecusado = false;
+        _motivoAberto = acao;
+    }
+
+    private void MotivoRecusado() => _motivoRecusado = true;
+
+    // Voltar, Esc, o botão de fechar ou o voltar do aparelho: o foco volta ao botão que abriu. Depois de uma recusa, a
+    // ficha relê a atividade (com os botões travados, e o foco só volta depois), como nos diálogos de situação.
+    private async Task FecharMotivoAsync()
+    {
+        if (_motivoAberto is not { } acao) return;
+
+        _motivoAberto = null;
+        if (_motivoRecusado)
+        {
+            _motivoRecusado = false;
+            await RecarregarTravandoAsync();
+        }
+
+        _focoDeVolta = QuemAbriu(acao);
+    }
+
+    // Gravou: o diálogo fecha, a ficha relê (com os botões travados) e o resultado aparece no topo (o aviso leva o foco
+    // a si). O endereço, com a origem, fica como está.
+    private async Task MotivoGravadoAsync(string resultado)
+    {
+        _motivoAberto = null;
+        _motivoRecusado = false;
+        _recado = null;
+        var atualizada = await RecarregarTravandoAsync();
+        if (_ator is null) return;
+        Avisar(atualizada ? resultado : $"{resultado.TrimEnd('.')}, mas não foi possível atualizar a ficha.", falhou: !atualizada);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

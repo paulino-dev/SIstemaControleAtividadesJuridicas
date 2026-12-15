@@ -54,9 +54,8 @@ public class LayoutWebTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/minha-senha")]
     [InlineData("/rota-que-nao-existe")]
-    public async Task Minha_senha_e_pagina_nao_encontrada_nao_acendem_nada(string rota)
+    public async Task Pagina_nao_encontrada_nao_acende_nada(string rota)
     {
         var admin = await _app.ClienteAutenticadoAsync();
 
@@ -222,7 +221,6 @@ public class LayoutWebTests(BancoFixture banco) : IAsyncLifetime
     [InlineData("/auditoria")]
     [InlineData("/produtores")]
     [InlineData("/documentos-comuns")]
-    [InlineData("/minha-senha")]
     [InlineData("/rota-que-nao-existe")]
     public async Task Toda_tela_da_equipe_abre_o_conteudo_com_um_bloco_do_design_system(string rota)
     {

@@ -865,3 +865,42 @@ public class OrigemDaAtividadeTests
         OrigemDaAtividade.Voltar("produtores", null, null).Should().Be(("/produtores", "Produtores"));
     }
 }
+
+/// <summary>
+/// O pedido de abrir Minha senha pelo endereço (<c>/?abrir=minha-senha</c>): o favorito antigo de <c>/minha-senha</c>
+/// leva ao Início com o pedido, e o layout abre o diálogo e tira o pedido do endereço.
+/// </summary>
+public class AberturaDaMinhaSenhaTests
+{
+    [Theory]
+    [InlineData("?abrir=minha-senha")]
+    [InlineData("?x=1&abrir=minha-senha")]
+    public void Pede_so_no_inicio_com_o_valor_exato(string caminho) =>
+        AberturaDaMinhaSenha.Pede(caminho).Should().BeTrue();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?abrir=Minha-Senha")]
+    [InlineData("?abrir=outra")]
+    [InlineData("atividades?abrir=minha-senha")]
+    [InlineData("minha-senha")]
+    [InlineData("?abrir=")]
+    [InlineData("#abrir=minha-senha")]
+    public void Outro_valor_ou_outra_tela_nao_pede(string caminho) =>
+        AberturaDaMinhaSenha.Pede(caminho).Should().BeFalse();
+
+    [Theory]
+    [InlineData("?abrir=minha-senha", "")]
+    [InlineData("?x=1&abrir=minha-senha&y=2", "?x=1&y=2")]
+    [InlineData("?abrir=minha-senha&busca=a%20b", "?busca=a%20b")]
+    public void Sem_o_pedido_tira_so_o_parametro_abrir(string caminho, string esperado) =>
+        AberturaDaMinhaSenha.SemOPedido(caminho).Should().Be(esperado);
+
+    [Fact]
+    public void O_endereco_do_pedido_e_um_caminho_local()
+    {
+        AberturaDaMinhaSenha.Endereco.Should().Be("/?abrir=minha-senha");
+        UrlLocal.Normalizar(AberturaDaMinhaSenha.Endereco).Should().Be(AberturaDaMinhaSenha.Endereco);
+        UrlLocal.Normalizar("/minha-senha").Should().Be("/minha-senha");
+    }
+}

@@ -422,6 +422,10 @@ deles.
 > - **Sem aviso de ação que não vale mais.** O aviso "Esta atividade não permite mais essa ação." saiu, porque a ficha
 >   só mostra o botão da ação que a atividade permite. Se a atividade mudou nesse meio-tempo, a recusa do servidor
 >   aparece no diálogo.
+>   Devolver e reabrir (#15), como a edição de responsáveis (#10), mantêm a releitura ao abrir e esse aviso, de
+>   propósito: as duas ações não mandam versão, e `ReabrirPartes` ignora em silêncio um responsável acrescentado depois
+>   da carga. A ficha passa a ter os dois modos: os diálogos de situação abrem com o `_detalhe`, e os de responsáveis
+>   com releitura (emenda de 2026-12-14, issue #15).
 >
 > O texto abaixo é o da primeira versão. Onde ele fala em tela, cabeçalho de detalhe, barras de ação ou rota, vale o
 > desvio acima.
@@ -441,7 +445,7 @@ deles.
     de edição.
   - Botões: "Retomar" e "Reativar". Recados: "Atividade retomada." e "Atividade reativada.".
 - Se a atividade já não permite a ação, aparece o aviso de hoje: "Esta atividade não permite mais essa ação."
-- Os parâmetros de volta `?de=` e `?produtor=` seguem o padrão das telas de devolver e reabrir.
+- Os parâmetros de volta `?de=` e `?produtor=` seguem o padrão das telas de devolver e reabrir. Essas telas viraram modal: o padrão é o dos endereços antigos, que levam a origem à ficha (emenda de 2026-12-14, issue #15).
 - Quem implementa decide se generaliza `MotivoComResponsaveis` ou cria um componente irmão. O comportamento acima é o
   que vale.
 

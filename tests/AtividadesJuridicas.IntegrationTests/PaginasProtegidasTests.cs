@@ -99,13 +99,14 @@ public partial class PaginasProtegidasTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Qualquer_usuario_autenticado_abre_a_troca_de_senha()
+    public async Task Qualquer_usuario_autenticado_em_minha_senha_vai_ao_inicio_com_o_pedido()
     {
         var cliente = await ClienteAutenticadoAsync("pedro@x.com", "senha-do-pedro");
 
-        var html = await cliente.GetStringAsync("/minha-senha");
+        var resposta = await cliente.GetAsync("/minha-senha");
 
-        html.Should().Contain("Senha atual");
+        resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        resposta.Headers.Location!.OriginalString.Should().EndWith("/?abrir=minha-senha");
     }
 
     [Fact]

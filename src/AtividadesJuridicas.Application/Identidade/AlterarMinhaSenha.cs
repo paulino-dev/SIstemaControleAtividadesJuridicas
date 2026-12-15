@@ -3,7 +3,11 @@ using AtividadesJuridicas.Application.Comum;
 
 namespace AtividadesJuridicas.Application.Identidade;
 
-public sealed record AlterarMinhaSenha(string SenhaAtual, string NovaSenha) : IRequisicao<Resultado>, IRequisicaoAbertaAoCliente;
+public sealed record AlterarMinhaSenha(string SenhaAtual, string NovaSenha) : IRequisicao<Resultado>, IRequisicaoAbertaAoCliente
+{
+    /// <summary>A recusa da senha atual: a tela de troca a reconhece para esvaziar só esse campo e levar o foco a ele.</summary>
+    public const string SenhaAtualNaoConfere = "A senha atual não confere.";
+}
 
 public sealed class AlterarMinhaSenhaManipulador(
     IContextoDeAcesso contexto,
@@ -22,7 +26,7 @@ public sealed class AlterarMinhaSenhaManipulador(
             return Resultado.Falha(TipoErro.AcessoNegado, "Acesso negado.");
 
         if (!hasher.Verificar(requisicao.SenhaAtual ?? string.Empty, usuario.SenhaHash))
-            return Resultado.Falha(TipoErro.Validacao, "A senha atual não confere.");
+            return Resultado.Falha(TipoErro.Validacao, AlterarMinhaSenha.SenhaAtualNaoConfere);
 
         if (PoliticaDeSenha.Validar(requisicao.NovaSenha) is { } erro)
             return Resultado.Falha(TipoErro.Validacao, erro);

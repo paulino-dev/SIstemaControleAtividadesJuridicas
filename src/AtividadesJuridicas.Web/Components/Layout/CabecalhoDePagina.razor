@@ -24,7 +24,7 @@ else
                         <span class="aj-subtitulo">@subtituloMobile@ParteDoAlerta</span>
                     }
                 </div>
-                @(AcaoDoMobile)<a href="/minha-senha" class="aj-avatar" aria-label="Minha conta">@Contexto?.Iniciais</a>
+                @(AcaoDoMobile)<a href="/minha-senha" class="aj-avatar" aria-label="Minha conta" aria-haspopup="dialog" @onclick="AbrirMinhaSenhaAsync" @onclick:preventDefault="@(Contexto is not null)">@Contexto?.Iniciais</a>
             </div>
             @LinhaDoMobile
         </header>
@@ -159,4 +159,7 @@ else
     };
 
     private Task ExibirMenuAsync() => Contexto is { } contexto ? contexto.AlternarMenu.InvokeAsync() : Task.CompletedTask;
+
+    // O avatar abre Minha senha em diálogo, pelo layout; sem o layout, o link segue para o endereço antigo.
+    private Task AbrirMinhaSenhaAsync() => Contexto is { } contexto ? contexto.AbrirMinhaSenha.InvokeAsync() : Task.CompletedTask;
 }

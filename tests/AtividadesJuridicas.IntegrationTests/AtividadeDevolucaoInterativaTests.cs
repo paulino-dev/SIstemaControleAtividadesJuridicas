@@ -1,252 +1,358 @@
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
-using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Domain.Atividades;
+using AtividadesJuridicas.Web.Components.Atividades;
+using AtividadesJuridicas.Web.Components.Layout;
 using AtividadesJuridicas.Web.Components.Pages;
-using AtividadesJuridicas.Web.Infra;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using static AtividadesJuridicas.Web.Components.Atividades.MotivoComResponsaveis;
 
 namespace AtividadesJuridicas.IntegrationTests;
 
+/// <summary>
+/// Devolver e reabrir pelo diálogo que abre sobre a ficha (princípio 1 de docs/principios-da-aplicacao.md): o motivo e
+/// os responsáveis que voltam a ter a parte pendente. Aqui o componente é desenhado sozinho, com a atividade que a ficha
+/// lhe passa; a abertura pela ficha (com a releitura) fica em <see cref="AtividadeFichaInterativaTests"/>. Os endereços
+/// antigos (<c>/devolver</c> e <c>/reabrir</c>) só levam à ficha.
+/// </summary>
 public class AtividadeDevolucaoInterativaTests : TelaInterativa
 {
     private static readonly Guid Id = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a2");
     private static readonly Guid Beatriz = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b001");
     private static readonly Guid Otavio = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b005");
+    private static readonly Guid Helena = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b006");
+    private static readonly Guid Produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
     private static readonly DateTime Concluida = new(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc);
 
     // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir,
     // Suspender, Retomar, Cancelar, Reativar.
     private static readonly AcoesDaAtividade DaFeita = new(true, false, true, false, true, false, true, false, false, false, false);
-    private static readonly AcoesDaAtividade DaConcluida = new(true, false, false, false, false, true, true, false, false, false, false);
 
-    private static AtividadeDetalhe Atividade(StatusAtividade status, AcoesDaAtividade acoes) => new(
-        Id, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), status, false,
-        status == StatusAtividade.Concluida ? Concluida : null, null, null, null, null, null, null,
+    private static AtividadeDetalhe Atividade(params (Guid Id, string Nome)[] responsaveis) => new(
+        Id, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), StatusAtividade.Feita, false,
+        null, null, null, null, null, null, null,
         TipoAutor.Usuario, "Diana Diretora", AtorDaDiretoria.Id, "Diana Diretora",
-        [
-            new ResponsavelDetalhe(Beatriz, "Beatriz Lins", true, null, Concluida),
-            new ResponsavelDetalhe(Otavio, "Otávio Brandão", true, null, Concluida),
-        ],
-        [], acoes, 7u, 2);
+        [.. responsaveis.Select(r => new ResponsavelDetalhe(r.Id, r.Nome, true, null, Concluida))],
+        [], DaFeita, 7u, 2);
 
-    private IRenderedComponent<AtividadeDevolver> Devolver(AcoesDaAtividade? acoes = null)
+    private static readonly AtividadeDetalhe ComDois = Atividade((Beatriz, "Beatriz Lins"), (Otavio, "Otávio Brandão"));
+
+    private int _fechou;
+    private string? _concluiu;
+    private int _recusou;
+    private int _perdeuOAcesso;
+
+    private IRenderedComponent<MotivoComResponsaveis> Motivo(AcaoDeMotivo? acao, AtividadeDetalhe? detalhe = null)
     {
         Despachante
-            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
-            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(
-                Resultado<AtividadeDetalhe>.Ok(Atividade(StatusAtividade.Feita, acoes ?? DaFeita)))
-            .Responde<DevolverAtividade, Resultado>(Resultado.Ok());
-        return Desenhar<AtividadeDevolver>(p => p.Add(t => t.Id, Id));
-    }
-
-    private static void Escrever<T>(IRenderedComponent<T> tela, string motivo) where T : IComponent =>
-        tela.Find("textarea.aj-campo").Change(motivo);
-
-    private static void Marcar<T>(IRenderedComponent<T> tela, string nome, bool marcado) where T : IComponent =>
-        tela.FindAll("fieldset.aj-conjunto label.aj-opcao").Single(l => l.TextContent == nome).QuerySelector("input")!.Change(marcado);
-
-    private string Destino => Services.GetRequiredService<NavigationManager>().Uri;
-
-    [Fact]
-    public void Abre_com_o_titulo_da_atividade_e_todos_os_responsaveis_marcados()
-    {
-        var tela = Devolver();
-
-        tela.Find("h1.aj-titulo").TextContent.Should().Be("Devolver para correção");
-        tela.FindAll("fieldset.aj-conjunto label.aj-opcao").Select(l => l.TextContent).Should().Equal("Beatriz Lins", "Otávio Brandão");
-        tela.FindAll("fieldset.aj-conjunto input").Should().HaveCount(2).And.OnlyContain(c => c.HasAttribute("checked"));
-    }
-
-    [Fact]
-    public void Sem_motivo_mostra_o_erro_no_campo_e_nao_envia()
-    {
-        var tela = Devolver();
-        Escrever(tela, "   ");
-
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.Markup.Should().Contain("Informe o motivo.").And.Contain("aj-rotulo aj-rotulo--erro")
-            .And.NotContain("Marque ao menos um responsável.");
-        Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Sem_responsavel_marcado_mostra_o_erro_no_conjunto_e_nao_envia()
-    {
-        var tela = Devolver();
-        Escrever(tela, "Rever a cláusula de quitação.");
-        Marcar(tela, "Beatriz Lins", false);
-        Marcar(tela, "Otávio Brandão", false);
-
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.Find("fieldset.aj-conjunto .aj-campo-erro").TextContent.Should().Be("Marque ao menos um responsável.");
-        tela.Find("fieldset.aj-conjunto legend").ClassName.Should().Be("aj-rotulo aj-rotulo--erro");
-        tela.Markup.Should().NotContain("Informe o motivo.");
-        Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Desmarcar_um_envia_so_o_outro_com_o_motivo_aparado_e_volta_a_ficha_com_o_recado()
-    {
-        var tela = Devolver();
-        Escrever(tela, "  A cláusula de quitação precisa citar o período do contrato.  ");
-        Marcar(tela, "Otávio Brandão", false);
-
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
-        var enviado = Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle().Subject;
-        enviado.Id.Should().Be(Id);
-        enviado.Motivo.Should().Be("A cláusula de quitação precisa citar o período do contrato.");
-        enviado.Responsaveis.Should().Equal(Beatriz);
-        Despachante.Recebidas.OfType<ReabrirAtividade>().Should().BeEmpty();
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade devolvida para correção.");
-    }
-
-    [Fact]
-    public void Reabrir_e_a_mesma_tela_e_envia_a_reabertura_com_o_recado()
-    {
-        Despachante
-            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
-            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(
-                Resultado<AtividadeDetalhe>.Ok(Atividade(StatusAtividade.Concluida, DaConcluida)))
+            .Responde<DevolverAtividade, Resultado>(Resultado.Ok())
             .Responde<ReabrirAtividade, Resultado>(Resultado.Ok());
-        var tela = Desenhar<AtividadeReabrir>(p => p.Add(t => t.Id, Id));
+        return Desenhar<MotivoComResponsaveis>(p => p
+            .Add(m => m.Detalhe, detalhe ?? ComDois)
+            .Add(m => m.Acao, acao)
+            .Add(m => m.AoFechar, EventCallback.Factory.Create(this, () => _fechou++))
+            .Add(m => m.AoConcluir, EventCallback.Factory.Create<string>(this, texto => _concluiu = texto))
+            .Add(m => m.AoRecusar, EventCallback.Factory.Create(this, () => _recusou++))
+            .Add(m => m.AoPerderOAcesso, EventCallback.Factory.Create(this, () => _perdeuOAcesso++)));
+    }
 
-        tela.Find("h1.aj-titulo").TextContent.Should().Be("Reabrir atividade");
-        tela.FindAll("button[type=submit]").Should().HaveCount(3).And.OnlyContain(b => b.TextContent == "Reabrir");
-        Escrever(tela, "O cliente pediu uma nova versão.");
-        tela.Find("form#formulario-do-motivo").Submit();
+    private static void Escrever(IRenderedComponent<MotivoComResponsaveis> tela, string motivo) =>
+        tela.Find("dialog textarea.aj-campo").Change(motivo);
 
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
-        var enviado = Despachante.Recebidas.OfType<ReabrirAtividade>().Should().ContainSingle().Subject;
-        enviado.Motivo.Should().Be("O cliente pediu uma nova versão.");
-        enviado.Responsaveis.Should().Equal(Beatriz, Otavio);
-        Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade reaberta.");
+    private static void Marcar(IRenderedComponent<MotivoComResponsaveis> tela, string nome, bool marcado) =>
+        Caixa(tela, nome).Change(marcado);
+
+    private static AngleSharp.Dom.IElement Caixa(IRenderedComponent<MotivoComResponsaveis> tela, string nome) =>
+        tela.FindAll("dialog fieldset.aj-conjunto label.aj-opcao").Single(l => l.TextContent == nome).QuerySelector("input")!;
+
+    private static void Enviar(IRenderedComponent<MotivoComResponsaveis> tela) => tela.Find("form#formulario-do-motivo").Submit();
+
+    private static List<string> Rodape(IRenderedComponent<MotivoComResponsaveis> tela) =>
+        [.. tela.FindAll("dialog .aj-dialogo__rodape button").Select(b => b.TextContent.Trim())];
+
+    [Fact]
+    public void Fechado_nao_desenha_o_dialogo()
+    {
+        var tela = Motivo(null);
+
+        tela.FindAll("dialog").Should().BeEmpty();
     }
 
     [Fact]
-    public void Sem_a_permissao_avisa_e_nao_mostra_o_formulario()
+    public void Devolver_abre_com_titulo_ajuda_e_todos_marcados()
     {
-        // Devolver uma atividade que só permite reabrir.
-        var tela = Devolver(DaConcluida);
+        var tela = Motivo(AcaoDeMotivo.Devolver);
 
-        tela.Markup.Should().Contain("Esta atividade não permite mais essa ação.");
-        tela.FindAll("form#formulario-do-motivo").Should().BeEmpty();
-        tela.FindAll("button[type=submit]").Should().BeEmpty();
+        var dialogo = tela.Find("dialog#devolver");
+        tela.Find("#devolver-titulo").TextContent.Should().Be("Devolver para correção");
+        dialogo.GetAttribute("aria-describedby").Should().Be("devolver-ajuda");
+        var corpo = tela.Find("dialog .aj-dialogo__corpo").Children;
+        corpo.Select(c => c.TagName.ToLowerInvariant()).Should().Equal("span", "form");
+        corpo[0].ClassName.Should().Be("aj-ajuda");
+        corpo[0].Id.Should().Be("devolver-ajuda");
+        corpo[0].TextContent.Should().Be("Minuta de acordo trabalhista");
+        tela.Find("dialog legend").TextContent.Should().Be("Responsáveis que voltam a ter a parte pendente");
+        tela.FindAll("dialog fieldset.aj-conjunto label.aj-opcao").Select(l => l.TextContent).Should().Equal("Beatriz Lins", "Otávio Brandão");
+        tela.FindAll("dialog fieldset.aj-conjunto input").Should().HaveCount(2).And.OnlyContain(c => c.HasAttribute("checked"));
+        tela.Find("dialog textarea").GetAttribute("value").Should().BeNullOrEmpty();
+        Rodape(tela).Should().Equal("Voltar", "Devolver");
+        tela.Find("dialog button[type=submit]").GetAttribute("form").Should().Be("formulario-do-motivo");
+        tela.Find("dialog button[type=submit] svg").Should().NotBeNull("o envio leva o ícone de devolver");
     }
 
     [Fact]
-    public void Falha_ao_devolver_mostra_o_aviso_e_mantem_o_que_foi_digitado()
+    public void Reabrir_abre_com_o_titulo_e_o_botao_de_reabrir()
     {
-        var tela = Devolver();
-        Despachante.Responde<DevolverAtividade, Resultado>(
-            Resultado.Falha(TipoErro.Validacao, "Somente o revisor da atividade pode aprová-la ou devolvê-la."));
-        Escrever(tela, "Rever o valor da terceira parcela.");
-        Marcar(tela, "Otávio Brandão", false);
+        var tela = Motivo(AcaoDeMotivo.Reabrir);
 
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.WaitForAssertion(() => tela.Markup.Should().Contain("Somente o revisor da atividade pode aprová-la ou devolvê-la."));
-        tela.Markup.Should().Contain("Rever o valor da terceira parcela.");
-        tela.FindAll("fieldset.aj-conjunto label.aj-opcao").Single(l => l.TextContent == "Otávio Brandão")
-            .QuerySelector("input")!.HasAttribute("checked").Should().BeFalse();
-        Destino.Should().NotEndWith($"/atividades/{Id}");
+        tela.Find("dialog#reabrir").GetAttribute("aria-describedby").Should().Be("reabrir-ajuda");
+        tela.Find("#reabrir-titulo").TextContent.Should().Be("Reabrir atividade");
+        Rodape(tela).Should().Equal("Voltar", "Reabrir");
     }
 
     [Fact]
-    public void Depois_de_devolver_com_sucesso_um_novo_envio_nao_dispara_outra_devolucao()
+    public void Sem_motivo_e_sem_responsavel_mostra_os_dois_erros_e_nao_envia()
     {
-        var resposta = new TaskCompletionSource<Resultado>();
-        var tela = Devolver();
-        Despachante.RespondeDepois<DevolverAtividade, Resultado>(resposta.Task);
-        Escrever(tela, "Rever a cláusula de quitação.");
-
-        tela.Find("form#formulario-do-motivo").Submit();
-        resposta.SetResult(Resultado.Ok());
-        tela.WaitForAssertion(() => Destino.Should().EndWith($"/atividades/{Id}"));
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
-        tela.FindAll("button[type=submit]").Should().HaveCount(3).And.OnlyContain(b => b.HasAttribute("disabled"));
-    }
-
-    [Fact]
-    public void Producao_ve_acesso_negado_sem_consultar_a_atividade()
-    {
-        Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao);
-
-        var tela = Desenhar<AtividadeDevolver>(p => p.Add(t => t.Id, Id));
-
-        tela.Markup.Should().Contain("Acesso negado.");
-        tela.FindAll("form#formulario-do-motivo").Should().BeEmpty();
-        Despachante.Recebidas.Should().ContainSingle().Which.Should().BeOfType<ObterMeuAcesso>();
-    }
-
-    [Fact]
-    public void Devolver_aberta_de_produtores_envia_e_volta_para_a_ficha_com_a_origem()
-    {
-        var produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/devolver?de=produtores&produtor={produtor}&mes=2026-10");
-        var tela = Devolver();
-        var ficha = $"/atividades/{Id}?de=produtores&produtor={produtor}&mes=2026-10";
-        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
-        Escrever(tela, "Conferir a cláusula de quitação.");
-
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.WaitForAssertion(() => Destino.Should().EndWith(ficha));
-        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
-    }
-
-    [Fact]
-    public void Devolver_repassa_a_origem()
-    {
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/devolver?de=calendario&visao=semana&data=2026-12-10");
-        var tela = Devolver();
-        var ficha = $"/atividades/{Id}?de=calendario&visao=semana&data=2026-12-10";
-        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
-        Escrever(tela, "Conferir a cláusula de quitação.");
-
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.WaitForAssertion(() => Destino.Should().EndWith(ficha));
-        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
-    }
-
-    [Fact]
-    public void Falha_ao_devolver_leva_o_foco_ao_aviso_de_erro()
-    {
-        var tela = Devolver();
-        Despachante.Responde<DevolverAtividade, Resultado>(
-            Resultado.Falha(TipoErro.Validacao, "Somente o revisor da atividade pode aprová-la ou devolvê-la."));
-        Escrever(tela, "Rever o valor da terceira parcela.");
-
-        tela.Find("form#formulario-do-motivo").Submit();
-
-        tela.WaitForAssertion(() => tela.Find("p.aj-aviso--erro").TextContent.Should().Contain("Somente o revisor"));
-        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(tela.Find("p.aj-aviso--erro"));
-    }
-
-    [Fact]
-    public void Responsaveis_em_erro_ficam_invalidos_e_apontam_para_o_erro()
-    {
-        var tela = Devolver();
-        Escrever(tela, "Rever a cláusula de quitação.");
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Escrever(tela, "   ");
         Marcar(tela, "Beatriz Lins", false);
         Marcar(tela, "Otávio Brandão", false);
 
-        tela.Find("form#formulario-do-motivo").Submit();
+        Enviar(tela);
 
+        tela.Markup.Should().Contain("Informe o motivo.");
         var conjunto = tela.Find("fieldset.aj-conjunto");
         conjunto.GetAttribute("aria-invalid").Should().Be("true");
         conjunto.GetAttribute("aria-describedby").Should().Be("erro-dos-responsaveis");
         tela.Find("#erro-dos-responsaveis").TextContent.Should().Be("Marque ao menos um responsável.");
+        tela.Find("fieldset.aj-conjunto legend").ClassName.Should().Be("aj-rotulo aj-rotulo--erro");
         Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Desmarcar_um_envia_so_o_outro_com_o_motivo_aparado_e_conclui()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Escrever(tela, "  Corrigir a cláusula.  ");
+        Marcar(tela, "Beatriz Lins", false);
+
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => _concluiu.Should().Be("Atividade devolvida para correção."));
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle()
+            .Which.Should().BeEquivalentTo(new DevolverAtividade(Id, "Corrigir a cláusula.", [Otavio]));
+        Despachante.Recebidas.OfType<ReabrirAtividade>().Should().BeEmpty();
+        _recusou.Should().Be(0);
+    }
+
+    [Fact]
+    public void Reabrir_envia_a_reabertura_e_conclui_com_atividade_reaberta()
+    {
+        var tela = Motivo(AcaoDeMotivo.Reabrir);
+        Escrever(tela, "O cliente pediu uma nova versão.");
+
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => _concluiu.Should().Be("Atividade reaberta."));
+        var enviado = Despachante.Recebidas.OfType<ReabrirAtividade>().Should().ContainSingle().Subject;
+        enviado.Motivo.Should().Be("O cliente pediu uma nova versão.");
+        enviado.Responsaveis.Should().Equal(Beatriz, Otavio);
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(TipoErro.Validacao, "Somente o revisor da atividade pode aprová-la ou devolvê-la.")]
+    [InlineData(TipoErro.Conflito, "A atividade foi alterada por outra pessoa. Recarregue e tente novamente.")]
+    public void Recusa_mostra_o_aviso_mantem_o_digitado_e_avisa_a_ficha(TipoErro erro, string mensagem)
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Despachante.Responde<DevolverAtividade, Resultado>(Resultado.Falha(erro, mensagem));
+        Escrever(tela, "Rever o valor da terceira parcela.");
+        Marcar(tela, "Otávio Brandão", false);
+
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => tela.Find("dialog .aj-dialogo__corpo > p.aj-aviso--erro").TextContent.Should().Contain(mensagem));
+        tela.Find("dialog .aj-dialogo__corpo").FirstElementChild!.ClassList.Should().Contain("aj-aviso--erro");
+        tela.Find("dialog textarea").GetAttribute("value").Should().Be("Rever o valor da terceira parcela.");
+        Caixa(tela, "Otávio Brandão").HasAttribute("checked").Should().BeFalse();
+        Caixa(tela, "Beatriz Lins").HasAttribute("checked").Should().BeTrue();
+        _recusou.Should().Be(1);
+        _concluiu.Should().BeNull();
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(tela.Find("p.aj-aviso--erro"));
+
+        var focos = FocosDeElementoPedidos;
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => FocosDeElementoPedidos.Should().BeGreaterThan(focos, "a mesma recusa revela o aviso de novo"));
+        _recusou.Should().Be(2);
+    }
+
+    [Fact]
+    public void Acesso_negado_no_envio_avisa_a_ficha()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Despachante.Responde<DevolverAtividade, Resultado>(Resultado.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+        Escrever(tela, "Rever a cláusula.");
+
+        Enviar(tela);
+
+        tela.WaitForAssertion(() => _perdeuOAcesso.Should().Be(1));
+        tela.FindAll("p.aj-aviso--erro").Should().BeEmpty();
+        _recusou.Should().Be(0);
+    }
+
+    [Fact]
+    public void Durante_o_envio_nada_fecha_e_um_segundo_envio_nao_dispara()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        var resposta = new TaskCompletionSource<Resultado>();
+        Despachante.RespondeDepois<DevolverAtividade, Resultado>(resposta.Task);
+        Escrever(tela, "Rever a cláusula.");
+
+        Enviar(tela);
+
+        tela.Find("dialog textarea").HasAttribute("disabled").Should().BeTrue();
+        tela.FindAll("dialog fieldset input").Should().OnlyContain(c => c.HasAttribute("disabled"));
+        tela.FindAll("dialog .aj-dialogo__rodape button").Should().OnlyContain(b => b.HasAttribute("disabled"));
+        tela.Find("dialog button[aria-label='Fechar']").HasAttribute("disabled").Should().BeTrue();
+        tela.FindComponent<Dialogo>().Instance.Ocupado.Should().BeTrue();
+
+        tela.InvokeAsync(() => tela.FindComponent<Dialogo>().Instance.PedirParaFecharAsync());
+        Enviar(tela);
+
+        _fechou.Should().Be(0);
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
+        tela.InvokeAsync(() => resposta.SetResult(Resultado.Ok()));
+        tela.WaitForAssertion(() => _concluiu.Should().Be("Atividade devolvida para correção."));
+    }
+
+    [Fact]
+    public void Depois_do_sucesso_os_botoes_ficam_travados()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Escrever(tela, "Rever a cláusula.");
+
+        Enviar(tela);
+        tela.WaitForAssertion(() => _concluiu.Should().NotBeNull());
+        Enviar(tela);
+
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
+        tela.FindAll("dialog .aj-dialogo__rodape button").Should().OnlyContain(b => b.HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("Voltar")]
+    [InlineData("Fechar")]
+    [InlineData("Esc")]
+    public void Voltar_fechar_e_Esc_pedem_para_fechar_sem_enviar(string como)
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Escrever(tela, "Rascunho que não vai.");
+
+        switch (como)
+        {
+            case "Voltar":
+                tela.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+                break;
+            case "Fechar":
+                tela.Find("dialog button[aria-label='Fechar']").Click();
+                break;
+            default:
+                tela.InvokeAsync(() => tela.FindComponent<Dialogo>().Instance.PedirParaFecharAsync());
+                break;
+        }
+
+        _fechou.Should().Be(1);
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Reabrir_o_dialogo_zera_o_formulario()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        Despachante.Responde<DevolverAtividade, Resultado>(Resultado.Falha(TipoErro.Validacao, "Não deu."));
+        Escrever(tela, "Rascunho.");
+        Marcar(tela, "Beatriz Lins", false);
+        Enviar(tela);
+        tela.WaitForAssertion(() => tela.FindAll("p.aj-aviso--erro").Should().ContainSingle());
+
+        tela.Render(p => p.Add(m => m.Acao, (AcaoDeMotivo?)null));
+        tela.FindAll("dialog").Should().BeEmpty();
+        tela.Render(p => p.Add(m => m.Acao, AcaoDeMotivo.Devolver));
+
+        tela.Find("dialog textarea").GetAttribute("value").Should().BeNullOrEmpty();
+        tela.FindAll("dialog fieldset.aj-conjunto input").Should().HaveCount(2).And.OnlyContain(c => c.HasAttribute("checked"));
+        tela.FindAll("p.aj-aviso--erro").Should().BeEmpty();
+        Rodape(tela).Should().Equal("Voltar", "Devolver");
+        tela.FindAll("dialog .aj-dialogo__rodape button").Should().OnlyContain(b => !b.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Detalhe_novo_ao_abrir_traz_os_responsaveis_dele()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver);
+        tela.Render(p => p.Add(m => m.Acao, (AcaoDeMotivo?)null));
+
+        tela.Render(p => p
+            .Add(m => m.Detalhe, Atividade((Beatriz, "Beatriz Lins"), (Otavio, "Otávio Brandão"), (Helena, "Helena Prado")))
+            .Add(m => m.Acao, AcaoDeMotivo.Devolver));
+
+        tela.FindAll("dialog fieldset.aj-conjunto label.aj-opcao").Select(l => l.TextContent)
+            .Should().Equal("Beatriz Lins", "Otávio Brandão", "Helena Prado");
+        tela.FindAll("dialog fieldset.aj-conjunto input").Should().OnlyContain(c => c.HasAttribute("checked"));
+    }
+
+    // ---- Os endereços antigos ----
+
+    private BunitNavigationManager Navegacao => Services.GetRequiredService<BunitNavigationManager>();
+
+    [Fact]
+    public void Endereco_antigo_de_devolver_vai_a_ficha_substituindo_o_historico()
+    {
+        Navegacao.NavigateTo($"/atividades/{Id}/devolver");
+
+        Desenhar<AtividadeDevolver>(p => p.Add(x => x.Id, Id));
+
+        var destino = Navegacao.History.First();
+        destino.Uri.Should().Be($"/atividades/{Id}");
+        destino.Options.ReplaceHistoryEntry.Should().BeTrue();
+        Despachante.Recebidas.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Endereco_antigo_de_reabrir_vai_a_ficha_com_a_origem()
+    {
+        Navegacao.NavigateTo($"/atividades/{Id}/reabrir?de=produtores&produtor={Produtor}&mes=2026-11");
+
+        Desenhar<AtividadeReabrir>(p => p.Add(x => x.Id, Id));
+
+        var destino = Navegacao.History.First();
+        destino.Uri.Should().Be($"/atividades/{Id}?de=produtores&produtor={Produtor}&mes=2026-11");
+        destino.Options.ReplaceHistoryEntry.Should().BeTrue();
+        Despachante.Recebidas.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Endereco_antigo_de_devolver_vai_a_ficha_com_a_origem_do_calendario()
+    {
+        Navegacao.NavigateTo($"/atividades/{Id}/devolver?de=calendario&visao=semana&data=2026-12-14");
+
+        Desenhar<AtividadeDevolver>(p => p.Add(x => x.Id, Id));
+
+        Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=calendario&visao=semana&data=2026-12-14");
+    }
+
+    [Fact]
+    public void Endereco_antigo_com_produtor_invalido_leva_so_o_de()
+    {
+        Navegacao.NavigateTo($"/atividades/{Id}/reabrir?de=produtores&produtor=nao-e-um-id");
+
+        Desenhar<AtividadeReabrir>(p => p.Add(x => x.Id, Id));
+
+        Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=produtores");
     }
 }
