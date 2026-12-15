@@ -1,0 +1,66 @@
+@* Uma atividade no calendário: o cartão inteiro é o link para a ficha, com a cor da situação (vermelho na atrasada).
+   Mes: só o título, com o selo "Revisão" antes dele; o leitor de tela ouve a situação, "atrasada" e "revisão" antes do
+   título. Coluna e Folgado: a situação ("Atrasada" quando for o caso), o selo, o título, o cliente e os responsáveis.
+   Não há coluna de hora: a entrega é uma data. *@
+<a class="@Classe" href="@Href">
+    @if (Forma == FormaDoCartaoDeAtividade.Mes)
+    {
+        <span class="aj-so-leitor">@RotulosDoCalendario.ParaLeitor(Atividade)</span>
+        @if (Atividade.SomenteRevisao)
+        {
+            <span class="aj-evento__selo" aria-hidden="true">@RotulosDoCalendario.Revisao</span>
+        }
+        <span class="aj-evento__titulo">@Atividade.Titulo</span>
+    }
+    else
+    {
+        <span class="aj-evento__corpo">
+            <span class="aj-evento__tipo">@Situacao</span>
+            @if (Atividade.SomenteRevisao)
+            {
+                <span><span class="aj-evento__selo">@RotulosDoCalendario.Revisao</span></span>
+            }
+            <span class="aj-evento__titulo">@Atividade.Titulo</span>
+            @if (Texto(Atividade.ClienteNome) is { } cliente)
+            {
+                <span class="aj-evento__meta">@cliente</span>
+            }
+            @if (Responsaveis is { } responsaveis)
+            {
+                <span class="aj-evento__meta">@responsaveis</span>
+            }
+        </span>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public AtividadeNoCalendario Atividade { get; set; } = default!;
+
+    [Parameter, EditorRequired] public FormaDoCartaoDeAtividade Forma { get; set; }
+
+    /// <summary>A ficha da atividade com a origem do calendário (<c>PeriodoDoCalendario.Ficha</c>).</summary>
+    [Parameter, EditorRequired] public string Href { get; set; } = string.Empty;
+
+    private string Classe
+    {
+        get
+        {
+            var forma = Forma switch
+            {
+                FormaDoCartaoDeAtividade.Mes => "mes",
+                FormaDoCartaoDeAtividade.Coluna => "coluna",
+                _ => "folgado",
+            };
+            return $"aj-evento aj-evento--{forma} aj-evento--situacao-{RotulosDoCalendario.SufixoDaSituacao(Atividade)}";
+        }
+    }
+
+    private string Situacao => Atividade.Atrasada
+        ? $"{RotulosDeAtividade.Status(Atividade.Status)} · atrasada"
+        : RotulosDeAtividade.Status(Atividade.Status);
+
+    // Os responsáveis na ordem do servidor; quem não é mais encontrado (nome vazio) aparece como "Usuário não encontrado".
+    private string? Responsaveis => Texto(RotulosDeAgenda.Participantes(Atividade.Responsaveis));
+
+    private static string? Texto(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor;
+}

@@ -1,0 +1,71 @@
+@* A Semana do calendário de atividades (segunda a domingo da data do período), irmã da SemanaDaAgenda. Desktop: sete
+   colunas, com os cartões na ordem do servidor; hoje destacado, fim de semana apagado, dia vazio com "Sem atividades".
+   Tablet e mobile: uma seção por dia. O título de cada dia recebe o foco por programa (tabindex="-1", data-dia): o
+   "+N" do Mês leva a ele. *@
+<div class="aj-so-desktop">
+    <div class="aj-semana">
+        @foreach (var dia in Periodo.Semana)
+        {
+            var doDia = DoDia(dia);
+            <section class="@ClasseDaColuna(dia)" @key="dia">
+                <h2 class="aj-semana__cabeca" aria-label="@RotulosDeAgenda.RotuloLongo(dia, dia == Hoje)" tabindex="-1" data-dia="@DataDoDia(dia)"><span class="aj-semana__sigla">@SiglaDaColuna(dia)</span><span class="aj-semana__numero">@RotulosDeAgenda.NumeroDoDia(dia)</span></h2>
+                @if (doDia.Count == 0)
+                {
+                    <p class="aj-semana__vazio">@RotulosDoCalendario.SemAtividades</p>
+                }
+                @foreach (var atividade in doDia)
+                {
+                    <CartaoDeAtividadeNoCalendario @key="atividade.Id" Atividade="atividade" Forma="FormaDoCartaoDeAtividade.Coluna" Href="@Periodo.Ficha(atividade.Id)" />
+                }
+            </section>
+        }
+    </div>
+</div>
+<div class="aj-tablet-mobile">
+    @foreach (var dia in Periodo.Semana)
+    {
+        var doDia = DoDia(dia);
+        <section class="@(dia == Hoje ? "aj-secao-dia aj-secao-dia--hoje" : "aj-secao-dia")" @key="dia">
+            <h2 class="aj-secao-dia__cabeca" aria-label="@RotulosDeAgenda.RotuloLongo(dia, dia == Hoje)" tabindex="-1" data-dia="@DataDoDia(dia)"><span class="aj-secao-dia__sigla">@(dia == Hoje ? "Hoje" : RotulosDeAgenda.SiglaDoDia(dia))</span><span class="aj-secao-dia__numero">@RotulosDeAgenda.NumeroDoDia(dia)</span></h2>
+            <div class="aj-secao-dia__eventos">
+                @foreach (var atividade in doDia)
+                {
+                    <CartaoDeAtividadeNoCalendario @key="atividade.Id" Atividade="atividade" Forma="FormaDoCartaoDeAtividade.Folgado" Href="@Periodo.Ficha(atividade.Id)" />
+                }
+                @if (doDia.Count == 0)
+                {
+                    <p class="aj-secao-dia__vazio">@RotulosDoCalendario.SemAtividades</p>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PeriodoDoCalendario Periodo { get; set; } = default!;
+
+    /// <summary>As atividades da semana, na ordem do servidor.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AtividadeNoCalendario> Atividades { get; set; } = [];
+
+    [Parameter, EditorRequired] public DateOnly Hoje { get; set; }
+
+    /// <summary>O seletor do título do dia, que a página foca depois do "+N": <c>[data-dia="2026-12-10"]</c>.</summary>
+    public static string SeletorDoDia(DateOnly dia) => $"[data-dia=\"{DataDoDia(dia)}\"]";
+
+    private ILookup<DateOnly, AtividadeNoCalendario> _porDia = Enumerable.Empty<AtividadeNoCalendario>().ToLookup(a => a.DataEntrega);
+
+    protected override void OnParametersSet() => _porDia = Atividades.ToLookup(atividade => atividade.DataEntrega);
+
+    private IReadOnlyList<AtividadeNoCalendario> DoDia(DateOnly dia) => [.. _porDia[dia]];
+
+    private static string DataDoDia(DateOnly dia) => dia.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    // Hoje vence a folga: um sábado que é hoje fica destacado.
+    private string ClasseDaColuna(DateOnly dia) =>
+        dia == Hoje ? "aj-semana__dia aj-semana__dia--hoje"
+        : dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "aj-semana__dia aj-semana__dia--folga"
+        : "aj-semana__dia";
+
+    private string SiglaDaColuna(DateOnly dia) =>
+        dia == Hoje ? $"{RotulosDeAgenda.SiglaDoDia(dia)} · hoje" : RotulosDeAgenda.SiglaDoDia(dia);
+}

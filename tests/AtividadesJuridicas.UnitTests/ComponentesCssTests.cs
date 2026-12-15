@@ -51,6 +51,34 @@ public class ComponentesCssTests
         fixaMedia.Should().BeGreaterThan(medio);
     }
 
+    // O calendário de atividades (2026-12-14): o cartão e o ponto com a cor da situação, e o selo "Revisão".
+    [Theory]
+    [InlineData("criada")]
+    [InlineData("andamento")]
+    [InlineData("feita")]
+    [InlineData("correcao")]
+    [InlineData("corrigida")]
+    [InlineData("reaberta")]
+    [InlineData("suspensa")]
+    [InlineData("cancelada")]
+    [InlineData("concluida")]
+    [InlineData("atrasada")]
+    public void Cartao_e_ponto_do_calendario_por_situacao(string sufixo)
+    {
+        var css = Componentes();
+        css.Should().Contain($".aj-evento--situacao-{sufixo}{{background:var(--situacao-")
+            .And.Contain($".aj-ponto-evento--situacao-{sufixo}{{background:var(--situacao-");
+    }
+
+    [Fact]
+    public void Ponto_da_concluida_e_da_atrasada_usa_o_fundo()
+    {
+        var css = Componentes();
+        css.Should().Contain(".aj-ponto-evento--situacao-concluida{background:var(--situacao-concluida-fundo)}")
+            .And.Contain(".aj-ponto-evento--situacao-atrasada{background:var(--situacao-atrasada-fundo)}")
+            .And.Contain(".aj-evento__selo{");
+    }
+
     private static string Tokens() =>
         File.ReadAllText(Path.Combine(
             GravacoesPorForaTests.RaizDoRepositorio(), "src", "AtividadesJuridicas.Web", "wwwroot", "css", "tokens.css"));

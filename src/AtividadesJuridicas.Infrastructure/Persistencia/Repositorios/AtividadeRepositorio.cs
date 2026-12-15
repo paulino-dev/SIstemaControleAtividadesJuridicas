@@ -82,6 +82,61 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         return new ContagemDeAtividades(await noEscopo.CountAsync(ct), await SoAtrasadas(noEscopo, hoje).CountAsync(ct));
     }
 
+    public async Task<IReadOnlyList<AtividadeNoCalendario>> ListarDoCalendarioAsync(
+        FiltroDoCalendario filtro, CancellationToken ct)
+    {
+        // Pelas entidades mapeadas: a atividade excluída e a entrada de responsável excluída ficam de fora pelo filtro
+        // de exclusão lógica. A atividade sem data não passa pela comparação de datas.
+        var consulta = db.Atividades.AsNoTracking()
+            .Where(a => a.DataEntrega >= filtro.De && a.DataEntrega < filtro.Ate);
+
+        if (!filtro.IncluirEncerradasESuspensas) consulta = SoEmAberto(consulta);
+        if (filtro.AreaAtuacaoId is { } areaId) consulta = consulta.Where(a => a.AreaAtuacaoId == areaId);
+        if (filtro.SemArea) consulta = consulta.Where(a => a.AreaAtuacaoId == null);
+        if (filtro.SomenteResponsavel is { } responsavelId) consulta = DoResponsavel(consulta, responsavelId);
+
+        if (filtro.PessoaIds is { } pessoas)
+        {
+            var ids = pessoas.ToList();
+            var semResponsavel = filtro.SemResponsavel;
+            consulta = consulta.Where(a =>
+                a.Responsaveis.Any(r => ids.Contains(r.UsuarioId))
+                || (a.RevisorId != null && ids.Contains(a.RevisorId.Value))
+                || (semResponsavel && !a.Responsaveis.Any()));
+        }
+
+        var atividades = await consulta.Include(a => a.Responsaveis).ToListAsync(ct);
+
+        // Registros excluídos logicamente continuam identificados pelo nome nas atividades que os citam.
+        var idsDeClientes = atividades.Where(a => a.ClienteId != null).Select(a => a.ClienteId!.Value).Distinct().ToList();
+        var idsDeAreas = atividades.Where(a => a.AreaAtuacaoId != null).Select(a => a.AreaAtuacaoId!.Value).Distinct().ToList();
+        var idsDeUsuarios = atividades
+            .SelectMany(a => a.Responsaveis.Select(r => r.UsuarioId).Concat(a.RevisorId is { } r ? [r] : []))
+            .Distinct().ToList();
+
+        var clientes = await db.Clientes.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => idsDeClientes.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
+        var areas = await db.AreasAtuacao.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => idsDeAreas.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Nome, ct);
+        var usuarios = await db.Usuarios.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => idsDeUsuarios.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nome, ct);
+
+        static string? Nome(Dictionary<Guid, string> nomes, Guid? id) =>
+            id is { } x && nomes.TryGetValue(x, out var nome) ? nome : null;
+
+        // Entre as pessoas filtradas, a atividade só aparece como revisão: alguma é a revisora e nenhuma é responsável.
+        bool SomenteRevisao(Atividade a) =>
+            filtro.PessoaIds is { } pessoas && a.RevisorId is { } revisor && pessoas.Contains(revisor)
+            && !a.Responsaveis.Any(r => pessoas.Contains(r.UsuarioId));
+
+        return [.. atividades.Select(a => new AtividadeNoCalendario(
+            a.Id, a.Titulo, a.Status, a.DataEntrega!.Value, a.EstaAtrasada(filtro.Hoje), SomenteRevisao(a),
+            Nome(clientes, a.ClienteId), Nome(areas, a.AreaAtuacaoId),
+            [.. a.Responsaveis.Select(r => Nome(usuarios, r.UsuarioId) ?? string.Empty)
+                .Order(StringComparer.CurrentCultureIgnoreCase)],
+            Nome(usuarios, a.RevisorId)))];
+    }
+
     // A mesma regra na listagem e na contagem: o filtro "só atrasadas" e o contador de atrasadas contam igual.
     private static IQueryable<Atividade> DoResponsavel(IQueryable<Atividade> consulta, Guid responsavelId) =>
         consulta.Where(a => a.Responsaveis.Any(r => r.UsuarioId == responsavelId));

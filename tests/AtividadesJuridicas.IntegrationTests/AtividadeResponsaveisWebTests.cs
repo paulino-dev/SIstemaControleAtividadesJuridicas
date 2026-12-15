@@ -36,4 +36,14 @@ public class AtividadeResponsaveisWebTests(BancoFixture banco) : IAsyncLifetime
         resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
         resposta.Headers.Location!.OriginalString.Should().EndWith($"/atividades/{Atividade}?de=produtores&produtor={Produtor}&mes=2026-10");
     }
+
+    [Fact]
+    public async Task Endereco_antigo_vindo_do_calendario_leva_a_origem_e_o_periodo_adiante()
+    {
+        var resposta = await (await _app.ClienteAutenticadoAsync())
+            .GetAsync($"/atividades/{Atividade}/responsaveis?de=calendario&visao=semana&data=2026-12-10");
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        resposta.Headers.Location!.OriginalString.Should().EndWith($"/atividades/{Atividade}?de=calendario&visao=semana&data=2026-12-10");
+    }
 }

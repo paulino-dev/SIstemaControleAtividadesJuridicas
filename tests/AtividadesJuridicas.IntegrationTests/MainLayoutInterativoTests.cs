@@ -1,6 +1,8 @@
 using System.Reflection;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Web.Components.Atividades;
 using AtividadesJuridicas.Web.Components.Layout;
+using AtividadesJuridicas.Web.Infra;
 using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
@@ -390,6 +392,25 @@ public class MainLayoutInterativoTests : TelaInterativa
         tela.Find(".aj-usuario__texto b").TextContent.Should().Be(nome);
         // O title fica no texto, não no bloco: o botão "Sair" não ganha o nome como dica.
         tela.Find("div.aj-usuario").HasAttribute("title").Should().BeFalse();
+    }
+
+    // ---- Filtro guardado do calendário de atividades ----
+
+    [Theory]
+    [InlineData(".aj-menu")]
+    [InlineData(".aj-trilho")]
+    [InlineData(".aj-nav-inferior")]
+    public void Clique_em_Atividades_no_menu_apaga_o_filtro_do_calendario(string navegacao)
+    {
+        var guardado = Services.GetRequiredService<CalendarioDeAtividadesGuardado>();
+        var tela = Layout("/atividades/calendario");
+        guardado.Guardar(new FiltroDoCalendarioAplicado(null, true, null, true));
+        guardado.Guardar(PeriodoDoCalendario.Ler("semana", "2026-12-10", new DateOnly(2026, 12, 10)));
+
+        tela.Find($"{navegacao} a[href='/atividades']").Click();
+
+        guardado.Filtro.Should().BeNull();
+        guardado.Periodo.Should().BeNull();
     }
 
     // O formulário de sair do bloco do usuário tem o AntiforgeryToken; no teste não há token a emitir.

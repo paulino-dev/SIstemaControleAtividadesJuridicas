@@ -6,9 +6,11 @@
 
 <CabecalhoDePagina Titulo="Atividades" Subtitulo="@Subtitulo" Alerta="@Alerta"
                    Acao="@(_ator?.EhDiretoria == true ? "Nova atividade" : null)" AcaoHref="/atividades/nova">
+    <Complemento>@if (_carregado && _ator is not null) { <ListaOuCalendario /> }</Complemento>
     <LinhaDoMobile>
         @if (_carregado && _ator is not null)
         {
+            <ListaOuCalendario />
             @* O Enter na busca envia o formulário "busca-de-atividades", que fica no fim da tela. *@
             <div class="aj-barra-superior__busca">
                 <label class="aj-campo-icone"><Icone Nome="buscar" /><span class="aj-so-leitor">Buscar atividade</span><input type="search" class="aj-campo-icone__controle" form="busca-de-atividades" placeholder="Buscar pelo título" @bind="_filtro.Busca" /></label>

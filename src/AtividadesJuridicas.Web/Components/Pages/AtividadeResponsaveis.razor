@@ -2,13 +2,13 @@
 @inject NavigationManager Navegacao
 
 @* O endereço antigo da tela de responsáveis: a escolha dos responsáveis e do revisor passou para o quadro da ficha da
-   atividade, e o endereço só leva a ela (com a origem de Produtores e o mês, se houver), substituindo a entrada no
-   histórico. *@
+   atividade, e o endereço só leva a ela (com a origem de Produtores e o mês, ou a do calendário com a visão e a data,
+   se houver), substituindo a entrada no histórico. *@
 
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c>): segue adiante para a ficha.</summary>
+    /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c> ou <c>?de=calendario</c>): segue adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
     /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>).</summary>
@@ -17,6 +17,12 @@
     /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>), levado adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 
+    /// <summary>A visão do calendário de onde se veio (<c>?visao=</c>), levada adiante para a ficha.</summary>
+    [SupplyParameterFromQuery(Name = "visao")] public string? Visao { get; set; }
+
+    /// <summary>A data do calendário de onde se veio (<c>?data=</c>), levada adiante para a ficha.</summary>
+    [SupplyParameterFromQuery(Name = "data")] public string? Data { get; set; }
+
     protected override void OnInitialized() =>
-        Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor, Mes), replace: true);
+        Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data), replace: true);
 }

@@ -49,6 +49,18 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Atividades_html_tem_o_controle()
+    {
+        var cliente = await _app.ClienteAutenticadoAsync();
+
+        var html = await cliente.GetStringAsync("/atividades");
+
+        // Um no cabeçalho (desktop e tablet) e outro na barra superior do mobile.
+        Regex.Matches(html, "aria-label=\"Como ver as atividades\"").Should().HaveCount(2);
+        BarraDoMobile(html).Should().Contain("aria-label=\"Como ver as atividades\"");
+    }
+
+    [Fact]
     public async Task Diretor_ve_todas_as_atividades_e_as_acoes_de_cadastro()
     {
         var cliente = await _app.ClienteAutenticadoAsync();

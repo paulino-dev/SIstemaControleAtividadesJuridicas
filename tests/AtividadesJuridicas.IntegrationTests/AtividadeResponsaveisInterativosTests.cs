@@ -38,4 +38,24 @@ public class AtividadeResponsaveisInterativosTests : TelaInterativa
 
         Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=produtores&produtor={Produtor}&mes=2026-10");
     }
+
+    [Fact]
+    public void Redireciona_com_a_origem_do_calendario_e_o_periodo()
+    {
+        Navegacao.NavigateTo($"/atividades/{Id}/responsaveis?de=calendario&visao=semana&data=2026-12-10");
+
+        Desenhar<AtividadeResponsaveis>(p => p.Add(x => x.Id, Id));
+
+        Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=calendario&visao=semana&data=2026-12-10");
+    }
+
+    [Fact]
+    public void Redireciona_do_calendario_descartando_a_data_invalida()
+    {
+        Navegacao.NavigateTo($"/atividades/{Id}/responsaveis?de=calendario&visao=mes&data=lixo");
+
+        Desenhar<AtividadeResponsaveis>(p => p.Add(x => x.Id, Id));
+
+        Navegacao.History.First().Uri.Should().Be($"/atividades/{Id}?de=calendario&visao=mes");
+    }
 }

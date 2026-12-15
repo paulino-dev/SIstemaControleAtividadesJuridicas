@@ -39,12 +39,14 @@ public static class TelaDeTeste
     // Só o que os componentes da aplicação injetam: o despachante, o fuso do escritório, os recados entre telas, o
     // NavigationManager (as telas que navegam depois de salvar), o JavaScript (que o InputFile injeta e o desenho
     // estático nunca chama), o Foco (que as telas chamam depois de desenhar, e o desenho estático também nunca chama)
-    // e o menu de ações aberto (que o MenuDeAcoes só usa ao abrir). Um ponto só para os desenhos com despachante.
+    // e o menu de ações aberto (que o MenuDeAcoes só usa ao abrir), e o filtro guardado do calendário de atividades (que
+    // o "Lista | Calendário" lê ao clicar). Um ponto só para os desenhos com despachante.
     private static ServiceProvider Servicos(IDespachante despachante, Recados? recados) => new ServiceCollection()
         .AddSingleton(despachante)
         .AddSingleton(new FusoDoEscritorio("America/Sao_Paulo"))
         .AddSingleton(recados ?? new Recados())
         .AddSingleton<NavigationManager>(new NavegacaoDeTeste())
+        .AddSingleton<CalendarioDeAtividadesGuardado>()
         .AddSingleton<IJSRuntime>(new SemJavaScript())
         .AddSingleton<Foco>()
         .AddSingleton<MenuDeAcoesAberto>()

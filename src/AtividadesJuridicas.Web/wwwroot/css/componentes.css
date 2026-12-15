@@ -1623,3 +1623,32 @@ a.aj-evento{text-decoration:none}
 /* Grupo de controles no cabeçalho do painel, alinhado pelo centro: o campo de filtro (Mês) é mais alto que os botões
    ao lado dele (as ações de exportar da produtividade). Vai junto de aj-painel__botoes, dentro de aj-painel__cabecalho. */
 .aj-painel__botoes--centralizados{align-items:center}
+
+/* ---------- Calendário de atividades (dez/2026) ---------- */
+/* A atividade no calendário usa o cartão de evento (aj-evento nas formas mes, coluna e folgado, sem a coluna de hora) e
+   o ponto da grade compacta, com a cor da situação no lugar da do tipo: o fundo e o texto são os da etiqueta. A
+   atrasada troca a cor da situação pela de erro. Concluída e atrasada têm fundo escuro: o texto e as linhas de apoio
+   ficam em --sobre-verde, e o ponto usa o fundo (o texto branco não apareceria). */
+.aj-evento--situacao-criada{background:var(--situacao-criada-fundo);color:var(--situacao-criada-texto);--aj-evento-rotulo:var(--situacao-criada-texto)}
+.aj-evento--situacao-andamento{background:var(--situacao-direcionada-fundo);color:var(--situacao-direcionada-texto);--aj-evento-rotulo:var(--situacao-direcionada-texto)}
+.aj-evento--situacao-feita{background:var(--situacao-feita-fundo);color:var(--situacao-feita-texto);--aj-evento-rotulo:var(--situacao-feita-texto)}
+.aj-evento--situacao-correcao{background:var(--situacao-correcao-fundo);color:var(--situacao-correcao-texto);--aj-evento-rotulo:var(--situacao-correcao-texto)}
+.aj-evento--situacao-corrigida{background:var(--situacao-corrigida-fundo);color:var(--situacao-corrigida-texto);--aj-evento-rotulo:var(--situacao-corrigida-texto)}
+.aj-evento--situacao-reaberta{background:var(--situacao-reaberta-fundo);color:var(--situacao-reaberta-texto);--aj-evento-rotulo:var(--situacao-reaberta-texto)}
+.aj-evento--situacao-suspensa{background:var(--situacao-suspensa-fundo);color:var(--situacao-suspensa-texto);--aj-evento-rotulo:var(--situacao-suspensa-texto)}
+.aj-evento--situacao-cancelada{background:var(--situacao-cancelada-fundo);color:var(--situacao-cancelada-texto);--aj-evento-rotulo:var(--situacao-cancelada-texto)}
+.aj-evento--situacao-concluida{background:var(--situacao-concluida-fundo);color:var(--sobre-verde);--aj-evento-rotulo:var(--sobre-verde);--aj-evento-suave:var(--sobre-verde)}
+.aj-evento--situacao-atrasada{background:var(--situacao-atrasada-fundo);color:var(--sobre-verde);--aj-evento-rotulo:var(--sobre-verde);--aj-evento-suave:var(--sobre-verde)}
+.aj-ponto-evento--situacao-criada{background:var(--situacao-criada-texto)}
+.aj-ponto-evento--situacao-andamento{background:var(--situacao-direcionada-texto)}
+.aj-ponto-evento--situacao-feita{background:var(--situacao-feita-texto)}
+.aj-ponto-evento--situacao-correcao{background:var(--situacao-correcao-texto)}
+.aj-ponto-evento--situacao-corrigida{background:var(--situacao-corrigida-texto)}
+.aj-ponto-evento--situacao-reaberta{background:var(--situacao-reaberta-texto)}
+.aj-ponto-evento--situacao-suspensa{background:var(--situacao-suspensa-texto)}
+.aj-ponto-evento--situacao-cancelada{background:var(--situacao-cancelada-texto)}
+.aj-ponto-evento--situacao-concluida{background:var(--situacao-concluida-fundo)}
+.aj-ponto-evento--situacao-atrasada{background:var(--situacao-atrasada-fundo)}
+/* O selo "Revisão" do cartão, antes do título: só o contorno, na cor do texto do cartão, sem fundo próprio. Cabe na
+   linha de 12px do Mês, onde a etiqueta não caberia. */
+.aj-evento__selo{flex:0 0 auto;align-self:center;padding:0 4px;border:1px solid currentColor;border-radius:4px;font-size:10.5px;font-weight:600;line-height:1.4;white-space:nowrap}
