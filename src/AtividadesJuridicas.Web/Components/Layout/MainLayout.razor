@@ -18,8 +18,9 @@
    menu lateral, depois de Atividades (no trilho e na barra inferior, pelo "Mais").
    Minha senha abre um diálogo sobre a tela atual, por cinco pontos: o item do menu do portal, o link do bloco do
    usuário, o avatar do trilho, o da barra superior do layout e o da barra da tela (CabecalhoDePagina, pelo contexto).
-   Os cinco continuam links para /minha-senha (abrir em outra aba leva ao Início com o pedido ?abrir=minha-senha, que
-   o layout atende e tira do endereço). *@
+   Os cinco continuam links para /minha-senha: abrir em outra aba (pelo botão do meio ou pelo menu de contexto; o clique
+   com Ctrl ou Shift abre o diálogo, como o clique simples) leva ao Início com o pedido ?abrir=minha-senha, que o layout
+   atende e tira do endereço. *@
 <div class="aj-app @(_menuEscondido ? "aj-app--menu-escondido" : null) @(_menuAberto ? "aj-app--menu-aberto" : null)">
     <aside class="aj-menu" id="menu-principal" @onkeydown="AoTeclarNoMenu">
         <div class="aj-menu__topo">
@@ -224,6 +225,11 @@
     private bool _pedidoDeSenha;
     private bool _atorConsultado;
 
+    // A volta no histórico que o diálogo de Minha senha consome ao fechar (AoNavegar): se ela já chegou com o diálogo
+    // aberto, e se, fechado o diálogo, ela ainda está para chegar.
+    private bool _senhaVoltouPeloHistorico;
+    private bool _aguardandoAVoltaDaSenha;
+
     // O banco manda quando já respondeu; antes disso, e se o acesso foi encerrado, vale a marca do cookie.
     private bool EhCliente => _ator?.EhCliente ?? _portalPeloCookie;
 
@@ -372,6 +378,7 @@
     {
         _senhaAberta = true;
         _voltaDaSenha = seletorDeVolta;
+        _senhaVoltouPeloHistorico = false;
     }
 
     // Voltar, Esc, o botão de fechar ou o voltar do aparelho: o foco volta a quem abriu; aberto pelo endereço, ao
@@ -381,6 +388,8 @@
         if (!_senhaAberta) return;
 
         _senhaAberta = false;
+        _aguardandoAVoltaDaSenha = !_senhaVoltouPeloHistorico;
+        _senhaVoltouPeloHistorico = false;
         if (_voltaDaSenha is { } volta) _focoPendente = volta;
         else _focarTituloAoFecharASenha = true;
         _voltaDaSenha = null;
@@ -427,6 +436,8 @@
     {
         _menuAberto = true;
         _focoPendente = SeletorDoPrimeiroItem;
+        // Uma volta do diálogo que não veio (a entrada dele já não era a atual) não segura o menu aberto agora.
+        _aguardandoAVoltaDaSenha = false;
     }
 
     // Fechado pelo "Fechar menu", pelo véu ou pelo Esc, o foco volta ao "Mais" que está à vista.
@@ -456,12 +467,21 @@
         _caminho = caminho;
         var redesenhar = false;
 
+        // A volta no histórico que consome a entrada do diálogo de Minha senha, na mesma tela, não é uma escolha no
+        // menu: o menu aberto por baixo continua aberto. Ela chega com o diálogo ainda aberto (o voltar do aparelho, antes
+        // de o diálogo fechar) ou logo depois de ele fechar (o history.back() do Dialogo, ou o voltar do aparelho que
+        // chegou depois do fechamento).
+        var voltaDoDialogo = mesmaTela && (_senhaAberta || _aguardandoAVoltaDaSenha);
+        if (mesmaTela && _senhaAberta) _senhaVoltouPeloHistorico = true;
+        _aguardandoAVoltaDaSenha = false;
+
         // Outra tela fecha Minha senha (as senhas digitadas vão junto) sem mexer no foco, que é da tela nova. A mesma
         // tela (o pedido tirado do endereço, uma troca de consulta, o voltar que fecha o diálogo) não fecha.
         if (!mesmaTela && _senhaAberta)
         {
             _senhaAberta = false;
             _voltaDaSenha = null;
+            _senhaVoltouPeloHistorico = false;
             redesenhar = true;
         }
 
@@ -472,7 +492,7 @@
             redesenhar = true;
         }
 
-        if (_menuAberto)
+        if (_menuAberto && !voltaDoDialogo)
         {
             _menuAberto = false;
             if (mesmaTela) _focoPendente = SeletorDoMais;

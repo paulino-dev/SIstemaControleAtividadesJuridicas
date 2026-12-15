@@ -409,6 +409,10 @@ São cinco pontos, que continuam `<a href="/minha-senha">`:
   - o menu continua aberto por baixo, e o modal abre por cima;
   - ao fechar, o foco volta ao link, dentro do menu;
   - o `<dialog>` fica fora do `aside` do menu, então o Esc do modal não chega ao `@onkeydown` do menu e não o fecha;
+  - a volta no histórico que consome a entrada do modal (o `history.back()` do `Dialogo` ao fechar, ou o voltar do
+    aparelho, que pode chegar antes ou depois do fechamento) chega ao layout como troca de endereço na mesma tela; o
+    `AoNavegar` não a trata como "escolher no menu a tela em que já se está" e não fecha o menu (achado da revisão de
+    código, conferido no navegador em 15/12);
   - o `<dialog>` também fica fora da `.aj-app__coluna` e das navegações, que recebem `inert` com o menu aberto: ele é o
     último filho de `.aj-app`, depois do véu. Um diálogo dentro de um ancestral `inert` também ficaria inerte.
 

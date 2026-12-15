@@ -535,6 +535,47 @@ public class MainLayoutInterativoTests : TelaInterativa
         tela.WaitForAssertion(() => UltimoSeletorFocado().Should().Be(SenhaNoUsuario));
     }
 
+    // Fechar o diálogo consome a entrada dele no histórico: pelo Voltar, o history.back() do Dialogo chega depois como
+    // uma troca de endereço na mesma tela; pelo voltar do aparelho, o popstate chega antes (ou depois) do fechamento.
+    // Nenhum dos dois é "escolher no menu a tela em que já se está": o menu aberto por baixo continua aberto e o foco
+    // volta ao link. Uma escolha de verdade depois disso ainda fecha o menu.
+    [Theory]
+    [InlineData("Voltar")]
+    [InlineData("Voltar do aparelho, popstate antes")]
+    [InlineData("Voltar do aparelho, popstate depois")]
+    public void Fechar_com_o_menu_aberto_por_baixo_nao_fecha_o_menu_pela_volta_no_historico(string como)
+    {
+        var tela = Layout("/clientes");
+        AbrirPeloMais(tela);
+        tela.Find(SenhaNoUsuario).Click();
+        var endereco = Navegacao.Uri;
+
+        switch (como)
+        {
+            case "Voltar":
+                tela.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+                tela.InvokeAsync(() => Navegacao.NavigateTo(endereco));
+                break;
+            case "Voltar do aparelho, popstate antes":
+                tela.InvokeAsync(() => Navegacao.NavigateTo(endereco));
+                tela.InvokeAsync(() => DialogoDaSenha(tela).VoltouPeloHistoricoAsync());
+                break;
+            default:
+                tela.InvokeAsync(() => DialogoDaSenha(tela).VoltouPeloHistoricoAsync());
+                tela.InvokeAsync(() => Navegacao.NavigateTo(endereco));
+                break;
+        }
+
+        SenhaAberta(tela).Should().BeFalse();
+        tela.Find("div.aj-app").ClassList.Should().Contain("aj-app--menu-aberto");
+        tela.WaitForAssertion(() => UltimoSeletorFocado().Should().Be(SenhaNoUsuario));
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo(endereco));
+
+        tela.WaitForAssertion(() => tela.Find("div.aj-app").ClassList.Should().NotContain("aj-app--menu-aberto"));
+        UltimoSeletorFocado().Should().Be(Mais);
+    }
+
     [Fact]
     public void Mudanca_de_caminho_fecha_e_descarta()
     {
