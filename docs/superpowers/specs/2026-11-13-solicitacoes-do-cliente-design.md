@@ -59,7 +59,7 @@ Custo aceito do compartilhamento: hoje o banco garante que cada arquivo pertence
 | `ClienteId` | Obrigatório; o cliente do usuário que abriu |
 | `SolicitanteId` | Obrigatório; o usuário de perfil `Cliente` que abriu |
 | `Descricao` | Obrigatória, até 4.000 caracteres (o limite do comentário de atividade, para caber nele inteira) |
-| `Urgencia` | `Baixa`, `Media` ou `Alta` |
+| `Urgencia` | `Baixa`, `Media` ou `Alta`. É informação para a equipe. Desde a issue #12, a urgência Alta deixa marcada a caixa 'Urgente' do formulário da atividade criada a partir da solicitação |
 | `CanceladaEm` | Preenchido quando o cliente cancela |
 | `AtividadeId` | Preenchido quando uma atividade é criada a partir dela; limpo se a atividade for excluída |
 | `Versao` | Versão da linha, mantida pelo banco (controle de concorrência otimista), como em `Atividade` |

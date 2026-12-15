@@ -1,6 +1,9 @@
 namespace AtividadesJuridicas.Domain.Solicitacoes;
 
-/// <summary>O quanto o cliente tem pressa. É informação para a equipe: não muda nenhuma regra.</summary>
+/// <summary>
+/// O quanto o cliente tem pressa. É informação para a equipe. A Alta só sugere a marca Urgente na atividade criada a
+/// partir da solicitação.
+/// </summary>
 public enum UrgenciaDaSolicitacao
 {
     Baixa = 1,

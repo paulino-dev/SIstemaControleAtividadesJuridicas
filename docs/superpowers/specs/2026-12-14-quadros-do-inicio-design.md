@@ -1,8 +1,9 @@
 # Tela inicial: quadros-resumo de atividades com atalhos
 
 Data: 2026-12-14
-Estado: revisada ("aprovada com ajustes"); ajustes, decisões do dono do produto e da coordenação do épico aplicados em
-2026-12-14; conferida contra a `main` de 2026-12-15 (`4bb0099`, com a #6, a #7, a #8, a #9, a #10 e a #13) na seção 14
+Estado: implementada em 2026-12-15 (branch `issue-12-quadros-do-inicio`); revisada ("aprovada com ajustes"); ajustes,
+decisões do dono do produto e da coordenação do épico aplicados em 2026-12-14; conferida contra a `main` de 2026-12-15
+(`4bb0099`, com a #6, a #7, a #8, a #9, a #10 e a #13) na seção 14; o que mudou na implementação está na seção 15
 Origem: issue #12 ("Tela inicial: quadros-resumo de atividades com atalhos"), do épico #5; pedido do Jonas em 17/11/2026
 (`docs/melhorias-clientes/2026-11-17-a-18/README.md`, item 8)
 Depende de: #7 (`2026-12-14-situacoes-da-atividade-design.md`) e #6 (`2026-12-14-calendario-de-atividades-design.md`),
@@ -687,3 +688,15 @@ nenhuma decisão de produto:
   #10 não alterou.
 - **Ação simples em modal.** Esta issue não cria ação nova: a marca se troca no formulário da atividade, que é
   cadastro amplo.
+
+## 15. O que mudou na implementação
+
+- **Reabrir.** A tela de reabrir usa o cabeçalho genérico (`CabecalhoDeDetalhe`), não o da ficha. Em vez de um
+  parâmetro novo nesse cabeçalho, a etiqueta vai numa linha no topo do formulário: "Volta com a marca [Urgente]", só
+  ao reabrir e só com a marca guardada. Devolver não mostra a marca.
+- **Retomar e reativar.** A etiqueta vai na mesma linha do "Volta para: …", depois da situação.
+- **Etiqueta.** A marcação da etiqueta ficou num componente próprio, `EtiquetaUrgente`, usado pela
+  `EtiquetaDeSituacao` e pelas telas de volta.
+- **Volta da ficha.** A lista guardada volta quando o endereço não traz filtro ou traz o mesmo com que ela foi aberta;
+  a página também volta. Entrar de fora da seção ou pelo item "Atividades" do menu começa do zero.
+- **Falha nos quadros.** Depois de uma falha, clicar no modo já pressionado também tenta de novo (não só trocar).
