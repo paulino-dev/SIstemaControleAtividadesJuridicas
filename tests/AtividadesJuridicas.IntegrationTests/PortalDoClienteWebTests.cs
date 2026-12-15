@@ -441,13 +441,14 @@ public class PortalDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Cliente_abre_a_troca_de_senha()
+    public async Task Cliente_em_minha_senha_vai_ao_inicio_com_o_pedido()
     {
         var cliente = await DaCarlaAsync();
 
-        var html = Decodificado(await cliente.GetStringAsync("/minha-senha"));
+        var resposta = await cliente.GetAsync("/minha-senha");
 
-        html.Should().Contain("Senha atual").And.NotContain("Página não encontrada");
+        resposta.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        resposta.Headers.Location!.OriginalString.Should().EndWith("/?abrir=minha-senha");
     }
 
     [Fact]

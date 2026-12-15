@@ -19,7 +19,7 @@ public class ErrosDeGravacaoTests
         "Components/Pages/EventoFormulario.razor",
         "Components/Atividades/ResponsaveisDaAtividade.razor",
         "Components/Atividades/MotivoComResponsaveis.razor",
-        "Components/Pages/MinhaSenha.razor",
+        "Components/Layout/TrocaDeSenha.razor",
     ];
 
     public static TheoryData<string> Arquivos => new(Formularios);

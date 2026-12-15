@@ -1,81 +1,11 @@
 @page "/minha-senha"
-@using System.ComponentModel.DataAnnotations
-@inject IDespachante Despachante
 @inject NavigationManager Navegacao
 
-<PageTitle>Minha senha</PageTitle>
-
-<CabecalhoDePagina Titulo="Minha senha" Subtitulo="Depois de alterar, você entra de novo com a nova senha." Folgado="true"
-                   VoltarPara="/" RotuloDoVoltar="Voltar para Início" />
-
-@if (_mensagem is not null)
-{
-    <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
-}
-
-<div class="aj-so-mobile"><span class="aj-ajuda">Depois de alterar, você entra de novo com a nova senha.</span></div>
-
-<EditForm Model="_form" OnValidSubmit="SalvarAsync" FormName="minha-senha" class="aj-painel aj-painel--estreito">
-    <DataAnnotationsValidator />
-
-    <RotuloDeCampo Texto="Senha atual" Para="() => _form.SenhaAtual">
-        <InputText @bind-Value="_form.SenhaAtual" type="password" autocomplete="current-password" class="aj-campo" />
-    </RotuloDeCampo>
-
-    <RotuloDeCampo Texto="Nova senha" Para="() => _form.NovaSenha">
-        <InputText @bind-Value="_form.NovaSenha" type="password" autocomplete="new-password" class="aj-campo" />
-    </RotuloDeCampo>
-
-    <RotuloDeCampo Texto="Confirme a nova senha" Para="() => _form.Confirmacao">
-        <InputText @bind-Value="_form.Confirmacao" type="password" autocomplete="new-password" class="aj-campo" />
-    </RotuloDeCampo>
-
-    <div class="aj-desktop-tablet">
-        <div class="aj-painel__acoes"><button type="submit" class="aj-botao aj-botao--primario">Alterar senha</button></div>
-    </div>
-    <div class="aj-so-mobile">
-        <div class="aj-acoes aj-acoes--fixa"><button type="submit" class="aj-botao aj-botao--primario">Alterar senha</button></div>
-    </div>
-</EditForm>
+@* O endereço antigo de Minha senha: a troca abre em diálogo sobre a tela atual (princípio 1 de
+   docs/principios-da-aplicacao.md), e o endereço só leva ao Início com o pedido de abrir o diálogo, substituindo a
+   entrada no histórico. *@
 
 @code {
-    private string? _mensagem;
-
-    // A geração do aviso de erro: cada mensagem nova recria o Aviso (a chave muda), que se revela de novo, mesmo que a
-    // frase seja a mesma da tentativa anterior.
-    private int _versaoDoErro;
-
-    private void MostrarErro(string? mensagem)
-    {
-        _mensagem = mensagem;
-        _versaoDoErro++;
-    }
-
-    private Formulario _form = new();
-
-    private async Task SalvarAsync()
-    {
-        var resultado = await Despachante.EnviarAsync(new AlterarMinhaSenha(_form.SenhaAtual, _form.NovaSenha));
-
-        if (resultado.Sucesso)
-        {
-            // A troca renovou as sessões do usuário, inclusive esta: volta ao login.
-            Navegacao.NavigateTo("/conta/entrar?aviso=senha-alterada", forceLoad: true);
-            return;
-        }
-
-        MostrarErro(resultado.Mensagem);
-    }
-
-    private sealed class Formulario
-    {
-        [Required(ErrorMessage = "Informe a senha atual.")]
-        public string SenhaAtual { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Informe a nova senha.")]
-        public string NovaSenha { get; set; } = string.Empty;
-
-        [Compare(nameof(NovaSenha), ErrorMessage = "A confirmação não confere com a nova senha.")]
-        public string Confirmacao { get; set; } = string.Empty;
-    }
+    protected override void OnInitialized() =>
+        Navegacao.NavigateTo(AberturaDaMinhaSenha.Endereco, replace: true);
 }
