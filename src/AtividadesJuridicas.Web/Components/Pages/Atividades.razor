@@ -253,7 +253,7 @@ else
     {
         _paginaPedida = pagina;
         var resultado = await Despachante.EnviarAsync(new ListarAtividades(
-            _aplicado.Situacao.Status, _aplicado.ResponsavelId, _aplicado.RevisorId, null, null, _aplicado.SoAtrasadas, _aplicado.Busca, pagina,
+            _aplicado.Situacao.Status, _aplicado.ResponsavelId, _aplicado.RevisorId, null, null, _aplicado.SoAtrasadas ? PrazoDoFiltro.Atrasadas : null, _aplicado.Busca, pagina,
             _aplicado.Situacao.Grupo));
 
         if (resultado.Erro == TipoErro.AcessoNegado)

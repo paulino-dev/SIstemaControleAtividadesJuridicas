@@ -950,12 +950,12 @@ public class AtividadesTests
         var noPrazo = (await Salvar(Diana, titulo: "Recurso", cliente: _maria.Id)).Valor;
         _c.Calendario.Hoje = new DateOnly(2026, 10, 9);
 
-        (await Listar(Diana, new ListarAtividades(SomenteAtrasadas: true))).Valor!.Itens.Select(a => a.Id).Should().Equal(atrasada);
+        (await Listar(Diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas))).Valor!.Itens.Select(a => a.Id).Should().Equal(atrasada);
         (await Listar(Diana, new ListarAtividades(Status: StatusAtividade.Criada))).Valor!.Itens.Select(a => a.Id).Should().Equal(noPrazo);
         (await Listar(Diana, new ListarAtividades(ClienteId: _maria.Id))).Valor!.Itens.Select(a => a.Id).Should().Equal(noPrazo);
         (await Listar(Diana, new ListarAtividades(Busca: "contest"))).Valor!.Itens.Select(a => a.Id).Should().Equal(atrasada);
 
-        var item = (await Listar(Diana, new ListarAtividades(SomenteAtrasadas: true))).Valor!.Itens.Single();
+        var item = (await Listar(Diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas))).Valor!.Itens.Single();
         item.Atrasada.Should().BeTrue();
         item.Responsaveis.Should().Equal("Paula", "Pedro");
         item.RevisorNome.Should().Be("Diana Diretora");
@@ -1036,7 +1036,7 @@ public class AtividadesTests
         var daDiretoria = (await Listar(Diana)).Valor!;
         var filtrada = (await Listar(Diana, new ListarAtividades(
             Status: StatusAtividade.EmAndamento, ResponsavelId: _ester.Id, RevisorId: Diana.Id, Busca: "Ester"))).Valor!;
-        var soAtrasadasDoDavi = (await Listar(Diana, new ListarAtividades(SomenteAtrasadas: true, RevisorId: _davi.Id))).Valor!;
+        var soAtrasadasDoDavi = (await Listar(Diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas, RevisorId: _davi.Id))).Valor!;
         var doPedro = (await Listar(_pedro, new ListarAtividades(ResponsavelId: _ester.Id))).Valor!;
         var daEsterSo = (await Listar(_ester)).Valor!;
 
@@ -1072,6 +1072,127 @@ public class AtividadesTests
 
         (await Salvar(Diana, id: id, urgente: true)).Sucesso.Should().BeTrue();
         NoRepositorio(id).Urgente.Should().BeTrue();
+    }
+
+    // ---- Filtros dos quadros: prazo, urgentes e "Minhas" ----
+
+    private static readonly DateOnly Hoje = new(2026, 10, 9);
+
+    private async Task<List<Guid>> IdsAsync(Usuario ator, ListarAtividades consulta)
+    {
+        var resultado = await Listar(ator, consulta);
+        resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
+        return [.. resultado.Valor!.Itens.Select(a => a.Id)];
+    }
+
+    [Fact]
+    public async Task Listar_repassa_grupo_prazo_urgentes_e_minhas()
+    {
+        _c.Calendario.Hoje = Hoje;
+        var venceHoje = await DirecionadaAsync("Vence hoje", Hoje);
+        var atrasada = await DirecionadaAsync("Atrasada", Hoje.AddDays(-8));
+        var amanha = await DirecionadaAsync("Amanhã", Hoje.AddDays(1));
+        var suspensaHoje = await DirecionadaAsync("Suspensa vencendo hoje", Hoje);
+        (await Suspender(Diana, suspensaHoje)).Sucesso.Should().BeTrue();
+        var concluidaUrgente = await NaSituacaoAsync(StatusAtividade.Concluida);
+        NoRepositorio(concluidaUrgente).DefinirUrgencia(true);
+        var urgenteEmAberto = await DirecionadaAsync("Urgente em aberto", Hoje.AddDays(3));
+        NoRepositorio(urgenteEmAberto).DefinirUrgencia(true);
+        var semResponsavel = await CriadaAsync("Sem responsável", Hoje.AddDays(5));
+
+        (await IdsAsync(Diana, new ListarAtividades(Prazo: PrazoDoFiltro.Hoje))).Should().Equal(venceHoje);
+        (await IdsAsync(Diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas))).Should().Equal(atrasada);
+        (await IdsAsync(Diana, new ListarAtividades(SomenteUrgentes: true)))
+            .Should().BeEquivalentTo([concluidaUrgente, urgenteEmAberto], "o filtro olha só a marca, em qualquer situação");
+        (await IdsAsync(Diana, new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto, SomenteUrgentes: true)))
+            .Should().Equal(urgenteEmAberto);
+        (await IdsAsync(Diana, new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas)))
+            .Should().BeEquivalentTo([venceHoje, atrasada, amanha, suspensaHoje, urgenteEmAberto, semResponsavel]);
+        (await IdsAsync(_davi, new ListarAtividades(SomenteMinhas: true))).Should().Equal(semResponsavel);
+    }
+
+    [Fact]
+    public async Task Listar_com_enum_fora_do_definido_responde_validacao()
+    {
+        var prazo = await Listar(Diana, new ListarAtividades(Prazo: (PrazoDoFiltro)99));
+        var grupo = await Listar(Diana, new ListarAtividades(Grupo: (GrupoDeSituacao)99));
+
+        prazo.Erro.Should().Be(TipoErro.Validacao);
+        prazo.Mensagem.Should().Be("Filtro inválido.");
+        grupo.Erro.Should().Be(TipoErro.Validacao);
+        grupo.Mensagem.Should().Be("Filtro inválido.");
+    }
+
+    [Fact]
+    public async Task Producao_ignora_SomenteMinhas_e_continua_no_seu_escopo()
+    {
+        var doPedro = await DirecionadaAsync("Do Pedro");
+        await CriadaAsync("Sem responsável");
+        var daEster = await CriadaAsync("Da Ester");
+        (await Definir(Diana, daEster, _davi.Id, (_ester, null))).Sucesso.Should().BeTrue();
+
+        (await IdsAsync(_pedro, new ListarAtividades(SomenteMinhas: true)))
+            .Should().Equal([doPedro], "a Produção não ganha as sem responsável");
+        (await IdsAsync(_pedro, new ListarAtividades())).Should().Equal(doPedro);
+    }
+
+    [Fact]
+    public async Task Minhas_da_diretoria_inclui_revisora_e_sem_responsavel()
+    {
+        // Com um só diretor entre os responsáveis, ele seria o revisor; com dois, o revisor pode ser o outro.
+        var a = await CriadaAsync("A: Diana responsável, Davi revisor");
+        (await Definir(Diana, a, _davi.Id, (Diana, null), (_davi, null))).Sucesso.Should().BeTrue();
+        var b = await CriadaAsync("B: Diana revisora");
+        (await Definir(Diana, b, Diana.Id, (_pedro, null))).Sucesso.Should().BeTrue();
+        var c = await CriadaAsync("C: do Davi");
+        (await Definir(Diana, c, _davi.Id, (_ester, null))).Sucesso.Should().BeTrue();
+        var d = await CriadaAsync("D: sem responsável");
+
+        (await IdsAsync(Diana, new ListarAtividades(SomenteMinhas: true))).Should().BeEquivalentTo([a, b, d]);
+        (await IdsAsync(_davi, new ListarAtividades(SomenteMinhas: true))).Should().BeEquivalentTo([a, c, d]);
+        (await IdsAsync(Diana, new ListarAtividades())).Should().HaveCount(4);
+    }
+
+    [Fact]
+    public async Task Contadores_contam_o_escopo_de_Minhas_quando_aplicado()
+    {
+        _c.Calendario.Hoje = Hoje;
+        var daDiana = await CriadaAsync("Da Diana, atrasada", Hoje.AddDays(-2));
+        (await Definir(Diana, daDiana, Diana.Id, (_pedro, null))).Sucesso.Should().BeTrue();
+        var doDavi = await CriadaAsync("Do Davi, atrasada", Hoje.AddDays(-2));
+        (await Definir(Diana, doDavi, _davi.Id, (_ester, null))).Sucesso.Should().BeTrue();
+        await CriadaAsync("Sem responsável, no prazo", Hoje.AddDays(4));
+
+        var minhas = (await Listar(Diana, new ListarAtividades(SomenteMinhas: true))).Valor!;
+        var minhasFiltradas = (await Listar(Diana, new ListarAtividades(
+            SomenteMinhas: true, Prazo: PrazoDoFiltro.Hoje, Grupo: GrupoDeSituacao.EmAberto, SomenteUrgentes: true))).Valor!;
+        var escritorio = (await Listar(Diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas))).Valor!;
+        var doPedro = (await Listar(_pedro, new ListarAtividades(SomenteMinhas: true))).Valor!;
+
+        (minhas.NoEscopo, minhas.Atrasadas).Should().Be((2, 1));
+        (minhasFiltradas.NoEscopo, minhasFiltradas.Atrasadas).Should().Be((2, 1), "só o escopo muda os contadores");
+        (escritorio.NoEscopo, escritorio.Atrasadas).Should().Be((3, 2));
+        (doPedro.NoEscopo, doPedro.Atrasadas).Should().Be((1, 1));
+    }
+
+    [Fact]
+    public async Task Resumo_e_detalhe_levam_MostraUrgente()
+    {
+        var aberta = await DirecionadaAsync("Aberta");
+        NoRepositorio(aberta).DefinirUrgencia(true);
+        var concluida = await NaSituacaoAsync(StatusAtividade.Concluida);
+        NoRepositorio(concluida).DefinirUrgencia(true);
+        var comum = await CriadaAsync("Comum");
+
+        var itens = (await Listar(Diana)).Valor!.Itens.ToDictionary(i => i.Id, i => i.MostraUrgente);
+        itens.Should().BeEquivalentTo(new Dictionary<Guid, bool> { [aberta] = true, [concluida] = false, [comum] = false });
+
+        var detalheAberta = (await Obter(_pedro, aberta)).Valor!;
+        (detalheAberta.Urgente, detalheAberta.MostraUrgente).Should().Be((true, true));
+        var detalheConcluida = (await Obter(Diana, concluida)).Valor!;
+        (detalheConcluida.Urgente, detalheConcluida.MostraUrgente).Should().Be((true, false));
+        var detalheComum = (await Obter(Diana, comum)).Valor!;
+        (detalheComum.Urgente, detalheComum.MostraUrgente).Should().Be((false, false));
     }
 
     // ---- Complexidade ----

@@ -279,7 +279,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         async Task<IEnumerable<Guid>> IdsAsync(ListarAtividades consulta) =>
             (await ExecutarAsync(_diana, consulta)).Valor!.Itens.Select(a => a.Id);
 
-        (await IdsAsync(new ListarAtividades(SomenteAtrasadas: true))).Should().Equal(atrasada);
+        (await IdsAsync(new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas))).Should().Equal(atrasada);
         (await IdsAsync(new ListarAtividades(Busca: "contestacao"))).Should().Equal(atrasada);
         (await IdsAsync(new ListarAtividades(ClienteId: _maria))).Should().Equal(datadas[0]);
         (await IdsAsync(new ListarAtividades(ProcessoId: _processo))).Should().Equal(datadas[0]);
@@ -723,7 +723,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         await CanceladaAsync("Cancelada vencida", ontem);
 
         var pagina = (await ExecutarAsync(_diana, new ListarAtividades())).Valor!;
-        var atrasadas = await IdsListadosAsync(_diana, new ListarAtividades(SomenteAtrasadas: true));
+        var atrasadas = await IdsListadosAsync(_diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas));
 
         pagina.Atrasadas.Should().Be(1);
         pagina.NoEscopo.Should().Be(3);
@@ -765,7 +765,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
         await DirecionarAsync(concluidaVencida, _diana, (_diana, null));
         await ConcluirAsync(_diana, concluidaVencida);
 
-        var atrasadas = (await ExecutarAsync(_diana, new ListarAtividades(SomenteAtrasadas: true))).Valor!;
+        var atrasadas = (await ExecutarAsync(_diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas))).Valor!;
         var todas = (await ExecutarAsync(_diana, new ListarAtividades())).Valor!;
 
         atrasadas.Itens.Select(a => a.Id).Should().Equal(vencidaOntem);
@@ -798,7 +798,7 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
 
         var daDiretoria = (await ExecutarAsync(_diana, new ListarAtividades())).Valor!;
         var daDiretoriaFiltrada = (await ExecutarAsync(_diana, new ListarAtividades(
-            Status: StatusAtividade.EmAndamento, ResponsavelId: _ester, SomenteAtrasadas: true, Busca: "Ester"))).Valor!;
+            Status: StatusAtividade.EmAndamento, ResponsavelId: _ester, Prazo: PrazoDoFiltro.Atrasadas, Busca: "Ester"))).Valor!;
         var doPedro = (await ExecutarAsync(_pedro, new ListarAtividades())).Valor!;
         var doPedroFiltrada = (await ExecutarAsync(_pedro, new ListarAtividades(Status: StatusAtividade.Criada, ResponsavelId: _ester))).Valor!;
         var daPaula = (await ExecutarAsync(_paula, new ListarAtividades())).Valor!;
@@ -945,6 +945,78 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
             && r.Operacao == OperacaoAuditada.Alteracao);
         DadosDe(alteracao).GetProperty("Complexidade").GetProperty("de").GetInt32().Should().Be(2);
         DadosDe(alteracao).GetProperty("Complexidade").GetProperty("para").GetInt32().Should().Be(3);
+    }
+
+    private Task<DateOnly> HojeAsync() =>
+        EmEscopoAsync(null, sp => Task.FromResult(sp.GetRequiredService<ICalendarioDoEscritorio>().Hoje));
+
+    [Fact]
+    public async Task Filtros_novos_no_banco()
+    {
+        var hoje = await HojeAsync();
+        var venceHoje = await CriarAsync("Vence hoje", hoje);
+        var atrasada = await CriarAsync("Atrasada", hoje.AddDays(-1));
+        var amanha = await CriarAsync("Amanhã", hoje.AddDays(1), urgente: true);
+        var suspensaHoje = await SuspensaAsync("Suspensa vencendo hoje", hoje);
+        await CanceladaAsync("Cancelada vencida", hoje.AddDays(-1));
+        var concluidaUrgente = await CriarAsync("Concluída urgente", hoje.AddDays(-1), urgente: true);
+        await DirecionarAsync(concluidaUrgente, _diana, (_diana, null));
+        await ConcluirAsync(_diana, concluidaUrgente);
+
+        (await IdsListadosAsync(_diana, new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto)))
+            .Should().BeEquivalentTo([venceHoje, atrasada, amanha]);
+        (await IdsListadosAsync(_diana, new ListarAtividades(Grupo: GrupoDeSituacao.NaoEncerradas)))
+            .Should().BeEquivalentTo([venceHoje, atrasada, amanha, suspensaHoje]);
+        (await IdsListadosAsync(_diana, new ListarAtividades(Prazo: PrazoDoFiltro.Hoje)))
+            .Should().Equal([venceHoje], "a suspensa que vence hoje não entra");
+        (await IdsListadosAsync(_diana, new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas)))
+            .Should().Equal([atrasada], "nem a cancelada nem a concluída vencidas");
+        (await IdsListadosAsync(_diana, new ListarAtividades(SomenteUrgentes: true)))
+            .Should().BeEquivalentTo([amanha, concluidaUrgente], "com Todas, a concluída urgente vem");
+        var itens = (await ExecutarAsync(_diana, new ListarAtividades(SomenteUrgentes: true))).Valor!.Itens;
+        itens.Single(a => a.Id == amanha).MostraUrgente.Should().BeTrue();
+        itens.Single(a => a.Id == concluidaUrgente).MostraUrgente.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Minhas_no_banco_inclui_revisora_e_sem_responsavel_e_ignora_entrada_excluida()
+    {
+        var responsavel = await CriarAsync("Diana responsável, Davi revisor");
+        await DirecionarAsync(responsavel, _davi, (_diana, null), (_davi, null));
+        var revisora = await CriarAsync("Diana revisora");
+        await DirecionarAsync(revisora, _diana, (_pedro, null));
+        var doDavi = await CriarAsync("Do Davi");
+        await DirecionarAsync(doDavi, _davi, (_ester, null));
+        var semResponsavel = await CriarAsync("Sem responsável");
+        var saiu = await CriarAsync("Diana saiu");
+        await DirecionarAsync(saiu, _davi, (_diana, null), (_davi, null));
+        await DirecionarAsync(saiu, _davi, (_davi, null), (_paula, null));
+
+        (await IdsListadosAsync(_diana, new ListarAtividades(SomenteMinhas: true)))
+            .Should().BeEquivalentTo([responsavel, revisora, semResponsavel]);
+        (await IdsListadosAsync(_davi, new ListarAtividades(SomenteMinhas: true)))
+            .Should().BeEquivalentTo([responsavel, doDavi, semResponsavel, saiu]);
+        (await IdsListadosAsync(_pedro, new ListarAtividades(SomenteMinhas: true)))
+            .Should().Equal([revisora], "a Produção continua só nas suas");
+    }
+
+    [Fact]
+    public async Task Contadores_no_banco_com_SomenteMinhas()
+    {
+        var hoje = await HojeAsync();
+        var daDiana = await CriarAsync("Da Diana, atrasada", hoje.AddDays(-1));
+        await DirecionarAsync(daDiana, _diana, (_pedro, null));
+        var doDavi = await CriarAsync("Do Davi, atrasada", hoje.AddDays(-1));
+        await DirecionarAsync(doDavi, _davi, (_ester, null));
+        await CriarAsync("Sem responsável, no prazo", hoje.AddDays(2));
+
+        var minhas = (await ExecutarAsync(_diana, new ListarAtividades(SomenteMinhas: true, Prazo: PrazoDoFiltro.Hoje))).Valor!;
+        var escritorio = (await ExecutarAsync(_diana, new ListarAtividades())).Valor!;
+        var doPedro = (await ExecutarAsync(_pedro, new ListarAtividades(SomenteMinhas: true))).Valor!;
+
+        (minhas.NoEscopo, minhas.Atrasadas, minhas.Total).Should().Be((2, 1, 0));
+        (escritorio.NoEscopo, escritorio.Atrasadas).Should().Be((3, 2));
+        (doPedro.NoEscopo, doPedro.Atrasadas).Should().Be((1, 1));
     }
 
     [Fact]

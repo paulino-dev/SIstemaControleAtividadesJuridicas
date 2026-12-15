@@ -21,7 +21,7 @@ public class AtividadesInterativosTests : TelaInterativa
     private static readonly AtividadeResumo Contestacao = new(
         Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000f1"), "Contestação — cobrança de ISS", StatusAtividade.EmAndamento,
         new DateOnly(2026, 10, 6), true, "Construtora Serra Azul Ltda.", "Serra Azul × Município — ISS", "Tributário",
-        ["Pedro Produção"], "Diana Diretora", 2);
+        ["Pedro Produção"], "Diana Diretora", 2, false);
 
     private static readonly UsuarioResumo Diana = new(
         AtorDaDiretoria.Id, "Diana Diretora", "diana@x.com", AtorDaDiretoria.PerfilId, "Diretoria", TipoPerfil.Diretoria, null, true, null);
@@ -155,7 +155,7 @@ public class AtividadesInterativosTests : TelaInterativa
 
         var consulta = UltimaConsulta;
         consulta.Status.Should().Be(StatusAtividade.Feita);
-        consulta.SomenteAtrasadas.Should().BeFalse();
+        consulta.Prazo.Should().BeNull();
         consulta.Busca.Should().Be("contestação");
         consulta.ResponsavelId.Should().Be(Pedro.Id);
         consulta.Pagina.Should().Be(1);
@@ -175,7 +175,7 @@ public class AtividadesInterativosTests : TelaInterativa
         Chip(tela, "Atrasadas · 1").Click();
 
         UltimaConsulta.Status.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeTrue();
+        UltimaConsulta.Prazo.Should().Be(PrazoDoFiltro.Atrasadas);
         Chip(tela, "Atrasadas · 1").GetAttribute("aria-pressed").Should().Be("true");
         Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("false");
         tela.Find("label.aj-opcao--solta input").HasAttribute("checked").Should().BeTrue();
@@ -183,12 +183,12 @@ public class AtividadesInterativosTests : TelaInterativa
         Chip(tela, "Concluídas").Click();
 
         UltimaConsulta.Status.Should().Be(StatusAtividade.Concluida);
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
 
         Chip(tela, "Todas · 8").Click();
 
         UltimaConsulta.Status.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
         Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("true");
         tela.Find("label.aj-opcao--solta input").HasAttribute("checked").Should().BeFalse();
     }
@@ -234,7 +234,7 @@ public class AtividadesInterativosTests : TelaInterativa
         UltimaConsulta.Status.Should().BeNull();
         UltimaConsulta.RevisorId.Should().BeNull();
         UltimaConsulta.ResponsavelId.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
         UltimaConsulta.Busca.Should().Be("minuta");
     }
 
@@ -347,7 +347,7 @@ public class AtividadesInterativosTests : TelaInterativa
         UltimaConsulta.Pagina.Should().Be(2);
         UltimaConsulta.ResponsavelId.Should().BeNull();
         UltimaConsulta.RevisorId.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
 
         // Com o painel aberto e um revisor escolhido sem filtrar, o chip também consulta com o aplicado.
         tela.Find(BotaoQueAbre).Click();
@@ -497,7 +497,7 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.WaitForAssertion(() => Consultas.Should().HaveCount(antes + 1));
         UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
         UltimaConsulta.Busca.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
         UltimaConsulta.Pagina.Should().Be(1);
         tela.Find(Painel).HasAttribute("hidden").Should().BeTrue();
         ((IHtmlInputElement)tela.Find("form.aj-linha-filtros input")).Value.Should().BeEmpty();
