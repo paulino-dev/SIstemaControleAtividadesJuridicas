@@ -23,6 +23,18 @@ Este plano cita as seções dela e não repete o texto.
 
 A #15 só começa com as duas na `main`. A Tarefa 1 confere isso e para se faltar alguma.
 
+**Ajuste de 15/12/2026, rebase sobre `origin/main` `4bb0099`** (spec, "Ajuste à `main`", no topo):
+
+- **Tarefa 1 conferida, sem código.** O `Dialogo` da `main` já tem os cinco itens do contrato:
+  - `DescritoPor`;
+  - `PedirParaFechar`, `FechouPeloNavegador` e `reabrir`;
+  - o voltar do histórico (`VoltouPeloHistorico`, com marca por abertura, e `soltar`);
+  - `.aj-dialogo__corpo>form{display:contents}`;
+  - a ordem aviso, ajuda e form no `MudancaDeSituacao`.
+- **Nomes da #10:** `Travada` (`_ocupado || _editandoResponsaveis`) e `AvisarQueNaoPermiteMais()`.
+- **Origem:** os endereços antigos levam `De`, `Produtor`, `Mes`, `Visao` e `Data` (Tarefa 2).
+- **`/responsaveis`** já redireciona: fora da #15.
+
 ## Restrições globais
 
 - **Worktree:** `C:\GitHub\SIstemaControleAtividadesJuridicas\.claude\worktrees\issue-15-modais`, branch
@@ -103,6 +115,9 @@ Os testes estão em cada tarefa.
 ---
 
 ### Tarefa 1: portão, a #7 e a #10 na `main` e o contrato do `Dialogo`
+
+**Feita em 15/12/2026, só conferência (ver "Ajuste de 15/12" no topo).** Os passos abaixo ficam como registro e não se
+executam.
 
 **Arquivos:**
 - Modificar (só o que faltar): `Components/Layout/Dialogo.razor`, `Components/Layout/Dialogo.razor.js`
@@ -252,8 +267,10 @@ da ficha continuam passando, porque conferem os links.
     - desenha `AtividadeDevolver` com `Id`;
     - o último item de `BunitNavigationManager.History` tem `Uri` terminando em `/atividades/{Id}` e
       `Options.ReplaceHistoryEntry` verdadeiro.
-  - `Endereco_antigo_de_reabrir_vai_a_ficha_com_a_origem`: com `De = "produtores"` e `Produtor = {id}`, o destino é
-    `/atividades/{Id}?de=produtores&produtor={id}`.
+  - `Endereco_antigo_de_reabrir_vai_a_ficha_com_a_origem`: com `De = "produtores"`, `Produtor = {id}` e
+    `Mes = "2026-11"`, o destino é `/atividades/{Id}?de=produtores&produtor={id}&mes=2026-11`.
+  - `Endereco_antigo_de_devolver_vai_a_ficha_com_a_origem_do_calendario`: com `De = "calendario"`,
+    `Visao = "semana"` e `Data = "2026-12-14"`, o destino é o de `OrigemDaAtividade.Ficha` com os mesmos valores.
   - `Endereco_antigo_com_produtor_invalido_leva_so_o_de`: `Produtor = "nao-e-um-id"`, destino
     `/atividades/{Id}?de=produtores`.
 - [ ] **Passo 3: reescrever `AtividadeDevolucaoWebTests`.** Os cinco testes de hoje saem. O `InitializeAsync` e o
@@ -262,7 +279,8 @@ da ficha continuam passando, porque conferem os links.
     e `Headers.Location!.OriginalString == $"/atividades/{_feita}"`.
   - `Devolver_antigo_leva_a_origem_de_produtores`:
     - `?de=produtores&produtor={_pedro}` dá `Location` `/atividades/{_feita}?de=produtores&produtor={_pedro}`;
-    - `?de=produtores&produtor=x` dá `/atividades/{_feita}?de=produtores`.
+    - `?de=produtores&produtor=x` dá `/atividades/{_feita}?de=produtores`;
+    - `?de=calendario&visao=semana&data=2026-12-14` segue adiante igual.
   - `Producao_num_favorito_de_devolver_cai_na_ficha_com_a_consulta_registrada` (decisão C):
     - o Pedro logado em `/atividades/{_feita}/devolver` recebe o mesmo `302`;
     - o `GetStringAsync` do `Location` traz "Minuta de acordo trabalhista" e nenhum `id="devolver-faixa"`;
@@ -272,8 +290,8 @@ da ficha continuam passando, porque conferem os links.
 - [ ] **Passo 4: rodar e ver falhar.** `dotnet build -m:1` falha, porque o componente ainda tem os parâmetros antigos.
 - [ ] **Passo 5: implementar o `MotivoComResponsaveis`.**
   - Saem: `@inject NavigationManager`, `@inject Recados`, `CabecalhoDeDetalhe`, `CargaDoFormulario`, as três barras por
-    visão, `CarregarAsync`, `ObterMeuAcesso`, `Id`, `De`, `Produtor`, `Reabrir`, `Voltar`, `Origem` e
-    `RotuloDoVoltarNoMobile`.
+    visão, `CarregarAsync`, `ObterMeuAcesso`, `Id`, `De`, `Produtor`, `Mes`, `Visao`, `Data`, `Reabrir`, `Voltar`,
+    `Origem` e `RotuloDoVoltarNoMobile`.
   - Fica o `MostrarErro` com `<Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>`,
     que a `ErrosDeGravacaoTests` exige.
   - Desenha `<Dialogo Id="@IdDoDialogo" Titulo="@Titulo" Aberto="@(Acao is not null)" Ocupado="_enviando"
@@ -289,12 +307,13 @@ da ficha continuam passando, porque conferem os links.
   - **Recusa** (`!Sucesso` sem `AcessoNegado`): `MostrarErro` e depois `AoRecusar`.
   - **Acesso negado:** `AoPerderOAcesso`.
   - **Sucesso:** mantém `_enviando` e chama `AoConcluir` com o texto.
-- [ ] **Passo 6: implementar as duas páginas.** Cada uma fica com o `@page` de hoje, `Id`, `De` e `Produtor` (os
-  `SupplyParameterFromQuery` de hoje), `@inject NavigationManager Navegacao` e:
+- [ ] **Passo 6: implementar as duas páginas.** Cada uma fica com o `@page` de hoje, `Id`, `De`, `Produtor`, `Mes`,
+  `Visao` e `Data` (os `SupplyParameterFromQuery` de hoje), `@inject NavigationManager Navegacao` e, como o
+  `AtividadeResponsaveis.razor`:
 
 ```csharp
 protected override void OnInitialized() =>
-    Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor), replace: true);
+    Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data), replace: true);
 ```
 
   No `OrigemDaAtividade`, o resumo passa a "e como as telas de ação (editar) e os endereços antigos (devolver, reabrir,
@@ -316,7 +335,7 @@ protected override void OnInitialized() =>
 **Interfaces:**
 - Consome:
   - o `MotivoComResponsaveis` da Tarefa 2;
-  - o estado combinado de travas e o aviso de atenção da #10 (nomes anotados na Tarefa 1);
+  - o estado combinado de travas e o aviso de atenção da #10: `Travada` e `AvisarQueNaoPermiteMais()`;
   - `RecarregarAsync`, `Avisar`, `_focoDeVolta`, `_ocupado` e `QuemAbriu` da ficha.
 - Produz, na ficha:
   - `MotivoComResponsaveis.AcaoDeMotivo? _motivoAberto` e `bool _motivoRecusado`;
@@ -350,6 +369,8 @@ protected override void OnInitialized() =>
     - `Releitura_com_acesso_negado_encerra`: "Seu acesso foi encerrado. Entre novamente.".
     - `Com_a_edicao_de_responsaveis_aberta_devolver_e_reabrir_ficam_travados`: abrir a edição da #10. Os dois botões
       ficam `disabled`, e o clique não manda `ObterAtividade`.
+    - `Com_o_dialogo_de_motivo_aberto_o_quadro_de_responsaveis_fica_bloqueado`: o botão de editar os responsáveis
+      fica `disabled`, como com o diálogo da #7.
     - `Devolver_com_sucesso_fecha_rele_e_avisa`:
       - depois do envio, não há `dialog`;
       - `ObterAtividade` sobe mais 1;
@@ -372,16 +393,17 @@ protected override void OnInitialized() =>
   `dotnet test --no-build --filter "FullyQualifiedName~AtividadeFicha"`. Esperado: FAIL nos novos e nos mudados.
 - [ ] **Passo 4: implementar.**
   - **`BotaoDevolver(acoes, visao)` e o Reabrir de `AcaoPrimaria`:** viram os `<button>` da spec 6.1, com
-    `disabled` pelo estado combinado e `@onclick` em `PedirDevolucaoAsync` ou `PedirReaberturaAsync`. A barra fixa
-    passa `"barra"`, e a faixa passa `"faixa"`.
+    `disabled="@Travada"` e `@onclick` em `PedirDevolucaoAsync` ou `PedirReaberturaAsync`. A barra fixa
+    passa `"barra"`, e a faixa passa `"faixa"`. `Destino` e `LinkDesabilitado` continuam para Editar e Ver solicitação.
+  - **Quadro de responsáveis:** o `Bloqueado` ganha `|| _motivoAberto is not null`.
   - **`PedirMotivoAsync`:**
-    - **guarda:** se a ficha está travada (estado combinado) ou `_detalhe is null`, nada;
+    - **guarda:** se `Travada` ou `_detalhe is null`, nada;
     - **limpeza:** `_recado`, `_mensagem` e `_confirmando`, como `PedirMudanca`;
     - **releitura:** `_ocupado = true`, `var relida = await RecarregarAsync()`, e `_ocupado = false` no `finally`;
     - **decisão:**
       - sem `relida` ou sem `_ator`, para;
-      - se a ação não vale em `_detalhe.Acoes` (`AprovarOuDevolver` ou `Reabrir`), mostra o aviso de atenção pelo
-        caminho da #10 e para;
+      - se a ação não vale em `_detalhe.Acoes` (`AprovarOuDevolver` ou `Reabrir`), `AvisarQueNaoPermiteMais()` e
+        para;
       - senão, `_motivoRecusado = false` e `_motivoAberto = acao`.
   - **`FecharMotivoAsync`:** o mesmo corpo de `FecharMudancaAsync`, com `QuemAbriu(acao)`.
   - **`MotivoGravadoAsync`:** o mesmo corpo de `SituacaoMudadaAsync`.
@@ -539,8 +561,8 @@ protected override void OnInitialized() =>
       Nenhum foco é pedido ao seletor de volta.
     - `Troca_so_de_consulta_nao_fecha`: `NavigateTo("/clientes?busca=x")` com o modal aberto em `/clientes`; o
       `dialog` continua.
-    - `Voltar_do_navegador_fecha_so_o_modal`: pelo mecanismo do item 2 da Tarefa 1 (o método que o módulo chama no
-      `popstate`), o `dialog` some e o caminho continua.
+    - `Voltar_do_navegador_fecha_so_o_modal`: o `VoltouPeloHistoricoAsync()` do `Dialogo` (o que o módulo chama no
+      `popstate`), pela instância achada com `FindComponent<Dialogo>()`; o `dialog` some e o caminho continua.
   - **O parâmetro:**
     - `Abrir_pelo_parametro_tira_o_parametro_e_o_modal_continua_aberto` (Foco 2):
       - `Layout("/?x=1&abrir=minha-senha")` com o ator persistido;

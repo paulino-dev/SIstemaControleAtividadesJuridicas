@@ -6,6 +6,23 @@ Issue #15. Data: 14/12/2026. Situação: spec revisada, com os ajustes da revis�
 Depende da #7 (componente `Dialogo`) e da #10 (responsáveis no quadro da ficha). A implementação começa da `main` com
 as duas já integradas (seção 14).
 
+**Ajuste à `main` de 15/12/2026 (`4bb0099`, com a #7, a #10, a #6 e a #8).** O que a `main` já resolve, e esta spec
+passa a usar pelos nomes de lá:
+
+- **Contrato do `Dialogo` (seções 2.2 e 2.3): completo.** `DescritoPor` existe; o `cancel` é recusado e repassado
+  (`PedirParaFechar`); o `close` do navegador reabre (`FechouPeloNavegador` e `reabrir`); e o voltar do aparelho fecha
+  só o diálogo, por uma entrada no histórico com uma marca por abertura (`VoltouPeloHistorico`, e `soltar` ao fechar
+  pelo componente). Nada disso entra na #15.
+- **Trava combinada da #10:** `Travada => _ocupado || _editandoResponsaveis`. Os botões da #7 usam
+  `disabled="@Travada"`; Devolver e Reabrir passam a fazer o mesmo (seção 6.1).
+- **Aviso de atenção da #10:** `AvisarQueNaoPermiteMais()`, um `_recado` de atenção com `_revelarRecado`.
+- **Quadro de responsáveis bloqueado** com diálogo aberto: o `Bloqueado` do `ResponsaveisDaAtividade` já inclui o
+  `_mudando` da #7, e passa a incluir o diálogo de motivo.
+- **Origem da ficha:** `OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data)`, com a origem de Produtores (com
+  o mês) e a do calendário (com a visão e a data). Os endereços antigos levam a origem inteira (seção 8.1), como o
+  `AtividadeResponsaveis.razor`.
+- **`/atividades/{id}/responsaveis`** já redireciona para a ficha: fora da #15.
+
 ## 1. Objetivo
 
 Em 14/12/2026 o dono do produto declarou o princípio 1 da
@@ -191,7 +208,7 @@ vira **tarefa-portão** da #15: entra no `Dialogo` antes das tarefas que depende
 ## 4. Como funciona hoje (o que muda)
 
 - **Devolver e reabrir.**
-  - `AtividadeDevolver.razor` e `AtividadeReabrir.razor` só passam `Id`, `Reabrir`, `?de=` e `?produtor=` ao
+  - `AtividadeDevolver.razor` e `AtividadeReabrir.razor` só passam `Id`, `Reabrir` e a origem (`?de=`, `?produtor=`, `?mes=`, `?visao=` e `?data=`) ao
     `MotivoComResponsaveis`.
   - O componente:
     - carrega o perfil (`ObterMeuAcesso`) e a atividade (`ObterAtividade`);
@@ -225,7 +242,7 @@ O `MotivoComResponsaveis` segue o molde do `MudancaDeSituacao`. Fica sempre mont
 Ao passar de fechado para aberto, ele zera o formulário: motivo vazio, todos os responsáveis do `Detalhe` marcados, sem
 aviso e sem erros de campo. É o mesmo cuidado do `_acaoAberta` da #7.
 
-Ele deixa de receber `Id`, `De` e `Produtor`, de injetar `NavigationManager` e `Recados` e de chamar `ObterMeuAcesso`.
+Ele deixa de receber `Id`, `Reabrir` e a origem (`De`, `Produtor`, `Mes`, `Visao` e `Data`), de injetar `NavigationManager` e `Recados` e de chamar `ObterMeuAcesso`.
 Quem é da Diretoria a ficha já sabe, e o servidor continua recusando quem não é.
 
 ## 6. Devolver e reabrir em modal
@@ -238,7 +255,8 @@ Quem é da Diretoria a ficha já sabe, e o servidor continua recusando quem não
 - **Reabrir.** Em `AcaoPrimaria`, o link vira `<button type="button" class="aj-botao aj-botao--secundario"
   id="reabrir-{visao}">Reabrir</button>`, como o Retomar e o Reativar da #7.
 - **`disabled`:** os dois ficam desabilitados com o estado combinado da ficha, `_ocupado` ou a edição de responsáveis
-  da #10 aberta. O nome do estado combinado é o que a #10 criar (por exemplo `AcoesTravadas`).
+  da #10 aberta: `disabled="@Travada"`, como o Suspender e o Cancelar da #7.
+- **O quadro de responsáveis** fica `Bloqueado` com o diálogo de motivo aberto, como já fica com o da #7.
   - A seção 8 da #10 previa, para Devolver e Reabrir, links sem `href` e com `aria-disabled`. Como agora são botões,
     eles recebem `disabled` (emenda na seção 13).
 - **Sem mudança:** quem vê cada botão (as ações que o servidor manda) e onde ele fica (faixa do desktop e do tablet,
@@ -323,7 +341,7 @@ Os campos, a ordem e as regras de hoje:
     revela): "Atividade devolvida para correção." ou "Atividade reaberta.";
   - se a releitura falhar, aparece o aviso de hoje no `ExecutarAsync`: "Atividade devolvida para correção, mas não foi
     possível atualizar a ficha.";
-  - não há navegação: o endereço da ficha, com `?de=produtores&produtor=`, fica como está.
+  - não há navegação: o endereço da ficha, com a origem (de Produtores ou do calendário), fica como está.
 
 ### 6.5 Fechar
 
@@ -488,8 +506,8 @@ O `AoNavegar` do layout (seção 8.2 para o parâmetro) segue esta ordem:
 
 - `AtividadeDevolver.razor` e `AtividadeReabrir.razor` ficam só com:
   - a rota;
-  - os parâmetros `Id`, `De` e `Produtor`;
-  - em `OnInitialized`, `Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor), replace: true)`.
+  - os parâmetros `Id`, `De`, `Produtor`, `Mes`, `Visao` e `Data`;
+  - em `OnInitialized`, `Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data), replace: true)`.
   É o molde do `AtividadeResponsaveis.razor` da #10.
 - **Com `BlazorDisableThrowNavigationException=true`:**
   - na pré-renderização, a navegação não lança exceção, e o .NET 10 responde `302 Found` com `Location` igual ao
@@ -661,7 +679,7 @@ Continuam como estão e precisam passar:
 - **Envio:**
   - desmarcar um envia só o outro, com o motivo aparado e na ordem da atividade;
   - no sucesso, o diálogo some, a ficha relê, aparece o aviso de sucesso com o foco pedido a ele, e o endereço não muda
-    (inclusive com `?de=produtores&produtor=`);
+    (inclusive com a origem de Produtores ou do calendário);
   - no sucesso com releitura que falha: "Atividade devolvida para correção, mas não foi possível atualizar a ficha.".
 - **Recusa:** validação do domínio e `TipoErro.Conflito` com `AcessoAAtividade.Alterada`.
   - A mensagem fica no diálogo, o motivo e as marcas ficam, e o foco vai ao aviso a cada tentativa.
@@ -684,7 +702,7 @@ Continuam como estão e precisam passar:
 
 - `AtividadeDevolver` e `AtividadeReabrir`:
   - o último destino é `/atividades/{Id}`, com `NavigationOptions.ReplaceHistoryEntry` verdadeiro;
-  - `?de=produtores&produtor={id}` segue adiante;
+  - `?de=produtores&produtor={id}&mes=AAAA-MM` e `?de=calendario&visao=semana&data=AAAA-MM-DD` seguem adiante;
   - produtor inválido deixa só `?de=produtores`.
 - `MinhaSenha`: o destino é `/?abrir=minha-senha`, com `ReplaceHistoryEntry`.
 
@@ -744,7 +762,7 @@ Continuam como estão e precisam passar:
 - **Devolver e reabrir:**
   - Diretoria logada em `/atividades/{id}/devolver` e `/reabrir` recebe `302` com `Location` exatamente
     `/atividades/{id}`;
-  - com `?de=produtores&produtor={id}`, `Location` é `/atividades/{id}?de=produtores&produtor={id}`;
+  - com `?de=produtores&produtor={id}&mes=AAAA-MM`, `Location` é `/atividades/{id}?de=produtores&produtor={id}&mes=AAAA-MM`; com `?de=calendario&visao=semana&data=AAAA-MM-DD`, a mesma consulta segue;
   - com produtor que não é id, `Location` é `/atividades/{id}?de=produtores`.
 - **Produção num favorito** (decisão C):
   - em `/atividades/{id}/devolver`, recebe o mesmo `302`;
@@ -956,4 +974,5 @@ No ambiente descartável, nas três larguras (1440, 834 e 390), e num celular de
   - da constante do `?abrir=minha-senha` e de `AlterarMinhaSenha.SenhaAtualNaoConfere`.
 - Como o foco termina na "Senha atual" depois da revelação do aviso. A ordem dos `OnAfterRenderAsync` do `Aviso` e do
   `TrocaDeSenha` decide: por exemplo, pedir o foco ao campo depois do desenho em que o aviso apareceu.
-- Como a ficha mostra o aviso de atenção: a forma que a #10 criar.
+- Como a ficha mostra o aviso de atenção: resolvido pela `main`, `AvisarQueNaoPermiteMais()` (ajuste de 15/12, no
+  topo).
