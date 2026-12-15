@@ -35,17 +35,24 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         var corpo = Regex.Match(html, "<main[^>]*>.*?</main>", RegexOptions.Singleline).Value;
         corpo.Should().Contain("<h1 class=\"aj-titulo\">Início</h1>")
             .And.Contain("<p class=\"aj-subtitulo\">Olá, Diana Diretora. Seu perfil é de Diretoria.</p>")
-            .And.Contain("Minhas atividades").And.Contain("Prazos, situações e o que espera por você.")
+            .And.Contain("<h2 id=\"titulo-do-resumo-das-atividades\">Resumo das atividades</h2>")
+            .And.NotContain("Prazos, situações e o que espera por você.")
             .And.NotContain("Agenda da semana").And.NotContain("Audiências, reuniões e prazos dos próximos dias.")
             .And.Contain("<h2>Audiências e reuniões da semana</h2>")
             .And.Contain("Abrir agenda");
-        // O cartão "Minhas atividades" e o bloco da semana, nessa ordem: o "Abrir agenda" e as duas linhas levam a
-        // semana contada (a data depende do dia; a próxima audiência, se houver, vem depois).
+        // Os quadros da Diretoria, no modo "Minhas", e o bloco da semana, nessa ordem: o "Abrir agenda" e as duas
+        // linhas levam a semana contada (a data depende do dia; a próxima audiência, se houver, vem depois).
         var enderecos = Regex.Matches(corpo, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
-        enderecos[0].Should().Be("/atividades");
-        enderecos[1].Should().MatchRegex("^/agenda\\?visao=semana&data=\\d{4}-\\d{2}-\\d{2}$");
-        enderecos[2].Should().Be($"{enderecos[1]}&tipo=audiencia");
-        enderecos[3].Should().Be($"{enderecos[1]}&tipo=reuniao");
+        enderecos.Take(6).Should().Equal(
+            "/solicitacoes",
+            "/atividades?situacao=em-aberto&minhas=sim",
+            "/atividades?situacao=em-aberto&urgentes=sim&minhas=sim",
+            "/atividades?prazo=hoje&minhas=sim",
+            "/atividades?prazo=atrasadas&minhas=sim",
+            "/atividades?situacao=pendentes-de-conclusao&minhas=sim");
+        enderecos[6].Should().MatchRegex("^/agenda\\?visao=semana&data=\\d{4}-\\d{2}-\\d{2}$");
+        enderecos[7].Should().Be($"{enderecos[6]}&tipo=audiencia");
+        enderecos[8].Should().Be($"{enderecos[6]}&tipo=reuniao");
         enderecos.Should().NotContain("/agenda");
 
         // No mobile o título vai para a barra superior da tela, que vem antes da padrão.
@@ -88,12 +95,30 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
             .Responde<ObterMeuAcesso, UsuarioAutenticado?>(
                 new UsuarioAutenticado(Guid.NewGuid(), "Pedro Produção", TipoPerfil.Producao, Guid.NewGuid()))
             .Responde<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana, Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>>(
-                _ => throw new InvalidOperationException("banco fora do ar"));
+                _ => throw new InvalidOperationException("banco fora do ar"))
+            .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Ok(new(null, 4, 1, 0, 2, 5)));
 
         var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
 
         html.Should().Contain("Não foi possível carregar as audiências e reuniões da semana.")
-            .And.Contain("Tentar de novo").And.Contain("Minhas atividades").And.Contain("Olá, Pedro Produção.")
+            .And.Contain("Tentar de novo").And.Contain("Resumo das atividades").And.Contain("Olá, Pedro Produção.")
+            .And.NotContain("banco fora do ar");
+    }
+
+    [Fact]
+    public async Task Excecao_nos_quadros_durante_o_desenho_no_servidor_e_contida_com_Tentar_de_novo()
+    {
+        var despachante = new DespachanteCombinado()
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(
+                new UsuarioAutenticado(Guid.NewGuid(), "Pedro Produção", TipoPerfil.Producao, Guid.NewGuid()))
+            .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(_ => throw new InvalidOperationException("banco fora do ar"))
+            .Responde<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana, Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>>(
+                Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>.Ok(new(new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 16), 3, 1, null)));
+
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
+
+        html.Should().Contain("Não foi possível carregar o resumo das atividades.")
+            .And.Contain("Tentar de novo").And.Contain("Audiências e reuniões da semana").And.Contain("Olá, Pedro Produção.")
             .And.NotContain("banco fora do ar");
     }
 
@@ -107,8 +132,10 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
 
         var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
 
-        html.Should().Contain("Olá, Carla Cliente.").And.NotContain("Audiências e reuniões da semana").And.NotContain("Abrir agenda");
+        html.Should().Contain("Olá, Carla Cliente.").And.NotContain("Audiências e reuniões da semana").And.NotContain("Abrir agenda")
+            .And.NotContain("Resumo das atividades");
         despachante.Recebidas.OfType<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana>().Should().BeEmpty();
+        despachante.Recebidas.OfType<ObterQuadrosDoInicio>().Should().BeEmpty();
     }
 
     [Fact]

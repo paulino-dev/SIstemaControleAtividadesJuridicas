@@ -1,4 +1,5 @@
 using AtividadesJuridicas.Application.Agenda;
+using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
 using AtividadesJuridicas.Web.Components.Pages;
@@ -13,8 +14,19 @@ public class InicioInterativoTests : TelaInterativa
 
     private const string AvisoDoBloco = "Não foi possível carregar as audiências e reuniões da semana.";
 
-    private IRenderedComponent<Home> Inicio() =>
-        Desenhar<Home>();
+    private static readonly QuadrosDoInicio Quadros = new(null, 4, 1, 0, 2, 5);
+
+    // Os quadros de atividades (#12) respondem; cada teste combina o resto.
+    private IRenderedComponent<Home> Inicio()
+    {
+        if (!_quadrosCombinados)
+            Despachante.Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Ok(Quadros));
+        return Desenhar<Home>();
+    }
+
+    private bool _quadrosCombinados;
+
+    private static List<string> Titulos(IRenderedComponent<Home> tela) => [.. tela.FindAll("h2").Select(h => h.TextContent)];
 
     [Fact]
     public void Excecao_no_bloco_mostra_o_aviso_e_mantem_a_tela()
@@ -29,8 +41,8 @@ public class InicioInterativoTests : TelaInterativa
         var tentar = tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo");
         tentar.ClassList.Should().Contain("aj-botao--secundario");
         tela.Find("h1.aj-titulo").TextContent.Should().Be("Início");
-        tela.Markup.Should().Contain("Minhas atividades").And.Contain("Olá, Pedro Produção.");
-        tela.FindAll("h2").Should().NotContain(h => h.TextContent == "Audiências e reuniões da semana");
+        tela.Markup.Should().Contain("Olá, Pedro Produção.");
+        Titulos(tela).Should().Equal("Resumo das atividades");
     }
 
     [Fact]
@@ -45,7 +57,7 @@ public class InicioInterativoTests : TelaInterativa
 
         tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo").Click();
 
-        tela.WaitForAssertion(() => tela.Find("h2").TextContent.Should().Be("Audiências e reuniões da semana"));
+        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana"));
         tela.WaitForAssertion(() => tela.FindAll(".aj-linha__lado strong").Select(s => s.TextContent).Should().Equal("3", "1"));
         tela.Markup.Should().NotContain(AvisoDoBloco);
         chamadas.Should().Be(2);
@@ -62,7 +74,62 @@ public class InicioInterativoTests : TelaInterativa
         var tela = Inicio();
 
         tela.WaitForAssertion(() => tela.Find(".aj-aviso--erro").TextContent.Should().Contain("Seu acesso foi encerrado. Entre novamente."));
-        tela.Markup.Should().NotContain("Minhas atividades").And.NotContain("Audiências e reuniões da semana")
+        tela.Markup.Should().NotContain("Resumo das atividades").And.NotContain("Audiências e reuniões da semana")
             .And.NotContain("Acesso negado.");
+    }
+
+    // ---- O bloco dos quadros (#12) ----
+
+    private const string AvisoDosQuadros = "Não foi possível carregar o resumo das atividades.";
+
+    [Fact]
+    public void Quadros_vem_antes_da_semana_e_o_cartao_Minhas_atividades_saiu()
+    {
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
+            .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo));
+
+        var tela = Inicio();
+
+        Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana");
+        tela.Markup.Should().NotContain("Minhas atividades").And.NotContain("Prazos, situações e o que espera por você.");
+    }
+
+    [Fact]
+    public void Excecao_nos_quadros_e_contida_com_Tentar_de_novo()
+    {
+        var chamadas = 0;
+        _quadrosCombinados = true;
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao)
+            .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo))
+            .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(_ =>
+                ++chamadas == 1 ? throw new InvalidOperationException("banco fora do ar") : Resultado<QuadrosDoInicio>.Ok(Quadros));
+
+        var tela = Inicio();
+
+        tela.Find(".aj-aviso--erro").TextContent.Should().Contain(AvisoDosQuadros).And.NotContain("banco fora do ar");
+        Titulos(tela).Should().Equal("Audiências e reuniões da semana");
+
+        tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo").Click();
+
+        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana"));
+        tela.Markup.Should().NotContain(AvisoDosQuadros);
+        chamadas.Should().Be(2);
+    }
+
+    [Fact]
+    public void Perder_o_acesso_nos_quadros_encerra_a_tela()
+    {
+        _quadrosCombinados = true;
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao)
+            .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo))
+            .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+
+        var tela = Inicio();
+
+        tela.WaitForAssertion(() => tela.Find(".aj-aviso--erro").TextContent.Should().Contain("Seu acesso foi encerrado. Entre novamente."));
+        tela.Markup.Should().NotContain("Resumo das atividades").And.NotContain("Acesso negado.");
     }
 }
