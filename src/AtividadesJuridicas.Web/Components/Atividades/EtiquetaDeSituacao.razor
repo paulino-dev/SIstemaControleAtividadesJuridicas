@@ -1,6 +1,7 @@
 @* A situação da atividade como etiqueta do design system; a entrega vencida ganha a etiqueta Atrasada ao lado.
    Na tabela (quadro do desktop), a Concluída leva o visto e a Atrasada o relógio, sem ponto. Fora dela (cartões e
-   ficha), todas com ponto e nenhum ícone. *@
+   ficha), todas com ponto e nenhum ícone. A marca Urgente (na atividade não encerrada, ou na tela que a traz de volta)
+   vem por último, com o contorno e o ícone de atenção, em todas as visões. *@
 @if (NaTabela && Status == StatusAtividade.Concluida)
 {
     <span class="aj-etiqueta aj-etiqueta--concluida aj-etiqueta--com-icone"><Icone Nome="confirmar" />@RotulosDeAtividade.Status(Status)</span>
@@ -20,11 +21,18 @@ else
         <span class="aj-etiqueta aj-etiqueta--atrasada aj-etiqueta--com-ponto">Atrasada</span>
     }
 }
+@if (Urgente)
+{
+    <span class="aj-etiqueta aj-etiqueta--urgente"><Icone Nome="atencao" />Urgente</span>
+}
 
 @code {
     [Parameter, EditorRequired] public StatusAtividade Status { get; set; }
 
     [Parameter] public bool Atrasada { get; set; }
+
+    /// <summary>A etiqueta Urgente: quem chama passa <c>MostraUrgente</c> (ou a marca guardada, nas telas de volta).</summary>
+    [Parameter] public bool Urgente { get; set; }
 
     /// <summary>Na tabela do desktop: o visto na Concluída e o relógio na Atrasada. Fora dela, o ponto em todas.</summary>
     [Parameter] public bool NaTabela { get; set; }

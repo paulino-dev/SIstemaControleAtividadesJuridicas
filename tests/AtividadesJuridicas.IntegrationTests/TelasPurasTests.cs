@@ -789,7 +789,7 @@ public class TextosDeAtividadeTests
 public class FiltroDeSituacaoTests
 {
     public static TheoryData<string> ValoresDaUrl() =>
-        ["em-aberto", "criada", "em-andamento", "suspensa", "cancelada", "reaberta", "para-correcao", "corrigida", "feita", "concluida"];
+        ["em-aberto", "pendentes-de-conclusao", "criada", "em-andamento", "suspensa", "cancelada", "reaberta", "para-correcao", "corrigida", "feita", "concluida"];
 
     [Theory]
     [MemberData(nameof(ValoresDaUrl))]
@@ -819,8 +819,8 @@ public class FiltroDeSituacaoTests
     [Fact]
     public void Ordem_do_seletor() =>
         FiltroDeSituacao.OrdemDoSeletor.Select(f => f.Rotulo).Should().Equal(
-            "Todas", "Em aberto", "Criada", "Em andamento", "Suspensa", "Cancelada", "Reaberta", "Para correção", "Corrigida",
-            "Feita", "Concluída");
+            "Todas", "Em aberto", "Pendentes de conclusão (inclui as suspensas)", "Criada", "Em andamento", "Suspensa",
+            "Cancelada", "Reaberta", "Para correção", "Corrigida", "Feita", "Concluída");
 }
 
 /// <summary>A origem de Produtores que a ficha da atividade e as telas de ação levam adiante, e o voltar da ficha.</summary>
