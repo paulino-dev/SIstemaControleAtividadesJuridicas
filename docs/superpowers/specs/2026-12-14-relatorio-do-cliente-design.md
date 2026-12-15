@@ -1,7 +1,7 @@
 # Relatório do cliente por período
 
 Data: 2026-12-14
-Estado: revisto após a primeira revisão (respostas do dono do produto e decisões do coordenador aplicadas)
+Estado: em implementação (revista na liberação: diálogo no lugar da tela própria, limite de tamanho, base da #8 como entregue)
 Origem: issue #14 (épico #5, "Melhorias de dezembro"); pedido de Jonas em 17/11/2026, item 10 de
 `docs/melhorias-clientes/2026-11-17-a-18/README.md`
 Depende de (todas na `main` antes de começar): #8 (base comum de relatórios e `ICalendarioDoEscritorio` com
@@ -25,13 +25,14 @@ em duas versões:
 
 ### Critérios de sucesso
 
-- A Diretoria escolhe o período e a versão, vê uma prévia na tela e baixa o PDF ou o Excel com um clique.
+- A Diretoria abre o relatório pela ficha do cliente, num diálogo: escolhe o período, a versão e o formato, vê o
+  resumo do que vai no arquivo e baixa o PDF ou o Excel com um clique.
 - A versão para o cliente nunca traz nada que o portal não mostre. Isso vale para o modelo, para o PDF, para o Excel,
-  para a prévia e para os metadados dos arquivos. Os testes conferem por uma lista positiva de colunas e por
+  para o resumo do diálogo e para os metadados dos arquivos. Os testes conferem por uma lista positiva de colunas e por
   sentinelas (seção 10).
 - O relatório conta o período como ele foi: entra a atividade que esteve não encerrada em algum momento do período.
   A situação mostrada, da atividade e da solicitação, é a do fim do período, lida no histórico.
-- Toda prévia e todo download ficam registrados na auditoria, com o período, a versão e o formato.
+- Todo resumo e todo download ficam registrados na auditoria, com o período, a versão e o formato.
 
 ### Fora do escopo
 
@@ -60,7 +61,9 @@ em duas versões:
 | Quem gera | Só a Diretoria | Proposta aceita |
 | Período | De e Até, datas do fuso do escritório; começa no mês corrente (dia 1 até hoje); sem máximo | Proposta aceita |
 | Atividades | Lista com as datas principais, sem linha do tempo | Proposta aceita |
-| Tela | Rota própria com prévia. No desktop, botão "Relatório" no cabeçalho da ficha; no tablet e no celular, cartão-atalho (seção 8) | Proposta revista, aprovada pelo dono do produto |
+| Acesso | No desktop, botão "Relatório" no cabeçalho da ficha; no tablet e no celular, cartão-atalho no painel "Dados" (seção 8) | Proposta revista, aprovada pelo dono do produto |
+| Escolhas | Num diálogo sobre a ficha, com o resumo do que vai no arquivo, e não numa tela própria com prévia (princípio 1 de `docs/principios-da-aplicacao.md`, declarado depois da primeira versão desta spec) | Princípio da aplicação, na liberação pelo coordenador |
+| Tamanho | Até 5.000 linhas somando as tabelas; acima disso, pede um período menor (seção 6) | Proposta, na implementação |
 | Até no futuro | Não vale | Proposta |
 | Versão padrão | "Para o cliente" | Proposta |
 
@@ -68,8 +71,8 @@ em duas versões:
 
 1. **Um montador único que devolve o relatório pronto no modelo da base (escolhida).** Os casos de uso leem os dados
    do cliente por uma porta de leitura e entregam tudo a um montador puro, que aplica as regras do período e da
-   versão e devolve o `Relatorio` da #8. Duas requisições usam o mesmo montador: a da prévia e a do download. A
-   prévia, o PDF e o Excel saem do mesmo modelo. O que a versão para o cliente esconde é decidido num lugar só e
+   versão e devolve o `Relatorio` da #8. Duas requisições usam o mesmo montador: a do resumo do diálogo e a do
+   download. O resumo, o PDF e o Excel saem do mesmo modelo. O que a versão para o cliente esconde é decidido num lugar só e
    testado sem banco.
 2. **Montar o relatório na camada Web, a partir das consultas que já existem** (`ListarAtividades`,
    `ListarProcessos`, `ListarEventos`, `ListarSolicitacoes`). Descartada: as listagens são paginadas e não sabem do
@@ -115,21 +118,17 @@ Esta spec não redefine nada disso. A #14 acrescenta, cada item com teste:
    - tipo de evento (`RotulosDeAgenda.Tipo`).
 
    As classes CSS continuam na Web. Nenhum texto muda.
-2. **Componente de prévia** (`Components/Relatorios/PreviaDoRelatorio.razor`). Desenha qualquer `Relatorio` com as
-   classes `aj-`: a faixa de aviso, o cabeçalho, os totais, e cada tabela num painel. No desktop as tabelas são
-   `aj-tabela`; no tablet e no celular, linhas `aj-linha` com a primeira coluna como título e as demais como
-   "Rótulo: valor". Usa a formatação comum de célula da base, para a prévia escrever igual ao arquivo. A #8 poderá
-   usá-lo depois.
-3. **Metadados dos arquivos.** O autor do PDF (`Author`) e do Excel (`Creator`, `LastModifiedBy`) é "Araújo
+2. **Metadados dos arquivos.** O autor do PDF (`Author`) e do Excel (`Author`, `LastModifiedBy`) é "Araújo
    Advocacia". O nome de quem emitiu nunca vai para os metadados, em nenhuma versão: ele só aparece no rodapé, quando
-   `EmitidoPor` não é nulo. Se a #8 já fizer assim, fica só o teste.
-4. **Andamento da consulta, de até 4.000 caracteres, sem nenhuma quebra de linha.** A #8 testa o `TextoLongo` de
+   `EmitidoPor` não é nulo. A #8 não preenche os metadados; a #14 os preenche nos dois geradores, com teste.
+3. **Andamento da consulta, de até 4.000 caracteres, sem nenhuma quebra de linha.** A #8 testa o `TextoLongo` de
    4.000 caracteres atravessando a página. A #14 acrescenta o caso de uma palavra só, sem espaços nem quebras, nos
    dois formatos. Se a QuestPDF não conseguir partir essa linha, a seção "Última consulta dos processos" deixa de ser
    tabela e passa a blocos: um bloco por processo, com os campos empilhados. Nesse caso, a base ganha um tipo de seção
-   em blocos, nos dois geradores e na prévia.
+   em blocos, nos dois geradores.
 
-A proteção contra fórmula no Excel e o texto longo já são da base; a #14 só os usa.
+A proteção contra fórmula no Excel e o texto longo já são da base; a #14 só os usa. Não há componente de prévia: o
+diálogo mostra só os totais do modelo (seção 8).
 
 ## 4. O período e as regras de tempo
 
@@ -377,7 +376,7 @@ seção anterior, sem limite de data. Vazio: "Nenhum compromisso marcado."
 
 | Requisição | Quem | O que faz | Auditoria |
 |---|---|---|---|
-| `ObterRelatorioDoCliente(ClienteId, De, Ate, Versao)` (datas `DateOnly?` e o enum, vindos da página) | Diretoria | Devolve o `Relatorio` montado, para a prévia | `Visualizou` |
+| `ObterRelatorioDoCliente(ClienteId, De, Ate, Versao)` (datas `DateOnly?` e o enum, vindos do diálogo) | Diretoria | Devolve o `Relatorio` montado; o diálogo mostra os totais dele como resumo | `Visualizou` |
 | `BaixarRelatorioDoCliente(ClienteId, De, Ate, Versao, Formato)` (os quatro como texto opcional, vindos da consulta da URL) | Diretoria | Confere o acesso; depois lê os textos (`aaaa-MM-dd`, `cliente`/`interna`, `pdf`/`excel`), monta o mesmo `Relatorio`, gera o arquivo pela porta da base e devolve `ArquivoParaBaixar` | `Baixou` |
 
 O download recebe texto para seguir o contrato da #8: quem não tem acesso recebe 403, nunca 400. Texto que não se
@@ -386,8 +385,12 @@ lê dá `Validacao`, com "Informe o início e o fim do período." (data ausente 
 
 - As duas são `IConsultaAuditavel`, com recurso `RelatorioDoCliente`, `RecursoId` igual ao cliente e `Detalhe` com
   `De`, `Ate`, `Versao` (e `Formato` no download).
-- As duas passam pelo mesmo ponto: validação, acesso, leitura e montador. Assim, a prévia e o arquivo nunca respondem
+- As duas passam pelo mesmo ponto: validação, acesso, leitura e montador. Assim, o resumo e o arquivo nunca respondem
   diferente ao mesmo pedido.
+- **Tamanho.** A geração da base é síncrona e não tem limite de linhas. O volume de um cliente costuma ser pequeno,
+  mas um período de anos de um cliente grande pode não ser. Por isso, quando as tabelas do relatório somam mais de
+  5.000 linhas, o preparo responde `Validacao`: "O relatório passou de 5.000 linhas. Escolha um período menor." Isso
+  vale para o resumo e para o download, então o diálogo avisa antes de alguém baixar.
 - `VersaoDoRelatorioDoCliente`: `ParaOCliente = 1`, `Interna = 2`.
 - Respostas:
   - sem ator, ou ator fora da Diretoria: `AcessoNegado`, "Acesso negado." Inclui o usuário de cliente: as
@@ -427,58 +430,81 @@ Rota nova em `RelatoriosEndpoints`, no molde da #8:
 - Executa `BaixarRelatorioDoCliente`, repassando os quatro parâmetros como texto.
 - As respostas são as da base: o anexo, 400 (parâmetro ausente ou mal escrito, período inválido), 403, 404 e 401
   sem sessão, sempre sem corpo nos erros.
-- O link da página usa o atributo `download`, como na #8.
+- O link do diálogo usa o atributo `download` e `data-enhance-nav="false"`, como na #8.
 
-Os dados podem mudar entre a prévia e o download, porque cada um lê o banco na hora. O arquivo é sempre o retrato do
-momento do download. A página diz isso numa linha de ajuda (seção 8).
+Os dados podem mudar entre o resumo e o download, porque cada um lê o banco na hora. O arquivo é sempre o retrato do
+momento do download. O diálogo diz isso numa linha de ajuda (seção 8).
 
 ## 8. Tela
 
 ### Ficha do cliente
 
-- **Desktop:** botão "Relatório" (`aj-botao aj-botao--fantasma`, link para `/clientes/{id}/relatorio`) antes de
-  "Inativar", no espaço marcado no print.
+- **Desktop:** botão "Relatório" (`aj-botao aj-botao--fantasma`, id `relatorio-desktop`) antes de "Inativar", no
+  espaço marcado no print. Abre o diálogo.
 - **Tablet e celular:** a barra fixa continua com "Inativar" e "Editar". No celular ela é uma grade de duas colunas,
-  e um terceiro botão quebraria a linha. O relatório entra como `CartaoAtalho` no topo do painel "Dados", com ícone
-  `documento`, título "Relatório do cliente" e descrição "Atividades e solicitações de um período, em PDF ou Excel."
+  e um terceiro botão quebraria a linha. O relatório entra como `CartaoAtalho` no topo do painel "Dados", com:
+  - ícone `documento`;
+  - título "Relatório do cliente";
+  - descrição "Atividades e solicitações de um período, em PDF ou Excel.";
+  - id `relatorio-cartao`.
+
+  Como abre o diálogo, e não outra tela, o cartão é um `<button type="button">` com as classes do cartão-atalho:
+  - `CartaoAtalho` ganha os parâmetros opcionais `AoClicar` e `Id`; sem `AoClicar`, continua sendo o link de hoje;
+  - o botão precisa de uma regra nova (largura total, texto à esquerda, cursor), que entra primeiro no artefato do
+    design system, numa seção própria "Cartão-atalho como botão (dez/2026)", e depois é copiada para
+    `componentes.css`.
 - Só para a Diretoria, como os outros botões.
+- Ao fechar o diálogo, o foco volta ao botão que o abriu (o de cima ou o cartão, o que estiver à vista), como no
+  "Inativar".
 
-### Página `/clientes/{id}/relatorio`
+### Diálogo "Gerar relatório"
+
+Princípio 1 da aplicação: a escolha do período, da versão e do formato é ação simples e abre um diálogo
+(`Dialogo.razor`) sobre a ficha. Componente `Components/Clientes/RelatorioDoCliente.razor`.
 
 ```
-< Ana Beatriz Moura
-Relatório do cliente
-Ana Beatriz Moura · Pessoa física
+Gerar relatório                                                   [x]
+Atividades e solicitações de Ana Beatriz Moura num período.
 
-  De [01/12/2026]   Até [14/12/2026]   Versão (•) Para o cliente  ( ) Interna   [Ver prévia]
+De [01/12/2026]        Até [14/12/2026]
+Versão   (•) Para o cliente   ( ) Interna
+Formato  (•) PDF              ( ) Excel
 
-  [Baixar PDF]  [Baixar Excel]
-  O arquivo é gerado na hora do download, com os dados desse momento.
+[!] Versão interna: contém dados que não vão para o cliente.   (só na interna)
 
-  (prévia: aviso de uso interno, se houver · cabeçalho · totais · uma seção por tabela)
+No arquivo: Atividades 6 · Concluídas no período 3 · Solicitações 1
+O arquivo é gerado na hora do download, com os dados desse momento.
+--------------------------------------------------------------------
+                                              [Voltar]  [Baixar]
 ```
 
-- Cabeçalho de detalhe com volta para a ficha do cliente. Título "Relatório do cliente"; subtítulo com o nome e o
-  tipo do cliente.
-- Campos De e Até (tipo data), começando no dia 1 do mês corrente e em hoje. A versão é escolhida por dois botões
-  de opção e começa em "Para o cliente".
-- "Ver prévia" executa `ObterRelatorioDoCliente` e desenha o resultado com `PreviaDoRelatorio`. A página abre já com
-  a prévia do período padrão.
-- "Baixar PDF" e "Baixar Excel" são links para a rota do download, com os valores da **última prévia mostrada**.
-  - Se um campo muda sem nova prévia, os dois viram `<a>` sem `href`, com `aria-disabled="true"` e a classe de botão
-    desabilitado, e a ajuda passa a dizer "Atualize a prévia para baixar." Voltam com a prévia nova.
-  - Sem prévia válida (erro), também ficam desabilitados.
-- Erros:
-  - validação aparece num `Aviso` de erro acima da prévia;
-  - falha de consulta usa `EstadoDaLista`, com "Tentar de novo";
-  - acesso negado encerra o acesso, como na ficha;
-  - cliente inexistente mostra "Cliente não encontrado."
-- Para a Produção, a página mostra "Página não encontrada" (como Documentos comuns) e não é montada. O cliente já não
-  alcança páginas internas.
+- Título "Gerar relatório". A ajuda com o nome do cliente é o `aria-describedby`.
+- **Campos:**
+  - De e Até (`InputDate`), começando no dia 1 do mês corrente e em hoje;
+  - Versão, por dois botões de opção ("Para o cliente" e "Interna"), começando em "Para o cliente";
+  - Formato, por dois botões de opção ("PDF" e "Excel"), começando em "PDF".
+- **Resumo.** Ao abrir, e a cada mudança de De, Até ou Versão, o diálogo executa `ObterRelatorioDoCliente` e mostra
+  os totais do modelo na linha "No arquivo: …", como "Rótulo valor", separados por " · ". O formato não muda o
+  resumo e não refaz a consulta.
+  - Enquanto consulta, a linha diz "Calculando…".
+  - Uma resposta que chega depois de outra mais nova é descartada.
+- **Baixar** é o botão primário do rodapé: um link `<a download data-enhance-nav="false">` para a rota do download,
+  com os valores do último resumo mostrado e o formato escolhido.
+  - Enquanto o resumo não corresponde aos campos (consultando, ou depois de erro), o link fica sem `href`, com
+    `aria-disabled="true"`.
+  - Baixar não fecha o diálogo: a pessoa pode baixar o outro formato em seguida.
+- **Voltar** (secundário), Esc e o botão de fechar fecham o diálogo.
+- **Erros:**
+  - a validação do período e o limite de tamanho aparecem num `Aviso` de erro dentro do diálogo, sem apagar os
+    campos;
+  - uma falha de consulta mostra "Não foi possível calcular o resumo." com o botão "Tentar de novo";
+  - acesso negado encerra o acesso, como na ficha.
+- O diálogo só existe para a Diretoria: a Produção nem vê os botões, e as requisições a recusam (seção 6).
+- O componente entra em `Migradas` de `TelasNoDesignSystemTests`.
 
 ## 9. Auditoria
 
-- Prévia: `Visualizou`. Download: `Baixou`. Os dois no recurso `RelatorioDoCliente`, com o cliente em `RecursoId` e
+- Resumo do diálogo: `Visualizou`. Download: `Baixou`. Os dois no recurso `RelatorioDoCliente`, com o cliente em `RecursoId` e
   `{ De, Ate, Versao, Formato? }` em `Detalhe`.
 - Tentativa sem permissão: o executor registra o acesso negado, como em qualquer requisição.
 - Nada é gravado em entidade, então não há registro na trilha de alterações.
@@ -565,14 +591,14 @@ Ana Beatriz Moura · Pessoa física
   está no texto extraído (PdfPig, como nos testes da #8) e o Excel guarda a célula inteira.
 - Usuário de cliente que pede `ObterRelatorioDoCliente` ou o download recebe `AcessoNegado` (403 no endpoint).
 
-### Vazamento nos arquivos e na prévia
+### Vazamento nos arquivos e no diálogo
 
 Com os mesmos dados sentinela, para a versão para o cliente:
 
 - o texto extraído do PDF não contém nenhuma sentinela;
 - nenhuma célula de nenhuma aba do Excel a contém;
 - os metadados dos dois arquivos não a contêm;
-- a marcação da prévia (bUnit) não a contém.
+- o resumo do diálogo só mostra totais, que vêm do modelo já conferido no montador.
 
 Para a versão interna, as sentinelas esperadas aparecem.
 
@@ -582,6 +608,7 @@ Para a versão interna, as sentinelas esperadas aparecem.
 - Produção e usuário de cliente recebem `AcessoNegado`, e o endpoint responde 403 aos dois.
 - Cliente inexistente.
 - Validações do período e da versão.
+- Limite de 5.000 linhas, com a mensagem.
 - Atividades, eventos e solicitações excluídos não entram.
 - Limites do dia no fuso do escritório.
 - O filtro prévio no banco não perde caso nenhum da tabela da seção 4: o mesmo conjunto passado pelo banco e pela
@@ -595,19 +622,22 @@ Para a versão interna, as sentinelas esperadas aparecem.
 
 ### Tela (bUnit)
 
-- **Ficha:** botão "Relatório" no desktop e cartão-atalho no tablet e no celular, só para a Diretoria.
-- **Página:**
-  - abre com o período padrão e a prévia;
-  - os links de baixar perdem o `href` e ganham `aria-disabled` quando um campo muda, e voltam depois de "Ver
-    prévia";
-  - os links levam a versão e o período da prévia;
+- **Ficha:** botão "Relatório" no desktop e cartão-atalho (botão) no tablet e no celular, só para a Diretoria. Os
+  dois abrem o diálogo.
+- **Diálogo:**
+  - abre com o período padrão, "Para o cliente", "PDF" e o resumo;
+  - o link "Baixar" leva o período, a versão e o formato do último resumo;
+  - mudar De, Até ou Versão tira o `href` (com `aria-disabled`) até o resumo novo chegar;
+  - mudar o formato troca só o `formato=` do link, sem nova consulta;
+  - resposta atrasada é descartada;
   - aviso da versão interna;
-  - mensagens de validação;
-  - a Produção vê "Página não encontrada".
+  - mensagens de validação e do limite dentro do diálogo, com os campos preservados;
+  - falha de consulta com "Tentar de novo".
 
 ### Conferência visual
 
-O PDF e o Excel das duas versões são abertos e conferidos a olho uma vez, no ambiente descartável.
+- No navegador, em 1440, 834 e 390 de largura: o botão, o cartão, o diálogo e o download.
+- O PDF e o Excel das duas versões são abertos e conferidos a olho, gerados no contêiner `aspnet:10.0`, como a #8.
 
 ## 11. Emendas à `2026-10-06-modelagem-dominio-design.md`
 
@@ -621,7 +651,7 @@ A aplicar junto com a implementação.
 
 **Seção 10, consultas registradas:** item novo.
 
-> - Relatório do cliente: a prévia registra `Visualizou` e o download registra `Baixou`, no recurso
+> - Relatório do cliente: o resumo do diálogo registra `Visualizou` e o download registra `Baixou`, no recurso
 >   `RelatorioDoCliente`, com o cliente em `RecursoId` e o período, a versão e o formato em `Detalhe`.
 
 ## 12. Para o construtor
@@ -633,6 +663,6 @@ A aplicar junto com a implementação.
   - `ExportarProdutividadeDoProdutor` e `ObterProdutividadeDoProdutor` (validação comum a duas requisições);
   - `RelatoriosEndpoints` (download);
   - `ClienteFicha.razor` (ações da ficha);
-  - `Documentos comuns` (página negada à Produção).
+  - `MudancaDeSituacao.razor` (diálogo sobre a ficha) e `PainelDeProdutividade.razor` (links de download).
 - **Acréscimos à base** (seção 3) ficam no mesmo lugar dela, nunca como cópia.
 - **Textos:** os rótulos e as mensagens desta spec valem como estão.

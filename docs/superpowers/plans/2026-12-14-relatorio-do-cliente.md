@@ -3,13 +3,15 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Na ficha do cliente, a Diretoria gera o relatório do cliente num período, em duas versões ("Para o cliente" e
-"Interna"). Vê a prévia na tela e baixa o PDF ou o Excel.
+"Interna"). Escolhe período, versão e formato num diálogo sobre a ficha, vê o resumo do que vai no arquivo e baixa o
+PDF ou o Excel.
 
 **Architecture:** Uma porta de leitura (EF, sem rastreamento) devolve os dados crus do cliente. Um montador puro na
 Application aplica as regras de tempo e de versão e devolve o `Relatorio` da base da #8. Duas requisições usam o mesmo
-preparo: `ObterRelatorioDoCliente` (prévia, `Visualizou`) e `BaixarRelatorioDoCliente` (arquivo pela porta
-`IGeradorDeRelatorio`, `Baixou`). A Web ganha a rota em `RelatoriosEndpoints`, o componente genérico de prévia, a
-página `/clientes/{id}/relatorio` e o acesso pela ficha.
+preparo: `ObterRelatorioDoCliente` (resumo do diálogo, `Visualizou`) e `BaixarRelatorioDoCliente` (arquivo pela porta
+`IGeradorDeRelatorio`, `Baixou`). O preparo recusa relatórios com mais de 5.000 linhas. A Web ganha a rota em
+`RelatoriosEndpoints`, o diálogo `Components/Clientes/RelatorioDoCliente.razor` e o acesso pela ficha (botão no
+desktop, cartão-atalho em "Dados").
 
 **Tech Stack:** .NET 10, ASP.NET Core Blazor Server, EF Core + Npgsql, QuestPDF e ClosedXML (já trazidos pela #8),
 xUnit + FluentAssertions, bUnit, Testcontainers PostgreSQL.
@@ -52,6 +54,28 @@ tarefa. As seções citadas abaixo (§) são dela.
    escreve "—", sem exceção. Teste na Tarefa 5.
 5. **Transição às 02:59 UTC do dia De.** Ainda é o dia anterior no fuso do escritório (UTC−3), portanto conta como
    antes do início. Teste na Tarefa 6, com banco.
+
+## Nomes da base (conferidos na origin/main 4bb0099)
+
+A base da #8 entrou com os nomes da spec `983cb66`. Correspondências e detalhes que importam aqui:
+
+- `Application/Relatorios/Relatorio.cs`: `Relatorio(Titulo, NomeDoArquivo, Orientacao, Cabecalho, Totais, Tabelas,
+  EmitidoEm, EmitidoPor, Aviso = null, Observacao = null)`; `TabelaDoRelatorio(Titulo, Colunas, Grupos, TextoDeVazio,
+  RotuloDoGrupo = null)` com `TotalDeLinhas`; `GrupoDaTabela(Titulo?, Linhas)`; `ColunaDoRelatorio(Titulo, Tipo, Peso,
+  TextoQuandoZero)`; `TotalDoRelatorio(Rotulo, int Valor, Destaque)`; `ItemDoCabecalho(Rotulo, Valor)`;
+  `OrientacaoDoRelatorio { Retrato, Paisagem }`; `RelatorioLimites` (texto 500, texto longo 4000, nome 80).
+- Células: `CelulaDeTexto`, `CelulaDeData(DateOnly?)`, `CelulaDeDataHora(DateTime?)` (já em hora local),
+  `CelulaDeNumero(int?)`. `FormatacaoDeRelatorio.Texto(celula, coluna)`.
+- `FormatoDeRelatorio { Pdf, Excel }` e `FormatosDeRelatorio.TentarLer(texto, out formato)`.
+- `IGeradorDeRelatorio.Gerar(Relatorio, FormatoDeRelatorio) -> ArquivoParaBaixar`; `NomeDeArquivo.Limpo(string)`.
+- Caso de uso de molde: `ExportarProdutividadeDoProdutor` (acesso antes dos textos, `Detalhe` com textos cortados em
+  20 caracteres, mensagem "Formato inválido. Use pdf ou excel.").
+- Endpoint: `Web/Infra/RelatoriosEndpoints.cs`, `ResponderSemPaginaDeStatus`, `nosniff` e `no-store`.
+- Geradores: `Infrastructure/Relatorios/GeradorDePdf.cs` e `GeradorDeExcel.cs`. Nenhum dos dois preenche metadados
+  (Tarefa 9). QuestPDF 2026.9.2: fontes registradas pelo arquivo, `ThrowOnMissingTextGlyphs = false`,
+  `UseSystemFonts = false`.
+- Testes de molde: `IntegrationTests/GeradorDePdfTests.cs`, `GeradorDeExcelTests.cs`, `RelatoriosWebTests.cs` e
+  `RelatorioDeExemplo.cs` (`Texto(bytes)` extrai o texto do PDF com PdfPig).
 
 ---
 
@@ -380,7 +404,8 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
 ```
 
   - `RecursoId = ClienteId`.
-  - `Detalhe = DetalheDeConsulta.Serializar(new { De, Ate, Versao, Formato })`; sem `Formato` na prévia.
+  - `Detalhe = DetalheDeConsulta.Serializar(new { De, Ate, Versao, Formato })`; sem `Formato` no resumo. No
+    download, os textos vão cortados em 20 caracteres, como na #8.
   - O download confere o acesso **antes** de ler os textos.
     - Datas: `DateOnly.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture, …)`; falha dá a mensagem de
       data ausente.
@@ -393,8 +418,11 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
   - `Validacoes_do_periodo`: cinco casos, com as mensagens exatas da §4.
   - `Periodo_de_um_dia_e_valido_e_vai_de_um_inicio_de_dia_ao_seguinte` (Review Focus 3): De = Até = hoje e a leitura
     recebe `[InicioDoDiaEmUtc(hoje), InicioDoDiaEmUtc(hoje + 1))`.
-  - `Baixar_entrega_o_mesmo_relatorio_da_previa_ao_gerador`: o gerador falso guarda o `Relatorio` recebido, e ele
-    é igual ao da prévia com os mesmos dados.
+  - `Baixar_entrega_o_mesmo_relatorio_do_resumo_ao_gerador`: o gerador falso guarda o `Relatorio` recebido, e ele
+    é igual ao do resumo com os mesmos dados.
+  - `Mais_de_5000_linhas_pede_periodo_menor`: com 5.001 linhas somando as tabelas, as duas requisições respondem
+    `Validacao` "O relatório passou de 5.000 linhas. Escolha um período menor." e o gerador não é chamado; com 5.000,
+    passa.
   - `Nome_do_arquivo_saneado` (Review Focus 2): cliente `"Ana / Beatriz: Ltda. 🙂"` gera
     `relatorio-cliente-2026-11-01-a-2026-11-30-para-o-cliente-ana-beatriz-ltda`. Outro teste: um nome de 120
     caracteres mantém as datas e a versão, e só o nome é cortado.
@@ -411,8 +439,10 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
   - `Versao` fora do enum dá `Validacao`, "Versão inválida."
   - `Hoje` vem de `ICalendarioDoEscritorio.Hoje` e `AgoraUtc` de `IRelogio`.
   - Os dois manipuladores chamam o preparo; o de baixar entrega o resultado a `IGeradorDeRelatorio.Gerar`.
+  - Limite: `RelatorioDoClienteLimites.LinhasMaximas = 5000`, conferido sobre `Tabelas.Sum(t => t.TotalDeLinhas)`
+    depois de montar.
 - [ ] **Step 4:** Build, depois `dotnet test --no-build --filter "FullyQualifiedName~RelatorioDoClienteTests"`. Verde.
-- [ ] **Step 5:** Commit: `feat(app): prévia e download do relatório do cliente`.
+- [ ] **Step 5:** Commit: `feat(app): resumo e download do relatório do cliente`.
 
 ### Task 8: Leitura no banco
 
@@ -456,11 +486,11 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
 ### Task 9: Acréscimos à base e download
 
 **Files:**
-- Modify: os geradores em `src/AtividadesJuridicas.Infrastructure/Relatorios/` (metadados), só se os testes abaixo
-  falharem
+- Modify: `src/AtividadesJuridicas.Infrastructure/Relatorios/GeradorDePdf.cs` e `GeradorDeExcel.cs` (metadados; a
+  base não os preenche)
 - Modify: `src/AtividadesJuridicas.Web/Infra/RelatoriosEndpoints.cs` (rota nova)
-- Test: `tests/AtividadesJuridicas.IntegrationTests/GeradoresDeRelatorioTests.cs` (o arquivo de testes de gerador da
-  #8; acrescentar casos)
+- Test: `tests/AtividadesJuridicas.IntegrationTests/GeradorDePdfTests.cs` e `GeradorDeExcelTests.cs` (acrescentar
+  casos)
 - Test: `tests/AtividadesJuridicas.IntegrationTests/RelatorioDoClienteWebTests.cs`
 
 **Interfaces:**
@@ -475,7 +505,7 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
 - [ ] **Step 2:** Rodar. Para cada teste que falhar, corrigir o gerador da base.
   - Metadados: `DocumentMetadata.Author` na QuestPDF; `workbook.Properties.Author` e `LastModifiedBy` na ClosedXML.
   - Se a palavra de 4.000 caracteres não puder ser partida entre páginas na QuestPDF (exceção de layout ou texto
-    cortado), seguir o plano B da §3, item 4: um tipo de seção em blocos na base, nos dois geradores e na prévia.
+    cortado), seguir o plano B da §3, item 4: um tipo de seção em blocos na base, nos dois geradores.
     "Última consulta dos processos" passa a usá-lo. Registrar a escolha no commit.
 - [ ] **Step 3: Testes do endpoint** (no molde de `DocumentosWebTests`, com `AplicacaoDeTeste`):
   - `Diretoria_baixa_pdf_e_excel_como_anexo`: tipo de conteúdo de cada formato, `Content-Disposition: attachment`, o
@@ -491,53 +521,59 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
     aparece no texto do PDF nem em nenhuma célula de nenhuma aba do Excel. Na interna, as sentinelas aparecem.
 - [ ] **Step 4:** Build falha (rota inexistente devolve 404 nos testes de sucesso). Implementar a rota, executando
   `BaixarRelatorioDoCliente` pelo `ExecutorDeRequisicoes`, com as respostas da base.
-- [ ] **Step 5:** Build, depois `dotnet test --no-build --filter "FullyQualifiedName~GeradoresDeRelatorio|FullyQualifiedName~RelatorioDoClienteWeb"`. Verde.
+- [ ] **Step 5:** Build, depois `dotnet test --no-build --filter "FullyQualifiedName~GeradorDe|FullyQualifiedName~RelatorioDoClienteWeb"`. Verde.
 - [ ] **Step 6:** Commit: `feat: download do relatório do cliente; geradores sem o nome de quem emitiu nos metadados`.
 
-### Task 10: Prévia, página e acesso pela ficha
+### Task 10: Diálogo do relatório e acesso pela ficha
 
 **Files:**
-- Create: `src/AtividadesJuridicas.Web/Components/Relatorios/PreviaDoRelatorio.razor`
-- Create: `src/AtividadesJuridicas.Web/Components/Pages/ClienteRelatorio.razor` (`@page "/clientes/{Id:guid}/relatorio"`)
-- Modify: `src/AtividadesJuridicas.Web/Components/Pages/ClienteFicha.razor` (`AcoesDoDesktop` e o painel "Dados")
-- Test: `tests/AtividadesJuridicas.IntegrationTests/PreviaDoRelatorioTests.cs`
-- Test: `tests/AtividadesJuridicas.IntegrationTests/ClienteRelatorioInterativoTests.cs`
+- Create: `src/AtividadesJuridicas.Web/Components/Clientes/RelatorioDoCliente.razor`
+- Modify: `src/AtividadesJuridicas.Web/Components/Layout/CartaoAtalho.razor` (parâmetros opcionais `AoClicar` e `Id`)
+- Modify: `src/AtividadesJuridicas.Web/Components/Pages/ClienteFicha.razor` (`AcoesDoDesktop`, painel "Dados" e o
+  diálogo)
+- Modify: `src/AtividadesJuridicas.Web/wwwroot/css/componentes.css` (seção "Cartão-atalho como botão (dez/2026)",
+  copiada do artefato do design system depois de entrar lá)
+- Modify: `tests/AtividadesJuridicas.UnitTests/TelasNoDesignSystemTests.cs` (`Migradas`)
+- Test: `tests/AtividadesJuridicas.IntegrationTests/RelatorioDoClienteInterativoTests.cs`
 - Modify: `tests/AtividadesJuridicas.IntegrationTests/ClienteFichaInterativaTests.cs`
 
 **Interfaces:**
-- Consumes: `ObterRelatorioDoCliente` e `Relatorio` (montado de verdade nos testes da prévia, com o montador e os dados
-  sentinela da Tarefa 5).
-- Produces: `PreviaDoRelatorio`, com o parâmetro `[Parameter, EditorRequired] Relatorio Relatorio`.
+- Consumes: `ObterRelatorioDoCliente` (o diálogo mostra `Relatorio.Totais`), a rota da Tarefa 9 e `Dialogo.razor`.
+- Produces: `RelatorioDoCliente` com os parâmetros `ClienteId`, `NomeDoCliente`, `Aberto`, `AoFechar` e
+  `AoNegarAcesso`, no molde de `MudancaDeSituacao.razor`.
 
-- [ ] **Step 1: Testes da prévia.**
-  - `Desenha_aviso_cabecalho_totais_e_uma_secao_por_tabela`.
-  - `Celula_vazia_aparece_como_travessao`.
-  - `Datas_saem_com_a_formatacao_comum`.
-  - `Versao_do_cliente_nao_tem_sentinela_na_marcacao`: `Markup` não contém nenhuma sentinela. Na interna, contém.
-- [ ] **Step 2: Testes da página** (`TelaInterativa`, despachante falso):
-  - `Abre_com_o_mes_corrente_ate_hoje_versao_do_cliente_e_a_previa`.
-  - `Links_levam_a_versao_e_o_periodo_da_previa`: `href` = `/relatorios/clientes/{id}?de=2026-12-01&ate=2026-12-14&versao=cliente&formato=pdf`
-    (e `excel`).
-  - `Mudar_um_campo_desliga_os_links_ate_a_nova_previa`: sem `href`, `aria-disabled="true"`, a ajuda "Atualize a
-    prévia para baixar."; depois de "Ver prévia", `href` de volta.
+- [ ] **Step 1: CSS no artefato.** No artefato do design system (`components/bundle.css`), uma seção nova
+  "Cartão-atalho como botão (dez/2026)" para `button.aj-cartao--atalho`: largura total, texto à esquerda, cursor,
+  sem a aparência nativa do botão, fonte herdada. Publicar e copiar só essa seção para `componentes.css`, com o
+  cabeçalho de 2 linhas.
+- [ ] **Step 2: Testes do diálogo** (`TelaInterativa`, despachante falso):
+  - `Abre_com_o_mes_corrente_ate_hoje_versao_do_cliente_pdf_e_o_resumo`: "No arquivo: Atividades 6 · Concluídas no
+    período 3 · Solicitações 1".
+  - `Baixar_leva_o_periodo_a_versao_e_o_formato_do_resumo`: `href` =
+    `/relatorios/clientes/{id}?de=2026-12-01&ate=2026-12-14&versao=cliente&formato=pdf`; com "Excel", `formato=excel`
+    sem nova consulta.
+  - `Mudar_o_periodo_ou_a_versao_refaz_o_resumo`: a nova requisição leva os valores novos e o `href` acompanha.
+  - `Enquanto_calcula_o_baixar_fica_desligado`: "Calculando…", sem `href`, `aria-disabled="true"`.
+  - `Resposta_atrasada_e_descartada`.
   - `Versao_interna_mostra_o_aviso` "Versão interna: contém dados que não vão para o cliente."
-  - `Erro_de_validacao_aparece_no_aviso`.
-  - `Producao_ve_pagina_nao_encontrada`.
-  - Ajuda fixa: "O arquivo é gerado na hora do download, com os dados desse momento."
+  - `Erro_de_validacao_aparece_no_aviso_e_preserva_os_campos` (inclui o limite de 5.000 linhas).
+  - `Falha_mostra_tentar_de_novo`: "Não foi possível calcular o resumo."
+  - `Acesso_negado_encerra`.
+  - Ajudas fixas: "Atividades e solicitações de {nome} num período." e "O arquivo é gerado na hora do download, com
+    os dados desse momento."
 - [ ] **Step 3: Testes da ficha.**
-  - `Relatorio_no_cabecalho_do_desktop_so_para_a_diretoria`: link "Relatório" para `/clientes/{id}/relatorio`.
-  - `Cartao_de_relatorio_no_painel_Dados_so_para_a_diretoria`: título "Relatório do cliente", descrição "Atividades e
-    solicitações de um período, em PDF ou Excel."
+  - `Relatorio_no_cabecalho_do_desktop_so_para_a_diretoria`: botão `relatorio-desktop` que abre o diálogo.
+  - `Cartao_de_relatorio_no_painel_Dados_so_para_a_diretoria`: botão `relatorio-cartao` com o título "Relatório do
+    cliente" e a descrição "Atividades e solicitações de um período, em PDF ou Excel.", que abre o diálogo.
   - A barra fixa continua com dois botões.
 - [ ] **Step 4:** Os testes falham.
-- [ ] **Step 5: Implementar** as três peças, com as classes e o leiaute da §8 e o padrão de `ClienteFicha`
-  (`ObterMeuAcesso`, `EncerrarAcesso`, `EstadoDaLista`, `Aviso`).
-  - A prévia usa a formatação comum de célula da base.
-  - Link ligado: com o atributo `download`, como o "Exportar" da #8.
-  - Link desligado: `<a class="aj-botao aj-botao--secundario" aria-disabled="true">` sem `href`.
-  - A negação para a Produção segue `DocumentosComuns.razor`.
-- [ ] **Step 6:** Build, depois `dotnet test --no-build --filter "FullyQualifiedName~PreviaDoRelatorio|FullyQualifiedName~ClienteRelatorio|FullyQualifiedName~ClienteFicha"`. Verde.
-- [ ] **Step 7:** Commit: `feat(web): página do relatório do cliente com prévia e acesso pela ficha`.
+- [ ] **Step 5: Implementar** o diálogo, o cartão como botão e a ficha, com o leiaute da §8.
+  - Link ligado: `<a class="aj-botao aj-botao--primario" download data-enhance-nav="false" href=…>`.
+  - Link desligado: o mesmo sem `href`, com `aria-disabled="true"`.
+  - Ao fechar, o foco volta ao botão que abriu (`Foco.FocarPrimeiroVisivelAsync`).
+  - `RelatorioDoCliente` entra em `Migradas`.
+- [ ] **Step 6:** Build, depois `dotnet test --no-build --filter "FullyQualifiedName~RelatorioDoClienteInterativo|FullyQualifiedName~ClienteFicha|FullyQualifiedName~TelasNoDesignSystem"`. Verde.
+- [ ] **Step 7:** Commit: `feat(web): diálogo do relatório do cliente e acesso pela ficha`.
 
 ### Task 11: Emendas, suíte inteira e conferência visual
 
@@ -547,10 +583,13 @@ public sealed record BaixarRelatorioDoCliente(Guid ClienteId, string? De, string
 
 - [ ] **Step 1:** Aplicar as duas emendas, letra por letra.
 - [ ] **Step 2:** `dotnet build -m:1`, depois `dotnet test --no-build`. A suíte inteira fica verde.
-- [ ] **Step 3:** Conferência visual no ambiente descartável (memória "Verificação no navegador em ambiente
-  descartável"):
+- [ ] **Step 3:** Conferência visual no ambiente descartável nas portas 5197 (aplicação) e 5599 (banco), sem tocar no
+  `atividades-testes-*` (memória "Verificação no navegador em ambiente descartável"):
   - um cliente com atividades em vários casos, processos, consultas, eventos e solicitações;
-  - abrir a página, alternar as versões e baixar os quatro arquivos;
+  - a ficha em 1440, 834 e 390 de largura: botão no desktop, cartão em "Dados" no tablet e no celular, o diálogo
+    aberto nas três;
+  - alternar as versões e baixar os quatro arquivos, gerados pela aplicação no contêiner `aspnet:10.0`;
   - conferir a olho o PDF (logo, faixa só na interna, rodapé, quebra de página com a consulta longa) e o Excel (abas,
     datas como datas, "Resumo").
+  - Desligar tudo ao final.
 - [ ] **Step 4:** Commit: `docs: emendas do relatório do cliente na modelagem do domínio`.
