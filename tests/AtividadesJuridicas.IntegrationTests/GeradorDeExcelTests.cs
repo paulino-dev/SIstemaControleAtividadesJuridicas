@@ -186,6 +186,20 @@ public class GeradorDeExcelTests
         Assert.True(aba.Cell(2, 2).Style.Alignment.WrapText);
         Assert.Equal(80, aba.Column(2).Width);
         Assert.Equal(8, aba.Column(1).Width);
+        Assert.Equal(new string('y', 4000), aba.Cell(2, 2).GetString());
+    }
+
+    [Fact]
+    public void Metadados_nao_levam_o_nome_de_quem_emitiu()
+    {
+        using var livro = Abrir(Gerar(RelatorioDeExemplo.Com(emitidoPor: "SENTINELA-EMISSOR")));
+
+        Assert.Equal("Araújo Advocacia", livro.Properties.Author);
+        Assert.Equal("Araújo Advocacia", livro.Properties.LastModifiedBy);
+        Assert.Equal("Relatório de produtividade", livro.Properties.Title);
+        Assert.DoesNotContain("SENTINELA-EMISSOR",
+            string.Join("|", livro.Properties.Author, livro.Properties.LastModifiedBy, livro.Properties.Title,
+                livro.Properties.Subject, livro.Properties.Company, livro.Properties.Manager, livro.Properties.Comments));
     }
 
     [Fact]

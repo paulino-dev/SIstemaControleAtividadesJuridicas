@@ -105,6 +105,38 @@ public class GeradorDePdfTests
     }
 
     [Fact]
+    public void Texto_longo_de_4000_caracteres_sem_espacos_sai_inteiro()
+    {
+        // Uma palavra só, sem espaço nem quebra (o andamento colado de um sistema do tribunal).
+        // Só com letras que nenhum outro texto do relatório usa sozinhas, para os pedaços serem achados na página.
+        const string Letras = "kqwyz";
+        var palavra = new string([.. Enumerable.Range(0, RelatorioLimites.TextoLongoMaximo).Select(i => Letras[i * 7 / 3 % 5])]);
+        var andamento = new ColunaDoRelatorio("Andamento", TipoDeColuna.TextoLongo, 4);
+        var tabela = new TabelaDoRelatorio("Consultas", [RelatorioDeExemplo.Titulo, andamento],
+            [new GrupoDaTabela(null, [[new CelulaDeTexto("Consulta"), new CelulaDeTexto(palavra)]])], "Nenhuma consulta.");
+
+        var pdf = Gerar(RelatorioDeExemplo.Com([tabela, tabela with { }], orientacao: OrientacaoDoRelatorio.Retrato));
+
+        // A palavra é partida em linhas (e talvez em páginas): juntando os pedaços na ordem, ela volta inteira.
+        using var documento = PdfDocument.Open(pdf);
+        var pedacos = string.Concat(documento.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text)
+            .Where(w => w.Length > 0 && w.All(Letras.Contains)));
+        pedacos.Should().Be(palavra + palavra);
+    }
+
+    [Fact]
+    public void Metadados_nao_levam_o_nome_de_quem_emitiu()
+    {
+        var pdf = Gerar(RelatorioDeExemplo.Com(emitidoPor: "SENTINELA-EMISSOR"));
+
+        using var documento = PdfDocument.Open(pdf);
+        documento.Information.Author.Should().Be("Araújo Advocacia");
+        documento.Information.Title.Should().Be("Relatório de produtividade");
+        string.Join("|", documento.Information.DocumentInformationDictionary!.Data.Values.Select(v => v.ToString()))
+            .Should().NotContain("SENTINELA-EMISSOR");
+    }
+
+    [Fact]
     public void Paisagem_tem_pagina_mais_larga_que_alta_e_retrato_o_contrario()
     {
         using var paisagem = PdfDocument.Open(Gerar(RelatorioDeExemplo.Com()));
