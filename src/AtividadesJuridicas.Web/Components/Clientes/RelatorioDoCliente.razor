@@ -1,0 +1,211 @@
+@using System.Globalization
+@using AtividadesJuridicas.Application.Relatorios
+@inject IDespachante Despachante
+@inject FusoDoEscritorio Fuso
+@inject Foco Foco
+
+@* O diálogo "Gerar relatório" da ficha do cliente (princípio 1 de docs/principios-da-aplicacao.md): o período, a versão
+   e o formato, o resumo do que vai no arquivo e o link do download. O resumo é a mesma consulta do arquivo
+   (ObterRelatorioDoCliente): refeito a cada mudança do período ou da versão; o formato só muda o link. Baixar é um link
+   para a rota do download, com os valores do último resumo; enquanto o resumo não corresponde aos campos (calculando ou
+   depois de um erro), o link fica sem endereço. Baixar não fecha o diálogo: dá para baixar o outro formato em seguida.
+   A ficha só o mostra à Diretoria, diz se está aberto e decide para onde o foco volta. *@
+<Dialogo Id="relatorio-do-cliente" Titulo="Gerar relatório" DescritoPor="relatorio-do-cliente-ajuda" Aberto="Aberto" AoFechar="AoFechar">
+    <ChildContent>
+        @if (_erro is not null)
+        {
+            @* Sem Revelar: o erro chega ao mudar um campo, e o foco fica nele; o aviso de erro já é anunciado. *@
+            <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro">@_erro</Aviso>
+        }
+        else if (_falhou)
+        {
+            <Aviso Tipo="TipoDeAviso.Erro">
+                <ChildContent>Não foi possível calcular o resumo.</ChildContent>
+                <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="TentarDeNovoAsync">Tentar de novo</button></Acoes>
+            </Aviso>
+        }
+        <span class="aj-ajuda" id="relatorio-do-cliente-ajuda">@($"Atividades e solicitações de {NomeDoCliente} num período.")</span>
+        <div class="aj-linha-de-campos">
+            <label class="aj-rotulo">De<input type="date" id="relatorio-de" class="aj-campo" value="@Texto(_de)" min="@Texto(RelatorioDoClienteOpcoes.PrimeiroDia)" max="@Texto(_hoje)" @onchange="MudarDeAsync" /></label>
+            <label class="aj-rotulo">Até<input type="date" id="relatorio-ate" class="aj-campo" value="@Texto(_ate)" min="@Texto(RelatorioDoClienteOpcoes.PrimeiroDia)" max="@Texto(_hoje)" @onchange="MudarAteAsync" /></label>
+        </div>
+        <fieldset class="aj-conjunto">
+            <legend class="aj-rotulo">Versão</legend>
+            <div class="aj-opcoes">
+                <label class="aj-opcao"><input type="radio" class="aj-opcao__caixa" name="relatorio-versao" value="cliente" checked="@(_versao == VersaoDoRelatorioDoCliente.ParaOCliente)" @onchange="() => EscolherVersaoAsync(VersaoDoRelatorioDoCliente.ParaOCliente)" />Para o cliente</label>
+                <label class="aj-opcao"><input type="radio" class="aj-opcao__caixa" name="relatorio-versao" value="interna" checked="@(_versao == VersaoDoRelatorioDoCliente.Interna)" @onchange="() => EscolherVersaoAsync(VersaoDoRelatorioDoCliente.Interna)" />Interna</label>
+            </div>
+        </fieldset>
+        <fieldset class="aj-conjunto">
+            <legend class="aj-rotulo">Formato</legend>
+            <div class="aj-opcoes">
+                <label class="aj-opcao"><input type="radio" class="aj-opcao__caixa" name="relatorio-formato" value="pdf" checked="@(_formato == FormatoDeRelatorio.Pdf)" @onchange="() => _formato = FormatoDeRelatorio.Pdf" />PDF</label>
+                <label class="aj-opcao"><input type="radio" class="aj-opcao__caixa" name="relatorio-formato" value="excel" checked="@(_formato == FormatoDeRelatorio.Excel)" @onchange="() => _formato = FormatoDeRelatorio.Excel" />Excel</label>
+            </div>
+        </fieldset>
+        @if (_versao == VersaoDoRelatorioDoCliente.Interna)
+        {
+            <Aviso Tipo="TipoDeAviso.Atencao">Versão interna: contém dados que não vão para o cliente.</Aviso>
+        }
+        @if (_calculando || _resumo is not null)
+        {
+            <p class="aj-ajuda" id="relatorio-do-cliente-resumo" role="status">@(_calculando ? "Calculando…" : _resumo)</p>
+        }
+        <span class="aj-ajuda">O arquivo é gerado na hora do download, com os dados desse momento.</span>
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="aj-botao aj-botao--secundario" @onclick="VoltarAsync">Voltar</button>
+        @* Link fora da navegação do Blazor: é um download, não uma página. Sem endereço enquanto o resumo não
+           corresponde aos campos. *@
+        @if (Endereco is { } endereco)
+        {
+            <a class="aj-botao aj-botao--primario" download data-enhance-nav="false" href="@endereco">Baixar</a>
+        }
+        else
+        {
+            <a class="aj-botao aj-botao--primario" role="link" aria-disabled="true" download data-enhance-nav="false">Baixar</a>
+        }
+    </Rodape>
+</Dialogo>
+
+@code {
+    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+
+    [Parameter, EditorRequired] public Guid ClienteId { get; set; }
+
+    /// <summary>O nome do cliente, na ajuda do diálogo.</summary>
+    [Parameter, EditorRequired] public string NomeDoCliente { get; set; } = string.Empty;
+
+    /// <summary>Aberto, o diálogo começa do zero: o mês corrente até hoje, a versão do cliente e o PDF.</summary>
+    [Parameter] public bool Aberto { get; set; }
+
+    /// <summary>Voltar, Esc ou o botão de fechar.</summary>
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    /// <summary>O acesso foi encerrado: a ficha sai da tela.</summary>
+    [Parameter] public EventCallback AoNegarAcesso { get; set; }
+
+    private bool _abertoAntes;
+    private DateOnly _hoje;
+    private DateOnly? _de;
+    private DateOnly? _ate;
+    private VersaoDoRelatorioDoCliente _versao = VersaoDoRelatorioDoCliente.ParaOCliente;
+    private FormatoDeRelatorio _formato = FormatoDeRelatorio.Pdf;
+
+    // A geração da consulta: uma resposta que chega depois de outra mais nova (ou depois de fechar) é descartada.
+    private int _consulta;
+    private bool _calculando;
+    private string? _resumo;
+    private string? _erro;
+    private bool _falhou;
+
+    // A geração do aviso de erro: cada mensagem nova recria o Aviso, que se revela de novo, mesmo com a mesma frase.
+    private int _versaoDoErro;
+
+    // O link só leva endereço com o resumo à vista, que é sempre o dos campos de agora (cada mudança refaz a consulta).
+    private string? Endereco =>
+        !_calculando && _resumo is not null && _de is { } de && _ate is { } ate
+            ? RelatoriosEndpoints.DoCliente(ClienteId, de, ate, _versao, _formato)
+            : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Aberto == _abertoAntes) return;
+
+        _abertoAntes = Aberto;
+        if (!Aberto)
+        {
+            _consulta++;
+            return;
+        }
+
+        _hoje = DateOnly.FromDateTime(Fuso.ParaLocal(DateTime.UtcNow));
+        _de = new DateOnly(_hoje.Year, _hoje.Month, 1);
+        _ate = _hoje;
+        _versao = VersaoDoRelatorioDoCliente.ParaOCliente;
+        _formato = FormatoDeRelatorio.Pdf;
+        await CalcularAsync();
+    }
+
+    private Task VoltarAsync() => AoFechar.InvokeAsync();
+
+    // "Tentar de novo" some com o aviso da falha, e o foco iria para o corpo do diálogo: ele vai ao primeiro campo.
+    private bool _focarOPrimeiroCampo;
+
+    private Task TentarDeNovoAsync()
+    {
+        _focarOPrimeiroCampo = true;
+        return CalcularAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focarOPrimeiroCampo) return;
+
+        _focarOPrimeiroCampo = false;
+        // O Foco engole as falhas do JavaScript: sem foco, o diálogo continua funcionando.
+        await Foco.FocarPrimeiroVisivelAsync("#relatorio-de");
+    }
+
+    private Task MudarDeAsync(ChangeEventArgs e)
+    {
+        _de = Ler(e.Value);
+        return CalcularAsync();
+    }
+
+    private Task MudarAteAsync(ChangeEventArgs e)
+    {
+        _ate = Ler(e.Value);
+        return CalcularAsync();
+    }
+
+    private Task EscolherVersaoAsync(VersaoDoRelatorioDoCliente versao)
+    {
+        if (versao == _versao) return Task.CompletedTask;
+
+        _versao = versao;
+        return CalcularAsync();
+    }
+
+    private async Task CalcularAsync()
+    {
+        var esta = ++_consulta;
+        _calculando = true;
+        _resumo = null;
+        _erro = null;
+        _falhou = false;
+
+        var resultado = await Despachante.EnviarAsync(new ObterRelatorioDoCliente(ClienteId, _de, _ate, _versao));
+        if (esta != _consulta) return;
+
+        _calculando = false;
+        if (resultado.Erro == TipoErro.AcessoNegado)
+        {
+            await AoNegarAcesso.InvokeAsync();
+            return;
+        }
+
+        if (resultado.Sucesso && resultado.Valor is { } relatorio)
+        {
+            _resumo = "No arquivo: " + string.Join(" · ",
+                relatorio.Totais.Select(total => $"{total.Rotulo} {total.Valor.ToString("N0", Cultura)}"));
+            return;
+        }
+
+        // O período inválido, o relatório grande demais e o cliente que sumiu: a mensagem do servidor, com os campos
+        // como estão. O resto é falha de consulta, com nova tentativa.
+        if (resultado.Erro is TipoErro.Validacao or TipoErro.NaoEncontrado)
+        {
+            _erro = resultado.Mensagem ?? "Não foi possível calcular o resumo.";
+            _versaoDoErro++;
+            return;
+        }
+
+        _falhou = true;
+    }
+
+    private static string? Texto(DateOnly? data) => data?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateOnly? Ler(object? valor) =>
+        RelatorioDoClienteOpcoes.TentarLerData(valor as string, out var data) ? data : null;
+}

@@ -2,6 +2,8 @@ using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Relatorios;
+using AtividadesJuridicas.Application.Relatorios.Cliente;
 using AtividadesJuridicas.Domain.Cadastros;
 using AtividadesJuridicas.Domain.Documentos;
 using AtividadesJuridicas.Web.Components.Pages;
@@ -77,8 +79,9 @@ public class ClienteFichaInterativaTests : TelaInterativa
         ficha.FindAll(".aj-abas button").Single(b => b.TextContent.StartsWith("Documentos")).Click();
 
         ficha.Find(".aj-abas button[aria-selected=true]").TextContent.Should().Be("Documentos7");   // "Documentos" e o contador 3 + 4
-        ficha.Markup.Should().MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"dados-do-cliente\">\\s*<section class=\"aj-painel\">\\s*<h2>Dados</h2>")
-            .And.MatchRegex("<div class=\"aj-aba-painel\" id=\"documentos-do-cliente\">\\s*(<[^>]+>\\s*)*?<section class=\"aj-painel\">\\s*<div class=\"aj-painel__cabecalho\">\\s*<h2>Documentos</h2>");
+        ficha.Find("#dados-do-cliente").GetAttribute("class").Should().Be("aj-aba-painel aj-aba-painel--oculta");
+        ficha.Find("#dados-do-cliente > section.aj-painel > h2").TextContent.Should().Be("Dados");
+        ficha.Markup.Should().MatchRegex("<div class=\"aj-aba-painel\" id=\"documentos-do-cliente\">\\s*(<[^>]+>\\s*)*?<section class=\"aj-painel\">\\s*<div class=\"aj-painel__cabecalho\">\\s*<h2>Documentos</h2>");
     }
 
     [Fact]
@@ -208,5 +211,84 @@ public class ClienteFichaInterativaTests : TelaInterativa
         var aviso = ficha.Find("p.aj-aviso--sucesso");
         aviso.GetAttribute("tabindex").Should().Be("-1");
         UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(aviso);
+    }
+
+    // O relatório do cliente: no desktop, o botão do cabeçalho; no tablet e no celular, o cartão no topo de "Dados" (a
+    // barra fixa continua com dois botões). Os dois abrem o mesmo diálogo, e o foco volta ao que estiver à vista.
+    private const string Relatorio = "#relatorio-desktop, #relatorio-cartao";
+
+    private void CombinarRelatorio(Resultado<Relatorio>? resposta = null) =>
+        Despachante.Responde<ObterRelatorioDoCliente, Resultado<Relatorio>>(resposta ?? Resultado<Relatorio>.Ok(new Relatorio(
+            "Relatório do cliente", "relatorio", OrientacaoDoRelatorio.Paisagem, [], [new("Atividades", 6)], [],
+            new DateTime(2026, 12, 14, 10, 0, 0), null)));
+
+    [Fact]
+    public void Relatorio_no_cabecalho_do_desktop_so_para_a_diretoria()
+    {
+        Combinar();
+        CombinarRelatorio();
+        var ficha = Ficha();
+        ficha.FindAll(".aj-painel__botoes button").Select(b => b.TextContent).Should().Equal("Relatório", "Inativar");
+        ficha.Find("#relatorio-desktop").GetAttribute("class").Should().Be("aj-botao aj-botao--fantasma");
+        ficha.Find("#relatorio-desktop").GetAttribute("aria-haspopup").Should().Be("dialog");
+        ficha.FindAll("dialog").Should().BeEmpty();
+        Despachante.Recebidas.OfType<ObterRelatorioDoCliente>().Should().BeEmpty();
+
+        ficha.Find("#relatorio-desktop").Click();
+
+        ficha.Find("dialog#relatorio-do-cliente .aj-dialogo__titulo").TextContent.Should().Be("Gerar relatório");
+        ficha.Find("#relatorio-do-cliente-ajuda").TextContent.Should().Be("Atividades e solicitações de Transportes Litoral Ltda. num período.");
+        Despachante.Recebidas.OfType<ObterRelatorioDoCliente>().Should().ContainSingle().Which.ClienteId.Should().Be(Id);
+
+        ficha.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+
+        ficha.FindAll("dialog").Should().BeEmpty();
+        UltimoSeletorFocado().Should().Be(Relatorio);
+    }
+
+    [Fact]
+    public void Cartao_de_relatorio_no_painel_Dados_so_para_a_diretoria()
+    {
+        Combinar();
+        CombinarRelatorio();
+        var ficha = Ficha();
+
+        var cartao = ficha.Find("#dados-do-cliente > .aj-tablet-mobile > button#relatorio-cartao");
+        cartao.GetAttribute("type").Should().Be("button");
+        cartao.GetAttribute("class").Should().Be("aj-cartao aj-cartao--atalho");
+        cartao.GetAttribute("aria-haspopup").Should().Be("dialog");
+        cartao.QuerySelector(".aj-cartao__titulo")!.TextContent.Should().Be("Relatório do cliente");
+        cartao.QuerySelector(".aj-cartao__meta")!.TextContent.Should().Be("Atividades e solicitações de um período, em PDF ou Excel.");
+        ficha.Find(".aj-acoes--fixa").Children.Select(b => b.TextContent).Should().Equal("Inativar", "Editar");
+
+        cartao.Click();
+
+        ficha.FindAll("dialog#relatorio-do-cliente").Should().ContainSingle();
+        ficha.Find("dialog .aj-dialogo__cabeca button[aria-label=Fechar]").Click();
+        ficha.FindAll("dialog").Should().BeEmpty();
+        UltimoSeletorFocado().Should().Be(Relatorio);
+    }
+
+    [Fact]
+    public void Producao_nao_ve_o_relatorio()
+    {
+        Combinar(diretoria: false);
+
+        var ficha = Ficha();
+
+        ficha.FindAll("#relatorio-desktop, #relatorio-cartao, dialog").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Acesso_negado_no_relatorio_encerra_a_ficha()
+    {
+        Combinar();
+        CombinarRelatorio(Resultado<Relatorio>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+        var ficha = Ficha();
+
+        ficha.Find("#relatorio-desktop").Click();
+
+        ficha.Markup.Should().Contain("Seu acesso foi encerrado. Entre novamente.");
+        ficha.FindAll("dialog, #relatorio-desktop").Should().BeEmpty();
     }
 }

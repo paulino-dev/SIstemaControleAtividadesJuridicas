@@ -1,16 +1,36 @@
-@* Cartão-atalho do design system: ícone num quadro, título, uma linha de descrição e a seta. O cartão inteiro é o link. *@
-<a href="@Href" class="aj-cartao aj-cartao--atalho">
-    <span class="aj-cartao__icone" aria-hidden="true"><Icone Nome="@NomeDoIcone" /></span>
-    <span class="aj-cartao__texto"><span class="aj-cartao__titulo">@Titulo</span><span class="aj-cartao__meta">@Descricao</span></span>
-    <Icone Nome="avancar" Classe="aj-cartao__seta" />
-</a>
+@* Cartão-atalho do design system: ícone num quadro, título, uma linha de descrição e a seta. O cartão inteiro é o link
+   (Href) ou, quando abre um diálogo em vez de outra tela, o botão (AoClicar), com as mesmas classes. *@
+@if (AoClicar.HasDelegate)
+{
+    <button type="button" id="@Id" class="aj-cartao aj-cartao--atalho" aria-haspopup="dialog" @onclick="AoClicar">@Conteudo</button>
+}
+else
+{
+    <a href="@Href" id="@Id" class="aj-cartao aj-cartao--atalho">@Conteudo</a>
+}
 
 @code {
-    [Parameter, EditorRequired] public string Href { get; set; } = string.Empty;
+    /// <summary>O endereço da tela que o cartão abre; sem uso quando há <see cref="AoClicar"/>.</summary>
+    [Parameter] public string Href { get; set; } = string.Empty;
+
+    /// <summary>Com ele, o cartão é um botão que chama esta ação (abrir um diálogo), e não um link.</summary>
+    [Parameter] public EventCallback AoClicar { get; set; }
+
+    /// <summary>O id do link ou do botão (para o foco voltar a ele quando o diálogo fecha).</summary>
+    [Parameter] public string? Id { get; set; }
 
     [Parameter, EditorRequired] public string NomeDoIcone { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public string Descricao { get; set; } = string.Empty;
+
+    // Sem endereço e sem ação, o cartão seria um link para a própria página: erro de quem o usa, não de quem clica.
+    protected override void OnParametersSet()
+    {
+        if (!AoClicar.HasDelegate && string.IsNullOrEmpty(Href))
+            throw new InvalidOperationException("O cartão-atalho precisa de Href ou de AoClicar.");
+    }
+
+    private RenderFragment Conteudo => @<text><span class="aj-cartao__icone" aria-hidden="true"><Icone Nome="@NomeDoIcone" /></span><span class="aj-cartao__texto"><span class="aj-cartao__titulo">@Titulo</span><span class="aj-cartao__meta">@Descricao</span></span><Icone Nome="avancar" Classe="aj-cartao__seta" /></text>;
 }

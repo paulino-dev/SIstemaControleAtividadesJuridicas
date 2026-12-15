@@ -1652,3 +1652,8 @@ a.aj-evento{text-decoration:none}
 /* O selo "Revisão" do cartão, antes do título: só o contorno, na cor do texto do cartão, sem fundo próprio. Cabe na
    linha de 12px do Mês, onde a etiqueta não caberia. */
 .aj-evento__selo{flex:0 0 auto;align-self:center;padding:0 4px;border:1px solid currentColor;border-radius:4px;font-size:10.5px;font-weight:600;line-height:1.4;white-space:nowrap}
+
+/* ---------- Cartão-atalho como botão (dez/2026) ---------- */
+/* O cartão-atalho que abre um diálogo, e não outra tela (o relatório do cliente na ficha): um button com as classes do
+   cartão, na largura toda, com o texto à esquerda e sem a aparência nativa do botão. */
+button.aj-cartao--atalho{width:100%;margin:0;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none}

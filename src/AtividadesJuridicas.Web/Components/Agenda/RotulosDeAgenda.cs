@@ -19,14 +19,7 @@ public static class RotulosDeAgenda
     private static readonly string[] Meses =
         ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-    public static string Tipo(TipoEvento tipo) => tipo switch
-    {
-        TipoEvento.Audiencia => "Audiência",
-        TipoEvento.Reuniao => "Reunião",
-        TipoEvento.Prazo => "Prazo",
-        TipoEvento.Outro => "Outro",
-        _ => tipo.ToString(),
-    };
+    public static string Tipo(TipoEvento tipo) => TextosDeAgenda.Tipo(tipo);
 
     public const string AtividadeSemAcesso = "Atividade vinculada (sem acesso)";
     public const string AtividadeExcluida = "Atividade vinculada (excluída)";

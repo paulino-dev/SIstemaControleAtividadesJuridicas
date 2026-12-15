@@ -46,18 +46,10 @@ public sealed class ObterMinhaSolicitacaoManipulador(
         var atividade = solicitacao.AtividadeId is { } atividadeId
             ? await solicitacoes.ObterAtividadeAsync(atividadeId, ct)
             : null;
-        var situacaoDaAtividade = atividade is null ? (SituacaoDoAndamento?)null : Andamento.SituacaoDe(atividade.Status);
-        var concluida = situacaoDaAtividade == SituacaoDoAndamento.Concluida;
-
         // A mesma precedência da lista: a atividade viva decide (concluída, cancelada ou em andamento); sem ela, vale a
         // situação da própria solicitação.
-        var situacao = situacaoDaAtividade switch
-        {
-            SituacaoDoAndamento.Concluida => SituacaoParaOCliente.Concluida,
-            SituacaoDoAndamento.Cancelada => SituacaoParaOCliente.Cancelada,
-            SituacaoDoAndamento.EmAndamento => SituacaoParaOCliente.EmAndamento,
-            _ => solicitacao.CanceladaEm is not null ? SituacaoParaOCliente.Cancelada : SituacaoParaOCliente.AguardandoAnalise,
-        };
+        var situacao = SituacaoDaSolicitacaoParaOCliente.De(atividade?.Status, solicitacao.CanceladaEm is not null);
+        var concluida = situacao == SituacaoParaOCliente.Concluida;
 
         return Resultado<MinhaSolicitacaoDetalhe>.Ok(new MinhaSolicitacaoDetalhe(
             solicitacao.Id, solicitacao.CriadoEm, solicitacao.Descricao, solicitacao.Urgencia, situacao,

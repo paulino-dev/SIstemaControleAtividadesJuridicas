@@ -34,6 +34,9 @@ public sealed class GeradorDeExcel
         ArgumentNullException.ThrowIfNull(relatorio);
 
         using var livro = new XLWorkbook(Opcoes.Value);
+        livro.Properties.Author = RecursosDeRelatorio.Autor;
+        livro.Properties.LastModifiedBy = RecursosDeRelatorio.Autor;
+        livro.Properties.Title = relatorio.Titulo;
         var usados = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { AbaDoResumo };
 
         Resumo(livro.AddWorksheet(AbaDoResumo), relatorio);
