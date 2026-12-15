@@ -50,10 +50,10 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
 
     private async Task<Guid> CriarAsync(
         string titulo = "Elaborar contestação", DateOnly? entrega = null, Guid? cliente = null, Guid? processo = null,
-        int complexidade = 1)
+        int complexidade = 1, bool urgente = false)
     {
         var criada = await ExecutarAsync(_diana, new SalvarAtividade(
-            null, titulo, "Prazo de 15 dias.", entrega ?? Entrega, cliente, processo, null, complexidade, false));
+            null, titulo, "Prazo de 15 dias.", entrega ?? Entrega, cliente, processo, null, complexidade, urgente));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         return criada.Valor;
     }
@@ -531,9 +531,9 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
     private static JsonElement DadosDe(RegistroAuditoria registro) => JsonDocument.Parse(registro.Dados!).RootElement;
 
     private Task<Resultado<Guid>> EditarAsync(
-        Guid id, string titulo, DateOnly? entrega = null, uint? versao = null, int complexidade = 1) =>
+        Guid id, string titulo, DateOnly? entrega = null, uint? versao = null, int complexidade = 1, bool urgente = false) =>
         ExecutarAsync(_diana, new SalvarAtividade(
-            id, titulo, "Prazo de 15 dias.", entrega ?? Entrega, null, null, null, complexidade, false, versao));
+            id, titulo, "Prazo de 15 dias.", entrega ?? Entrega, null, null, null, complexidade, urgente, versao));
 
     [Fact]
     public async Task Editar_grava_no_banco_e_audita_so_o_que_mudou()
@@ -945,5 +945,26 @@ public class AtividadesTests(BancoFixture banco) : TesteComBanco(banco)
             && r.Operacao == OperacaoAuditada.Alteracao);
         DadosDe(alteracao).GetProperty("Complexidade").GetProperty("de").GetInt32().Should().Be(2);
         DadosDe(alteracao).GetProperty("Complexidade").GetProperty("para").GetInt32().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Marca_urgente_vai_e_volta_do_banco_e_a_troca_entra_na_auditoria()
+    {
+        var id = await CriarAsync(urgente: true);
+
+        (await AtividadeNoBancoAsync(id)).Urgente.Should().BeTrue();
+
+        var editada = await EditarAsync(id, "Elaborar contestação", urgente: false);
+
+        editada.Sucesso.Should().BeTrue(editada.Mensagem);
+        (await AtividadeNoBancoAsync(id)).Urgente.Should().BeFalse();
+        var auditoria = await AuditoriaAsync();
+        var criacao = auditoria.Single(r => r.Entidade == "Atividade" && r.EntidadeId == id
+            && r.Operacao == OperacaoAuditada.Criacao);
+        DadosDe(criacao).GetProperty("Urgente").GetBoolean().Should().BeTrue();
+        var alteracao = auditoria.Single(r => r.Entidade == "Atividade" && r.EntidadeId == id
+            && r.Operacao == OperacaoAuditada.Alteracao);
+        DadosDe(alteracao).GetProperty("Urgente").GetProperty("de").GetBoolean().Should().BeTrue();
+        DadosDe(alteracao).GetProperty("Urgente").GetProperty("para").GetBoolean().Should().BeFalse();
     }
 }

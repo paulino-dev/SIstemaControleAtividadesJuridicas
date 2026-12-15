@@ -330,6 +330,43 @@ public class AtividadeDaSolicitacaoTests(BancoFixture banco) : TesteComBanco(ban
     }
 
     [Fact]
+    public async Task Migration_marca_as_nao_encerradas_de_solicitacao_alta()
+    {
+        // A carga roda uma vez, na migration; aqui o SQL dela roda sobre linhas postas à mão no estado de antes.
+        async Task<Guid> DaSolicitacaoAsync(UrgenciaDaSolicitacao urgencia, StatusAtividade status)
+        {
+            var solicitacao = await AbertaAsync(_carla);
+            var atividade = await CriadaAsync(solicitacao);
+            await NoBancoAsync(async db =>
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE solicitacoes_do_cliente SET urgencia = {(int)urgencia} WHERE id = {solicitacao}");
+                return await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE atividades SET status = {(int)status} WHERE id = {atividade}");
+            });
+            return atividade;
+        }
+
+        var emAbertoAlta = await DaSolicitacaoAsync(UrgenciaDaSolicitacao.Alta, StatusAtividade.EmAndamento);
+        var suspensaAlta = await DaSolicitacaoAsync(UrgenciaDaSolicitacao.Alta, StatusAtividade.Suspensa);
+        var concluidaAlta = await DaSolicitacaoAsync(UrgenciaDaSolicitacao.Alta, StatusAtividade.Concluida);
+        var canceladaAlta = await DaSolicitacaoAsync(UrgenciaDaSolicitacao.Alta, StatusAtividade.Cancelada);
+        var emAbertoMedia = await DaSolicitacaoAsync(UrgenciaDaSolicitacao.Media, StatusAtividade.Criada);
+        var semSolicitacao = (await ExecutarAsync(_admin, new SalvarAtividade(
+            null, "Sem solicitação", "Prazo de 15 dias.", new DateOnly(2090, 6, 15), null, null, null, 1, false))).Valor;
+        await NoBancoAsync(db => db.Database.ExecuteSqlRawAsync("UPDATE atividades SET urgente = false"));
+
+        await NoBancoAsync(db => db.Database.ExecuteSqlRawAsync(
+            AtividadesJuridicas.Infrastructure.Persistencia.Migrations.UrgenciaDaAtividade.SqlDaCarga));
+
+        var urgentes = await NoBancoAsync(db => db.Atividades.AsNoTracking().Where(a => a.Urgente).Select(a => a.Id).ToListAsync());
+        urgentes.Should().BeEquivalentTo([emAbertoAlta, suspensaAlta]);
+        (await NoBancoAsync(db => db.Atividades.AsNoTracking().CountAsync())).Should().Be(6,
+            "as outras (concluída {0}, cancelada {1}, Média {2}, sem solicitação {3}) continuam sem a marca",
+            concluidaAlta, canceladaAlta, emAbertoMedia, semSolicitacao);
+    }
+
+    [Fact]
     public async Task Usuario_do_cliente_B_nao_alcanca_o_que_veio_do_cliente_A()
     {
         var id = await AbertaAsync(_carla, Arquivo("laudo.pdf", "o laudo da Maria"));
