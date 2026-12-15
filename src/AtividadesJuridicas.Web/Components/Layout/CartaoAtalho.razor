@@ -2,7 +2,7 @@
    (Href) ou, quando abre um diálogo em vez de outra tela, o botão (AoClicar), com as mesmas classes. *@
 @if (AoClicar.HasDelegate)
 {
-    <button type="button" id="@Id" class="aj-cartao aj-cartao--atalho" @onclick="AoClicar">@Conteudo</button>
+    <button type="button" id="@Id" class="aj-cartao aj-cartao--atalho" aria-haspopup="dialog" @onclick="AoClicar">@Conteudo</button>
 }
 else
 {
@@ -24,6 +24,13 @@ else
     [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public string Descricao { get; set; } = string.Empty;
+
+    // Sem endereço e sem ação, o cartão seria um link para a própria página: erro de quem o usa, não de quem clica.
+    protected override void OnParametersSet()
+    {
+        if (!AoClicar.HasDelegate && string.IsNullOrEmpty(Href))
+            throw new InvalidOperationException("O cartão-atalho precisa de Href ou de AoClicar.");
+    }
 
     private RenderFragment Conteudo => @<text><span class="aj-cartao__icone" aria-hidden="true"><Icone Nome="@NomeDoIcone" /></span><span class="aj-cartao__texto"><span class="aj-cartao__titulo">@Titulo</span><span class="aj-cartao__meta">@Descricao</span></span><Icone Nome="avancar" Classe="aj-cartao__seta" /></text>;
 }

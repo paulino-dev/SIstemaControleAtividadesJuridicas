@@ -366,7 +366,7 @@ else
     // O cabeçalho pode desenhar estas ações no mesmo lote em que o acesso se encerra (o diálogo do relatório recusado):
     // sem o cliente, o fragmento não pode quebrar.
     private RenderFragment AcoesDoDesktop =>
-        @<text><button type="button" class="aj-botao aj-botao--fantasma" id="relatorio-desktop" @onclick="AbrirRelatorio">Relatório</button><button type="button" class="aj-botao aj-botao--fantasma" id="ativar-ou-inativar-desktop" disabled="@_alterando" @onclick="AlternarAtivoAsync">@(_cliente is { Ativo: false } ? "Ativar" : "Inativar")</button><a href="@Edicao" class="aj-botao aj-botao--secundario">Editar</a></text>;
+        @<text><button type="button" class="aj-botao aj-botao--fantasma" id="relatorio-desktop" aria-haspopup="dialog" @onclick="AbrirRelatorio">Relatório</button><button type="button" class="aj-botao aj-botao--fantasma" id="ativar-ou-inativar-desktop" disabled="@_alterando" @onclick="AlternarAtivoAsync">@(_cliente is { Ativo: false } ? "Ativar" : "Inativar")</button><a href="@Edicao" class="aj-botao aj-botao--secundario">Editar</a></text>;
 
     // A geração do aviso de resultado: cada mensagem nova recria o Aviso (a chave muda), que se revela de novo.
     private int _versaoDoAviso;

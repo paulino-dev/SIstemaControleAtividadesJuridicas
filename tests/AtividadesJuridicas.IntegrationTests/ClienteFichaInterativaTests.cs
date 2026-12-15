@@ -230,6 +230,7 @@ public class ClienteFichaInterativaTests : TelaInterativa
         var ficha = Ficha();
         ficha.FindAll(".aj-painel__botoes button").Select(b => b.TextContent).Should().Equal("Relatório", "Inativar");
         ficha.Find("#relatorio-desktop").GetAttribute("class").Should().Be("aj-botao aj-botao--fantasma");
+        ficha.Find("#relatorio-desktop").GetAttribute("aria-haspopup").Should().Be("dialog");
         ficha.FindAll("dialog").Should().BeEmpty();
         Despachante.Recebidas.OfType<ObterRelatorioDoCliente>().Should().BeEmpty();
 
@@ -255,6 +256,7 @@ public class ClienteFichaInterativaTests : TelaInterativa
         var cartao = ficha.Find("#dados-do-cliente > .aj-tablet-mobile > button#relatorio-cartao");
         cartao.GetAttribute("type").Should().Be("button");
         cartao.GetAttribute("class").Should().Be("aj-cartao aj-cartao--atalho");
+        cartao.GetAttribute("aria-haspopup").Should().Be("dialog");
         cartao.QuerySelector(".aj-cartao__titulo")!.TextContent.Should().Be("Relatório do cliente");
         cartao.QuerySelector(".aj-cartao__meta")!.TextContent.Should().Be("Atividades e solicitações de um período, em PDF ou Excel.");
         ficha.Find(".aj-acoes--fixa").Children.Select(b => b.TextContent).Should().Equal("Inativar", "Editar");

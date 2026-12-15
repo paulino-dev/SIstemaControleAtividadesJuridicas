@@ -333,15 +333,19 @@ public class RelatorioDoClienteTests(BancoFixture banco) : TesteComBanco(banco)
         var processo = await ProcessoAsync(Antes, "Reclamação trabalhista", Cnj, _ana);
         await Em(Dentro, async () => (await ExecutarAsync(_diana, new RegistrarConsultaDoProcesso(
             processo, Antes.AddDays(5), new DateOnly(2026, 10, 1), "Primeira consulta."))).Sucesso.Should().BeTrue());
-        var vigente = await Em(Dentro, async () => (await ExecutarAsync(_diana, new RegistrarConsultaDoProcesso(
+        // O Pedro registra a consulta do período; a Diana a corrige depois do fim. Vale o texto vigente, com quem o
+        // escreveu (a Diana), e não o autor da consulta (o Pedro).
+        var vigente = await Em(Dentro, async () => (await ExecutarAsync(_pedro, new RegistrarConsultaDoProcesso(
             processo, Dentro, new DateOnly(2026, 11, 5), "Audiência marcada."))).Valor);
+        vigente.Should().NotBeEmpty();
+        await Em(Emissao.AddHours(-2), async () => (await ExecutarAsync(_diana, new CorrigirConsultaDoProcesso(
+            vigente, 1, Dentro, new DateOnly(2026, 11, 5), "Audiência remarcada para março."))).Valor.Should().BeTrue());
         await Em(Emissao, async () => (await ExecutarAsync(_diana, new RegistrarConsultaDoProcesso(
             processo, Emissao.AddHours(-1), null, "Depois do fim."))).Sucesso.Should().BeTrue());
-        vigente.Should().NotBeEmpty();
 
         var relatorio = await RelatorioAsync();
 
-        Coluna(relatorio, "Última consulta dos processos", "Andamento encontrado").Should().Equal("Audiência marcada.");
+        Coluna(relatorio, "Última consulta dos processos", "Andamento encontrado").Should().Equal("Audiência remarcada para março.");
         Coluna(relatorio, "Última consulta dos processos", "Texto escrito por").Should().Equal("Diana Diretora");
         Coluna(relatorio, "Última consulta dos processos", "Última movimentação no tribunal").Should().Equal("05/11/2026");
     }

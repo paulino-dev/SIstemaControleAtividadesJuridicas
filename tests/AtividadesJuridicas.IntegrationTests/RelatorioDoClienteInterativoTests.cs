@@ -233,6 +233,7 @@ public class RelatorioDoClienteInterativoTests : TelaInterativa
         tela.FindAll("dialog .aj-aviso--erro").Should().BeEmpty();
         Linha(tela).Should().Be("No arquivo: Atividades 6 · Concluídas no período 3 · Solicitações 1");
         Consultas.Should().HaveCount(2);
+        UltimoSeletorFocado().Should().Be("#relatorio-de", "o botão sumiu com o aviso, e o foco vai ao primeiro campo");
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 @using AtividadesJuridicas.Application.Relatorios
 @inject IDespachante Despachante
 @inject FusoDoEscritorio Fuso
+@inject Foco Foco
 
 @* O diálogo "Gerar relatório" da ficha do cliente (princípio 1 de docs/principios-da-aplicacao.md): o período, a versão
    e o formato, o resumo do que vai no arquivo e o link do download. O resumo é a mesma consulta do arquivo
@@ -20,7 +21,7 @@
         {
             <Aviso Tipo="TipoDeAviso.Erro">
                 <ChildContent>Não foi possível calcular o resumo.</ChildContent>
-                <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="CalcularAsync">Tentar de novo</button></Acoes>
+                <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="TentarDeNovoAsync">Tentar de novo</button></Acoes>
             </Aviso>
         }
         <span class="aj-ajuda" id="relatorio-do-cliente-ajuda">@($"Atividades e solicitações de {NomeDoCliente} num período.")</span>
@@ -127,6 +128,24 @@
     }
 
     private Task VoltarAsync() => AoFechar.InvokeAsync();
+
+    // "Tentar de novo" some com o aviso da falha, e o foco iria para o corpo do diálogo: ele vai ao primeiro campo.
+    private bool _focarOPrimeiroCampo;
+
+    private Task TentarDeNovoAsync()
+    {
+        _focarOPrimeiroCampo = true;
+        return CalcularAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focarOPrimeiroCampo) return;
+
+        _focarOPrimeiroCampo = false;
+        // O Foco engole as falhas do JavaScript: sem foco, o diálogo continua funcionando.
+        await Foco.FocarPrimeiroVisivelAsync("#relatorio-de");
+    }
 
     private Task MudarDeAsync(ChangeEventArgs e)
     {
