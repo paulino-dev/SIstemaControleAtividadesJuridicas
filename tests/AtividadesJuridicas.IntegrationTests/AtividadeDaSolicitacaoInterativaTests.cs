@@ -588,4 +588,90 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
         ficha.FindAll(".aj-barra-superior button[aria-label='Mais ações']").Should().BeEmpty();
         ficha.Markup.Should().NotContain("Ver solicitação").And.NotContain("/solicitacoes/");
     }
+
+    // ---- Marca Urgente (#12): a caixa sugere a urgência da solicitação ----
+
+    private static IElement CaixaUrgente(IRenderedComponent<AtividadeFormulario> tela) =>
+        tela.FindAll("label.aj-opcao").Single(l => l.TextContent.Trim() == "Urgente").QuerySelector("input[type=checkbox]")!;
+
+    // A solicitação alterada pelo cliente (versão 6) com outra urgência; o primeiro salvar volta em conflito.
+    private IRenderedComponent<AtividadeFormulario> UrgenciaMudadaNaReleitura(UrgenciaDaSolicitacao antes, UrgenciaDaSolicitacao depois)
+    {
+        var tela = DaSolicitacao(Solicitacao() with { Urgencia = antes }, Solicitacao(versao: 6) with { Urgencia = depois });
+        Despachante.Responde<CriarAtividadeDaSolicitacao, Resultado<Guid>>(criar => criar.VersaoDaSolicitacao == 6
+            ? Resultado<Guid>.Ok(AtividadeNova)
+            : Resultado<Guid>.Falha(TipoErro.Conflito, SolicitacoesOpcoes.AlteradaDuranteACriacao));
+        Preencher(tela);
+        return tela;
+    }
+
+    [Theory]
+    [InlineData(UrgenciaDaSolicitacao.Alta, true)]
+    [InlineData(UrgenciaDaSolicitacao.Media, false)]
+    [InlineData(UrgenciaDaSolicitacao.Baixa, false)]
+    public void Da_solicitacao_alta_vem_marcada_e_baixa_e_media_desmarcadas(UrgenciaDaSolicitacao urgencia, bool marcada)
+    {
+        var tela = DaSolicitacao(Solicitacao() with { Urgencia = urgencia });
+
+        CaixaUrgente(tela).HasAttribute("checked").Should().Be(marcada);
+
+        Preencher(tela);
+        Salvar(tela);
+
+        tela.WaitForAssertion(() => Enviadas.Should().ContainSingle().Which.Urgente.Should().Be(marcada));
+    }
+
+    [Fact]
+    public void Desmarcar_a_sugerida_cria_sem_a_marca()
+    {
+        var tela = DaSolicitacao();
+        Preencher(tela);
+        CaixaUrgente(tela).Change(false);
+
+        Salvar(tela);
+
+        tela.WaitForAssertion(() => Enviadas.Should().ContainSingle().Which.Urgente.Should().BeFalse());
+    }
+
+    [Fact]
+    public void Releitura_com_urgencia_mudada_segue_a_relida_se_o_diretor_nao_mexeu()
+    {
+        var tela = UrgenciaMudadaNaReleitura(UrgenciaDaSolicitacao.Alta, UrgenciaDaSolicitacao.Baixa);
+
+        Salvar(tela);
+
+        tela.WaitForAssertion(() => CaixaUrgente(tela).HasAttribute("checked").Should().BeFalse());
+        Salvar(tela);
+        tela.WaitForAssertion(() => Enviadas[^1].VersaoDaSolicitacao.Should().Be(6));
+        Enviadas[0].Urgente.Should().BeTrue();
+        Enviadas[^1].Urgente.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Releitura_nao_muda_a_caixa_depois_que_o_diretor_mexeu()
+    {
+        var tela = UrgenciaMudadaNaReleitura(UrgenciaDaSolicitacao.Baixa, UrgenciaDaSolicitacao.Alta);
+        CaixaUrgente(tela).Change(true);
+        CaixaUrgente(tela).Change(false);
+
+        Salvar(tela);
+
+        tela.WaitForAssertion(() => tela.Find("p.aj-aviso--erro").TextContent.Should().Contain(SolicitacoesOpcoes.AlteradaDuranteACriacao));
+        CaixaUrgente(tela).HasAttribute("checked").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Releitura_da_cancelada_tambem_segue_a_urgencia_relida()
+    {
+        var cancelada = Solicitacao(versao: 5, situacao: SituacaoDaSolicitacao.Cancelada) with { Urgencia = UrgenciaDaSolicitacao.Media };
+        var tela = DaSolicitacao(Solicitacao(), cancelada);
+        Despachante.Responde<CriarAtividadeDaSolicitacao, Resultado<Guid>>(
+            Resultado<Guid>.Falha(TipoErro.ConfirmacaoNecessaria, SolicitacaoDoCliente.CanceladaPeloCliente));
+        Preencher(tela);
+
+        Salvar(tela);
+
+        tela.WaitForElement("[role=alertdialog]");
+        CaixaUrgente(tela).HasAttribute("checked").Should().BeFalse();
+    }
 }

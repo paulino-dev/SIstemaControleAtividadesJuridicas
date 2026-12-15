@@ -249,4 +249,39 @@ public class AtividadeDevolucaoInterativaTests : TelaInterativa
         tela.Find("#erro-dos-responsaveis").TextContent.Should().Be("Marque ao menos um responsável.");
         Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
     }
+
+    // ---- Marca Urgente (#12) ----
+
+    private IRenderedComponent<AtividadeReabrir> Reabrir(bool urgente)
+    {
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(
+                Resultado<AtividadeDetalhe>.Ok(Atividade(StatusAtividade.Concluida, DaConcluida) with { Urgente = urgente }));
+        return Desenhar<AtividadeReabrir>(p => p.Add(t => t.Id, Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reabrir_mostra_Urgente_pela_marca_guardada(bool urgente)
+    {
+        var tela = Reabrir(urgente);
+
+        tela.FindAll("form#formulario-do-motivo .aj-etiqueta--urgente").Should().HaveCount(urgente ? 1 : 0);
+        if (urgente)
+            tela.Find("form#formulario-do-motivo .aj-etiqueta--urgente").ParentElement!.TextContent.Should().Be("Volta com a marca Urgente");
+    }
+
+    [Fact]
+    public void Devolver_nao_mostra_a_marca()
+    {
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(
+                Resultado<AtividadeDetalhe>.Ok(Atividade(StatusAtividade.Feita, DaFeita) with { Urgente = true, MostraUrgente = true }));
+        var tela = Desenhar<AtividadeDevolver>(p => p.Add(t => t.Id, Id));
+
+        tela.FindAll(".aj-etiqueta--urgente").Should().BeEmpty();
+    }
 }

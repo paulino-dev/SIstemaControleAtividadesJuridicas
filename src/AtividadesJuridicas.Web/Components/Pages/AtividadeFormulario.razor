@@ -52,6 +52,7 @@
                        o rótulo é o próprio grupo, e o erro do campo vem do contexto do formulário, como no RotuloDeCampo. *@
                     <div class="@ClasseDaComplexidade" role="group" aria-label="Complexidade" aria-invalid="@(ErroDaComplexidade is null ? null : "true")" aria-describedby="@(ErroDaComplexidade is null ? null : "erro-da-complexidade")">Complexidade<div class="aj-segmentado"><button type="button" class="aj-segmentado__opcao" aria-pressed="@Marcada(1)" @onclick="() => EscolherComplexidade(1)">1</button><button type="button" class="aj-segmentado__opcao" aria-pressed="@Marcada(2)" @onclick="() => EscolherComplexidade(2)">2</button><button type="button" class="aj-segmentado__opcao" aria-pressed="@Marcada(3)" @onclick="() => EscolherComplexidade(3)">3</button></div>@if (ErroDaComplexidade is { } erro)
                         {<span class="aj-campo-erro" id="erro-da-complexidade">@erro</span>}</div>
+                    <label class="aj-opcao"><input type="checkbox" class="aj-opcao__caixa" @bind="_form.Urgente" @bind:after="TocarUrgente" />Urgente</label>
                     <RotuloDeCampo Texto="Descrição" Para="() => _form.Descricao" Classe="aj-grade-campos__inteiro"><InputTextArea @bind-Value="_form.Descricao" rows="4" maxlength="@Atividade.TamanhoMaximoDescricao" class="aj-campo" /></RotuloDeCampo>
                 </div>
             </section>
@@ -212,6 +213,10 @@
     private bool _confirmandoCancelada;
     private bool _canceladaEAlterada;
 
+    // Na criação a partir da solicitação, a caixa Urgente segue a urgência da solicitação (também a relida) até o diretor
+    // mexer nela.
+    private bool _urgenteTocada;
+
     // Na edição, a solicitação de onde a atividade veio.
     private Guid? _solicitacaoDaAtividade;
 
@@ -284,6 +289,7 @@
         _marcados = new HashSet<Guid>();
         _confirmandoCancelada = false;
         _canceladaEAlterada = false;
+        _urgenteTocada = false;
         _solicitacaoDaAtividade = null;
         LimparBuscaDeProcesso();
         LimparBuscaDeCliente();
@@ -314,7 +320,7 @@
 
             // A cancelada carrega como as outras: o aviso do cancelamento só vem na gravação. Título e descrição ficam
             // vazios: a descrição da solicitação está no bloco e pode ir para o comentário da atividade.
-            _form = new Formulario();
+            _form = new Formulario { Urgente = SugereUrgente(solicitacao) };
             _clienteId = solicitacao.ClienteId;
             _clienteNome = solicitacao.ClienteNome;
             _anexarComentario = true;
@@ -331,7 +337,7 @@
                 return;
             }
 
-            _form = new Formulario { Titulo = a.Titulo, Descricao = a.Descricao, DataEntrega = a.DataEntrega, Complexidade = a.Complexidade };
+            _form = new Formulario { Titulo = a.Titulo, Descricao = a.Descricao, DataEntrega = a.DataEntrega, Complexidade = a.Complexidade, Urgente = a.Urgente };
             _versao = a.Versao;
             _tituloDaAtividade = a.Titulo;
             _clienteId = a.ClienteId ?? Guid.Empty;
@@ -535,14 +541,14 @@
             var resultado = _solicitacao is { } solicitacao
                 ? await Despachante.EnviarAsync(new CriarAtividadeDaSolicitacao(
                     solicitacao.Id, solicitacao.Versao, _form.Titulo, _form.Descricao, _form.DataEntrega,
-                    _processo?.Id, AreaEnviada, _form.Complexidade, false, _anexarComentario,
+                    _processo?.Id, AreaEnviada, _form.Complexidade, _form.Urgente, _anexarComentario,
                     [.. solicitacao.Documentos.Select(d => d.Id).Where(_marcados.Contains)], confirmouCancelada))
                 : await Despachante.EnviarAsync(new SalvarAtividade(
                     Id, _form.Titulo, _form.Descricao, _form.DataEntrega,
                     _clienteId == Guid.Empty ? null : _clienteId,
                     _processo?.Id,
                     AreaEnviada,
-                    _form.Complexidade, false,
+                    _form.Complexidade, _form.Urgente,
                     // Na edição, a versão com que a tela carregou a atividade; atividade nova não tem.
                     Id is null ? null : _versao));
 
@@ -586,6 +592,7 @@
 
         _marcados = SolicitacaoNoFormulario.MarcadosDaReleitura(antes, relida, _marcados);
         _solicitacao = relida;
+        if (!_urgenteTocada) _form.Urgente = SugereUrgente(relida);
         _versaoDoErro++;
 
         if (relida.Situacao == SituacaoDaSolicitacao.EmAtividade) return;
@@ -601,6 +608,11 @@
         MostrarErro(recusa.Mensagem);
     }
 
+    private void TocarUrgente() => _urgenteTocada = true;
+
+    // A urgência Alta da solicitação sugere a marca Urgente; a Diretoria pode desmarcar.
+    private static bool SugereUrgente(SolicitacaoDetalhe solicitacao) => solicitacao.Urgencia == UrgenciaDaSolicitacao.Alta;
+
     private sealed class Formulario
     {
         [Required(ErrorMessage = "Informe o título.")]
@@ -614,5 +626,7 @@
         // 0 é "ainda não escolhida" (atividade nova).
         [Range(Atividade.ComplexidadeMinima, Atividade.ComplexidadeMaxima, ErrorMessage = "Escolha a complexidade.")]
         public int Complexidade { get; set; }
+
+        public bool Urgente { get; set; }
     }
 }
