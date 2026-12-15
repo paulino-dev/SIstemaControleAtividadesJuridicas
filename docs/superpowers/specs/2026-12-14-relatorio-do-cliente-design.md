@@ -647,12 +647,13 @@ A aplicar junto com a implementação.
 
 | Recurso | Diretoria | Produção | Cliente |
 |---|---|---|---|
-| Relatório do cliente | Gera as duas versões | Sem acesso | Sem acesso |
+| Relatório do cliente | Gera as duas versões, em PDF ou Excel | Sem acesso | Sem acesso |
 
 **Seção 10, consultas registradas:** item novo.
 
 > - Relatório do cliente: o resumo do diálogo registra `Visualizou` e o download registra `Baixou`, no recurso
->   `RelatorioDoCliente`, com o cliente em `RecursoId` e o período, a versão e o formato em `Detalhe`.
+>   `RelatorioDoCliente`, com o cliente em `RecursoId` e o período e a versão em `Detalhe`; o download leva também
+>   o formato.
 
 ## 12. Para o construtor
 
