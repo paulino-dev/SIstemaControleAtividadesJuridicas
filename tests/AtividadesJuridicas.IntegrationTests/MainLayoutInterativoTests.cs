@@ -1,5 +1,6 @@
 using System.Reflection;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Web.Components.Atividades;
 using AtividadesJuridicas.Web.Components.Layout;
 using AtividadesJuridicas.Web.Infra;
@@ -34,6 +35,7 @@ public class MainLayoutInterativoTests : TelaInterativa
     private const string EsconderMenu = ".aj-menu__esconder";
 
     private readonly BunitJSModuleInterop _moduloDoLayout;
+    private readonly BunitJSModuleInterop _moduloDoDialogo;
     private readonly BunitPersistentComponentState _estado;
 
     public MainLayoutInterativoTests()
@@ -42,6 +44,7 @@ public class MainLayoutInterativoTests : TelaInterativa
         AddAuthorization().SetAuthorized("Diana Diretora");
         _estado = AddBunitPersistentComponentState();
         _moduloDoLayout = JSInterop.SetupModule(ModuloDoLayout);
+        _moduloDoDialogo = JSInterop.SetupModule("./Components/Layout/Dialogo.razor.js");
         // O ator do circuito, quando o layout consulta. O teste que precisa de outro combina antes de desenhar.
         Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria);
     }
@@ -411,6 +414,256 @@ public class MainLayoutInterativoTests : TelaInterativa
 
         guardado.Filtro.Should().BeNull();
         guardado.Periodo.Should().BeNull();
+    }
+
+    // ---- Minha senha em diálogo (#15) ----
+
+    // Os cinco pontos que abrem o diálogo e o seletor a que o foco volta ao fechar.
+    private const string SenhaNoMenu = "#menu-principal a.aj-menu__item[href=\"/minha-senha\"]";
+    private const string SenhaNoUsuario = ".aj-usuario a[href=\"/minha-senha\"]";
+    private const string AvatarDoTrilho = ".aj-trilho .aj-avatar";
+    private const string AvatarDaBarra = ".aj-barra-superior .aj-avatar";
+
+    private static readonly UsuarioAutenticado AtorDoCliente = new(
+        Guid.Parse("0199a3f2-7c1e-7000-8000-00000000d003"), "Carla Cliente", TipoPerfil.Cliente,
+        Guid.Parse("0199a3f2-7c1e-7000-8000-00000000e003"), Guid.Parse("0199a3f2-7c1e-7000-8000-00000000c003"));
+
+    /// <summary>O layout de cada ponto, e o elemento que o abre: o menu do portal (cliente), o bloco do usuário, o avatar
+    /// do trilho, o avatar da barra do layout e o da barra do cabeçalho da tela.</summary>
+    private (IRenderedComponent<MainLayout> Tela, AngleSharp.Dom.IElement Link, string Volta) Ponto(string ponto)
+    {
+        switch (ponto)
+        {
+            case "menu":
+                Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDoCliente);
+                var portal = Layout("/");
+                return (portal, portal.Find(SenhaNoMenu), SenhaNoMenu);
+            case "usuario":
+                var usuario = Layout("/clientes");
+                return (usuario, usuario.Find(SenhaNoUsuario), SenhaNoUsuario);
+            case "trilho":
+                var trilho = Layout("/clientes");
+                return (trilho, trilho.Find(AvatarDoTrilho), AvatarDoTrilho);
+            case "barra":
+                var barra = Layout("/clientes");
+                return (barra, barra.Find("header.aj-barra-superior--padrao .aj-avatar"), AvatarDaBarra);
+            default:
+                var cabecalho = Layout("/clientes", TelaComCabecalho);
+                return (cabecalho, cabecalho.FindAll(AvatarDaBarra).Single(a => a.Closest(".aj-barra-superior--padrao") is null), AvatarDaBarra);
+        }
+    }
+
+    private static bool SenhaAberta(IRenderedComponent<MainLayout> tela) => tela.FindAll("dialog#minha-senha").Count > 0;
+
+    private static Dialogo DialogoDaSenha(IRenderedComponent<MainLayout> tela) =>
+        tela.FindComponent<TrocaDeSenha>().FindComponent<Dialogo>().Instance;
+
+    [Theory]
+    [InlineData("menu")]
+    [InlineData("usuario")]
+    [InlineData("trilho")]
+    [InlineData("barra")]
+    [InlineData("cabecalho")]
+    public void Cada_ponto_abre_o_dialogo_sem_navegar(string ponto)
+    {
+        var (tela, link, _) = Ponto(ponto);
+        var endereco = Navegacao.Uri;
+        link.GetAttribute("href").Should().Be("/minha-senha");
+        link.GetAttribute("aria-haspopup").Should().Be("dialog");
+        SenhaAberta(tela).Should().BeFalse();
+
+        link.Click();
+
+        SenhaAberta(tela).Should().BeTrue();
+        Navegacao.Uri.Should().Be(endereco);
+        tela.Find("dialog#minha-senha").ParentElement!.ClassList.Should().Contain("aj-app", "o diálogo fica fora das partes que o menu deixa inertes");
+    }
+
+    [Theory]
+    [InlineData("menu", "Voltar")]
+    [InlineData("usuario", "Voltar")]
+    [InlineData("trilho", "Voltar")]
+    [InlineData("barra", "Voltar")]
+    [InlineData("cabecalho", "Voltar")]
+    [InlineData("trilho", "Esc")]
+    [InlineData("trilho", "Fechar")]
+    [InlineData("barra", "Voltar do aparelho")]
+    public void Fechar_devolve_o_foco_a_quem_abriu(string ponto, string como)
+    {
+        var (tela, link, volta) = Ponto(ponto);
+        var endereco = Navegacao.Uri;
+        link.Click();
+
+        switch (como)
+        {
+            case "Voltar":
+                tela.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+                break;
+            case "Fechar":
+                tela.Find("dialog button[aria-label='Fechar']").Click();
+                break;
+            case "Esc":
+                tela.InvokeAsync(() => DialogoDaSenha(tela).PedirParaFecharAsync());
+                break;
+            default:
+                tela.InvokeAsync(() => DialogoDaSenha(tela).VoltouPeloHistoricoAsync());
+                break;
+        }
+
+        SenhaAberta(tela).Should().BeFalse();
+        tela.FindAll("input[type=password]").Should().BeEmpty();
+        tela.WaitForAssertion(() => UltimoSeletorFocado().Should().Be(volta));
+        Navegacao.Uri.Should().Be(endereco);
+    }
+
+    [Fact]
+    public void Aberto_pelo_menu_do_mais_o_menu_continua_aberto_por_baixo()
+    {
+        var tela = Layout("/clientes");
+        AbrirPeloMais(tela);
+
+        tela.Find(SenhaNoUsuario).Click();
+
+        SenhaAberta(tela).Should().BeTrue();
+        tela.Find("div.aj-app").ClassList.Should().Contain("aj-app--menu-aberto");
+        tela.Find("dialog#minha-senha").Closest("[inert]").Should().BeNull();
+
+        tela.InvokeAsync(() => DialogoDaSenha(tela).PedirParaFecharAsync());
+
+        SenhaAberta(tela).Should().BeFalse();
+        tela.Find("div.aj-app").ClassList.Should().Contain("aj-app--menu-aberto", "o Esc do diálogo não fecha o menu");
+        tela.WaitForAssertion(() => UltimoSeletorFocado().Should().Be(SenhaNoUsuario));
+    }
+
+    [Fact]
+    public void Mudanca_de_caminho_fecha_e_descarta()
+    {
+        var tela = Layout("/clientes");
+        tela.Find(AvatarDoTrilho).Click();
+        var focos = SeletoresFocados.Count;
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo("/agenda"));
+
+        tela.WaitForAssertion(() => SenhaAberta(tela).Should().BeFalse());
+        SeletoresFocados.Skip(focos).Should().NotContain(AvatarDoTrilho);
+    }
+
+    [Fact]
+    public void Troca_so_de_consulta_nao_fecha()
+    {
+        var tela = Layout("/clientes");
+        tela.Find(AvatarDoTrilho).Click();
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo("/clientes?busca=x"));
+
+        SenhaAberta(tela).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Abrir_pelo_parametro_tira_o_parametro_e_o_dialogo_continua_aberto()
+    {
+        _estado.Persist(ChaveDoAtor, AtorDaDiretoria);
+
+        var tela = Layout("/?x=1&abrir=minha-senha");
+
+        tela.WaitForAssertion(() => SenhaAberta(tela).Should().BeTrue());
+        var navegacao = Services.GetRequiredService<BunitNavigationManager>();
+        navegacao.History.First().Uri.Should().Be("/?x=1");
+        navegacao.History.First().Options.ReplaceHistoryEntry.Should().BeTrue();
+        SenhaAberta(tela).Should().BeTrue("tirar o pedido do endereço não fecha o diálogo");
+        _moduloDoDialogo.Invocations["abrir"].Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Pedido_pelo_parametro_espera_o_ator()
+    {
+        var ator = new TaskCompletionSource<UsuarioAutenticado?>();
+        Despachante.RespondeDepois<ObterMeuAcesso, UsuarioAutenticado?>(ator.Task);
+
+        var tela = Layout("/?abrir=minha-senha");
+
+        SenhaAberta(tela).Should().BeFalse();
+        tela.InvokeAsync(() => ator.SetResult(AtorDaDiretoria));
+        tela.WaitForAssertion(() => SenhaAberta(tela).Should().BeTrue());
+    }
+
+    [Fact]
+    public void Pedido_sem_ator_nao_abre_nem_mexe_no_endereco()
+    {
+        Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>((UsuarioAutenticado?)null);
+        var navegacao = Services.GetRequiredService<BunitNavigationManager>();
+
+        var tela = Layout("/?abrir=minha-senha");
+        var historico = navegacao.History.Count;
+        tela.Render();
+
+        SenhaAberta(tela).Should().BeFalse();
+        navegacao.History.Should().HaveCount(historico);
+        navegacao.History.First().Uri.Should().Be("/?abrir=minha-senha");
+    }
+
+    [Theory]
+    [InlineData("/?abrir=outra")]
+    [InlineData("/?abrir=Minha-Senha")]
+    [InlineData("/atividades?abrir=minha-senha")]
+    public void Pedido_com_outro_valor_ou_em_outra_tela_nao_abre(string endereco)
+    {
+        var tela = Layout(endereco);
+        tela.Render();
+
+        SenhaAberta(tela).Should().BeFalse();
+        Navegacao.Uri.Should().EndWith(endereco);
+    }
+
+    [Fact]
+    public void Cliente_do_portal_abre_pelo_parametro()
+    {
+        Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDoCliente);
+
+        var tela = Layout("/?abrir=minha-senha");
+
+        tela.WaitForAssertion(() => SenhaAberta(tela).Should().BeTrue());
+        Navegacao.Uri.Should().EndWith("/");
+    }
+
+    [Fact]
+    public void Navegacao_no_circuito_para_o_pedido_abre()
+    {
+        var tela = Layout("/clientes");
+        SenhaAberta(tela).Should().BeFalse();
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo("/?abrir=minha-senha"));
+
+        tela.WaitForAssertion(() => SenhaAberta(tela).Should().BeTrue());
+        Navegacao.Uri.Should().NotContain("abrir=");
+    }
+
+    [Fact]
+    public void Aberto_pelo_parametro_o_foco_volta_ao_titulo()
+    {
+        var tela = Layout("/?abrir=minha-senha");
+        tela.WaitForAssertion(() => SenhaAberta(tela).Should().BeTrue());
+        ModuloDeFoco.Invocations["focarTituloVisivel"].Should().BeEmpty();
+
+        tela.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+
+        SenhaAberta(tela).Should().BeFalse();
+        tela.WaitForAssertion(() => ModuloDeFoco.Invocations["focarTituloVisivel"].Should().ContainSingle());
+    }
+
+    [Fact]
+    public void Fechar_descarta_as_senhas()
+    {
+        var tela = Layout("/clientes");
+        tela.Find(AvatarDoTrilho).Click();
+        for (var i = 0; i < 3; i++) tela.FindAll("dialog input[type=password]")[i].Change("segredo-123");
+
+        tela.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+        tela.FindAll("input[type=password]").Should().BeEmpty();
+        tela.Find(AvatarDoTrilho).Click();
+
+        tela.FindAll("dialog input[type=password]").Should().HaveCount(3)
+            .And.OnlyContain(c => string.IsNullOrEmpty(c.GetAttribute("value")));
     }
 
     // O formulário de sair do bloco do usuário tem o AntiforgeryToken; no teste não há token a emitir.

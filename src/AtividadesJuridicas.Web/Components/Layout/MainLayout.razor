@@ -15,7 +15,11 @@
    O usuário de cliente vê o menu do portal: no menu lateral, Início, Andamento, Solicitações, Meus documentos,
    Documentos comuns e Minha senha; no trilho, os cinco primeiros (Minha senha fica no avatar); na barra inferior,
    Início, Andamento e Documentos (Meus documentos), e o restante em "Mais". As Solicitações da Diretoria ficam só no
-   menu lateral, depois de Atividades (no trilho e na barra inferior, pelo "Mais"). *@
+   menu lateral, depois de Atividades (no trilho e na barra inferior, pelo "Mais").
+   Minha senha abre um diálogo sobre a tela atual, por cinco pontos: o item do menu do portal, o link do bloco do
+   usuário, o avatar do trilho, o da barra superior do layout e o da barra da tela (CabecalhoDePagina, pelo contexto).
+   Os cinco continuam links para /minha-senha (abrir em outra aba leva ao Início com o pedido ?abrir=minha-senha, que
+   o layout atende e tira do endereço). *@
 <div class="aj-app @(_menuEscondido ? "aj-app--menu-escondido" : null) @(_menuAberto ? "aj-app--menu-aberto" : null)">
     <aside class="aj-menu" id="menu-principal" @onkeydown="AoTeclarNoMenu">
         <div class="aj-menu__topo">
@@ -35,7 +39,7 @@
                     <NavLink class="aj-menu__item" href="/minhas-solicitacoes"><Icone Nome="enviar" />Solicitações</NavLink>
                     <NavLink class="aj-menu__item" href="/meus-documentos"><Icone Nome="documento" />Meus documentos</NavLink>
                     <NavLink class="aj-menu__item" href="/documentos-comuns"><Icone Nome="pasta" />Documentos comuns</NavLink>
-                    <NavLink class="aj-menu__item" href="/minha-senha"><Icone Nome="usuarios" />Minha senha</NavLink>
+                    <a class="aj-menu__item" href="/minha-senha" aria-haspopup="dialog" @onclick="() => AbrirMinhaSenha(SeletorDaSenhaNoMenu)" @onclick:preventDefault><Icone Nome="usuarios" />Minha senha</a>
                 }
                 else
                 {
@@ -76,7 +80,7 @@
             @* O nome longo fica numa linha com reticências (design system); o title do texto traz o nome inteiro. *@
             <div class="aj-usuario__texto" title="@_ator?.Nome">
                 <b>@_ator?.Nome</b>
-                <span>@Perfil@(Perfil is null ? null : " · ")<NavLink href="/minha-senha">Minha senha</NavLink></span>
+                <span>@Perfil@(Perfil is null ? null : " · ")<a href="/minha-senha" aria-haspopup="dialog" @onclick="() => AbrirMinhaSenha(SeletorDaSenhaNoUsuario)" @onclick:preventDefault>Minha senha</a></span>
             </div>
             <form method="post" action="/conta/sair" class="aj-menu__sair">
                 <AntiforgeryToken />
@@ -104,7 +108,7 @@
         }
         <button type="button" class="aj-trilho__item" aria-controls="menu-principal" aria-expanded="@(_menuAberto ? "true" : "false")" aria-current="@MaisNoTrilho" @onclick="AbrirMenu"><Icone Nome="mais" />Mais</button>
         <span class="aj-trilho__espaco"></span>
-        <a href="/minha-senha" class="aj-avatar aj-avatar--g" aria-label="Minha conta">@Iniciais</a>
+        <a href="/minha-senha" class="aj-avatar aj-avatar--g" aria-label="Minha conta" aria-haspopup="dialog" @onclick="() => AbrirMinhaSenha(SeletorDoAvatarDoTrilho)" @onclick:preventDefault>@Iniciais</a>
     </nav>
 
     <div class="aj-app__coluna" inert="@_menuAberto">
@@ -113,7 +117,7 @@
             <div class="aj-barra-superior__linha">
                 <img class="aj-barra-superior__logo" src="img/logo-horizontal-compacta-claro.svg" alt="Araújo Advocacia" width="139" height="32" />
                 <span class="aj-barra-superior__espaco"></span>
-                <a href="/minha-senha" class="aj-avatar" aria-label="Minha conta">@Iniciais</a>
+                <a href="/minha-senha" class="aj-avatar" aria-label="Minha conta" aria-haspopup="dialog" @onclick="() => AbrirMinhaSenha(SeletorDoAvatarDaBarra)" @onclick:preventDefault>@Iniciais</a>
             </div>
         </header>
         <div class="aj-exibir-menu">
@@ -160,6 +164,13 @@
     @* O véu fecha o menu pelo toque e pelo mouse. Pelo teclado e pelo leitor de tela, quem fecha é o "Fechar menu" do
        próprio menu (e o Esc): o véu fica fora da ordem de tabulação e da árvore de acessibilidade. *@
     <button type="button" class="aj-app__veu" aria-label="Fechar menu" aria-hidden="true" tabindex="-1" @onclick="FecharMenu"></button>
+
+    @* Minha senha em diálogo sobre a tela atual, fora das partes que o menu aberto deixa inertes. Só existe enquanto
+       aberto: fechar descarta as senhas digitadas. *@
+    @if (_senhaAberta)
+    {
+        <TrocaDeSenha AoFechar="FecharMinhaSenha" />
+    }
 </div>
 
 @code {
@@ -174,6 +185,13 @@
     private const string SeletorDoMais = "button[aria-controls=\"menu-principal\"]";
     private const string SeletorDoExibirMenu = ".aj-exibir-menu > button, .aj-cabecalho__menu > button";
     private const string SeletorDoEsconderMenu = ".aj-menu__esconder";
+
+    // Os pontos que abrem Minha senha, para o foco voltar a quem abriu. O da barra vale para as duas barras superiores
+    // (a do layout e a da tela): o módulo foca a que está à vista.
+    private const string SeletorDaSenhaNoMenu = "#menu-principal a.aj-menu__item[href=\"/minha-senha\"]";
+    private const string SeletorDaSenhaNoUsuario = ".aj-usuario a[href=\"/minha-senha\"]";
+    private const string SeletorDoAvatarDoTrilho = ".aj-trilho .aj-avatar";
+    private const string SeletorDoAvatarDaBarra = ".aj-barra-superior .aj-avatar";
 
     // O módulo do layout e a vigia do desktop (a referência a este layout é o que o JavaScript chama).
     private const string ModuloDoLayout = "./Components/Layout/MainLayout.razor.js";
@@ -197,6 +215,15 @@
     // O caminho da tela atual, sem a consulta: escolher no menu a tela em que já se está não troca de página.
     private string _caminho = string.Empty;
 
+    // Minha senha em diálogo: aberto ou não; o ponto a que o foco volta ao fechar (nulo: aberto pelo endereço, e o foco
+    // vai ao título da tela); o pedido de abrir que veio no endereço (?abrir=minha-senha), atendido quando o ator chega;
+    // e se o ator já foi consultado (sem ator, o pedido se perde).
+    private bool _senhaAberta;
+    private string? _voltaDaSenha;
+    private bool _focarTituloAoFecharASenha;
+    private bool _pedidoDeSenha;
+    private bool _atorConsultado;
+
     // O banco manda quando já respondeu; antes disso, e se o acesso foi encerrado, vale a marca do cookie.
     private bool EhCliente => _ator?.EhCliente ?? _portalPeloCookie;
 
@@ -215,7 +242,7 @@
     private static readonly string[] BarraDaEquipe = ["", "atividades", "agenda"];
     private static readonly string[] BarraDoCliente = ["", "andamento", "meus-documentos"];
 
-    private ContextoDoLayout _contexto = new(string.Empty, default);
+    private ContextoDoLayout _contexto = new(string.Empty, default, default);
 
     private bool PaginaMontada => _marcaLida && (EhCliente ? RotasDoCliente.Permite(Rota) : !RotasDoCliente.Exclusiva(Rota));
 
@@ -236,7 +263,10 @@
     private string? MaisAceso(string[] naBarra) =>
         PaginaMontada && DestinosDoMenu.Contains(Secao) && !naBarra.Contains(Secao) ? "page" : null;
 
-    private ContextoDoLayout NovoContexto() => new(Iniciais, EventCallback.Factory.Create(this, AlternarMenu));
+    private ContextoDoLayout NovoContexto() => new(
+        Iniciais,
+        EventCallback.Factory.Create(this, AlternarMenu),
+        EventCallback.Factory.Create(this, () => AbrirMinhaSenha(SeletorDoAvatarDaBarra)));
 
     private string? Perfil => _ator is null ? null : RotulosDePerfil.DoTipo(_ator.TipoPerfil);
 
@@ -262,6 +292,7 @@
     {
         Navegacao.LocationChanged += AoNavegar;
         _caminho = Caminho(Rota);
+        _pedidoDeSenha = AberturaDaMinhaSenha.Pede(Rota);
         _persistencia = EstadoPersistente.RegisterOnPersisting(PersistirAtor);
 
         // A tarefa do estado de autenticação já vem concluída: a marca é lida antes da primeira renderização.
@@ -275,12 +306,14 @@
         if (EstadoPersistente.TryTakeFromJson<UsuarioAutenticado>(ChaveDoAtor, out var persistido) && persistido is not null)
         {
             _ator = persistido;
+            _atorConsultado = true;
             _contexto = NovoContexto();
             return;
         }
 
         _contexto = NovoContexto();
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
+        _atorConsultado = true;
         _contexto = NovoContexto();
     }
 
@@ -296,10 +329,61 @@
     {
         if (firstRender) await VigiarDesktopAsync();
 
+        AtenderOPedidoDeSenha();
+
+        if (_focarTituloAoFecharASenha)
+        {
+            _focarTituloAoFecharASenha = false;
+            await Foco.FocarTituloVisivelAsync();
+        }
+
         if (_focoPendente is not { } seletor) return;
 
         _focoPendente = null;
         await Foco.FocarPrimeiroVisivelAsync(seletor);
+    }
+
+    // ---- Minha senha em diálogo ----
+
+    /// <summary>
+    /// O pedido de abrir Minha senha que veio no endereço, já no circuito (a pré-renderização não chega aqui): espera o
+    /// ator (sem ator, o pedido se perde e o endereço fica como está); depois tira o pedido do endereço, substituindo a
+    /// entrada do histórico, e só então abre o diálogo, que a troca de endereço não fecha (o caminho é o mesmo).
+    /// </summary>
+    private void AtenderOPedidoDeSenha()
+    {
+        if (!_pedidoDeSenha) return;
+        if (_ator is null || !PaginaMontada)
+        {
+            if (_atorConsultado) _pedidoDeSenha = false;
+            return;
+        }
+
+        _pedidoDeSenha = false;
+        // O caminho pode ter mudado desde o pedido (uma navegação no meio): só o Início com o pedido abre.
+        if (!AberturaDaMinhaSenha.Pede(Rota)) return;
+
+        Navegacao.NavigateTo("/" + AberturaDaMinhaSenha.SemOPedido(Rota), replace: true);
+        AbrirMinhaSenha(null);
+        StateHasChanged();
+    }
+
+    private void AbrirMinhaSenha(string? seletorDeVolta)
+    {
+        _senhaAberta = true;
+        _voltaDaSenha = seletorDeVolta;
+    }
+
+    // Voltar, Esc, o botão de fechar ou o voltar do aparelho: o foco volta a quem abriu; aberto pelo endereço, ao
+    // título da tela. O menu aberto por baixo continua aberto.
+    private void FecharMinhaSenha()
+    {
+        if (!_senhaAberta) return;
+
+        _senhaAberta = false;
+        if (_voltaDaSenha is { } volta) _focoPendente = volta;
+        else _focarTituloAoFecharASenha = true;
+        _voltaDaSenha = null;
     }
 
     // Instalada uma vez, no primeiro desenho interativo: a vigia avisa sempre que a janela chega ao desktop, e
@@ -370,12 +454,32 @@
         // rota e tipo de página próprios, então caminho igual é página igual, e caminho outro é outra página.
         var mesmaTela = caminho == _caminho;
         _caminho = caminho;
+        var redesenhar = false;
 
-        if (!_menuAberto) return;
+        // Outra tela fecha Minha senha (as senhas digitadas vão junto) sem mexer no foco, que é da tela nova. A mesma
+        // tela (o pedido tirado do endereço, uma troca de consulta, o voltar que fecha o diálogo) não fecha.
+        if (!mesmaTela && _senhaAberta)
+        {
+            _senhaAberta = false;
+            _voltaDaSenha = null;
+            redesenhar = true;
+        }
 
-        _menuAberto = false;
-        if (mesmaTela) _focoPendente = SeletorDoMais;
-        _ = InvokeAsync(StateHasChanged);
+        // Um destino com o pedido de abrir Minha senha, já no circuito.
+        if (AberturaDaMinhaSenha.Pede(Navegacao.ToBaseRelativePath(e.Location)))
+        {
+            _pedidoDeSenha = true;
+            redesenhar = true;
+        }
+
+        if (_menuAberto)
+        {
+            _menuAberto = false;
+            if (mesmaTela) _focoPendente = SeletorDoMais;
+            redesenhar = true;
+        }
+
+        if (redesenhar) _ = InvokeAsync(StateHasChanged);
     }
 
     public async ValueTask DisposeAsync()
