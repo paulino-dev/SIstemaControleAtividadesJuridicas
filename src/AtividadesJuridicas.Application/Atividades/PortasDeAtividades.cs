@@ -61,10 +61,22 @@ public static class ProdutividadeOpcoes
     public const int PeriodoMaximoEmDias = 92;
 
     public const string ProdutorNaoEncontrado = "Produtor não encontrado.";
+
+    /// <summary>
+    /// O mês mais antigo que a tela e a exportação aceitam: janeiro de 2000, o mesmo piso de ano dos eventos
+    /// (<c>Evento.AnoMinimoDeInicio</c>).
+    /// </summary>
+    public static readonly DateOnly PrimeiroMes = new(2000, 1, 1);
 }
 
-/// <summary>Uma atividade concluída em que o usuário é responsável.</summary>
-public sealed record AtividadeRealizada(Guid Id, string Titulo, int Complexidade, DateTime ConcluidaEm, string? ClienteNome);
+/// <summary>
+/// Uma atividade concluída em que o usuário é responsável. Cliente, processo e área excluídos continuam identificados.
+/// <paramref name="ProcessoNumero"/>: o número CNJ formatado. <paramref name="DataEntrega"/>: a entrega combinada atual.
+/// <paramref name="ParteConcluidaEm"/>: quando <b>este</b> responsável concluiu a parte dele (UTC).
+/// </summary>
+public sealed record AtividadeRealizada(Guid Id, string Titulo, int Complexidade, DateTime ConcluidaEm, string? ClienteNome,
+    string? ProcessoNumero = null, string? ProcessoTitulo = null, string? AreaNome = null,
+    DateOnly? DataEntrega = null, DateTime? ParteConcluidaEm = null);
 
 /// <summary>As atividades realizadas de uma complexidade, da conclusão mais antiga para a mais recente.</summary>
 public sealed record GrupoDeComplexidade(int Complexidade, IReadOnlyList<AtividadeRealizada> Atividades)

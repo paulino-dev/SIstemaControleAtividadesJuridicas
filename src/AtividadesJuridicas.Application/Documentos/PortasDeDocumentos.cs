@@ -116,13 +116,5 @@ public sealed record DocumentoDoPortal(Guid Id, string Nome, long TamanhoBytes, 
 /// </summary>
 public sealed record ArquivoParaEnviar(string NomeArquivo, string? TipoConteudo, Func<Stream> AbrirConteudo);
 
-/// <summary>Quem recebe fecha <paramref name="Conteudo"/>.</summary>
-public sealed record ArquivoParaBaixar(string NomeArquivo, long TamanhoBytes, Stream Conteudo) : IAsyncDisposable, IDisposable
-{
-    public void Dispose() => Conteudo.Dispose();
-
-    public ValueTask DisposeAsync() => Conteudo.DisposeAsync();
-}
-
 public sealed record AcessoDoDocumento(
     Guid DocumentoId, string Nome, CategoriaDocumento Categoria, IReadOnlyList<Guid> Perfis, IReadOnlyList<Guid> Usuarios);

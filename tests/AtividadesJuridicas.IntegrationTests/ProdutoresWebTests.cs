@@ -5,6 +5,7 @@ using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Auditoria;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Domain.Auditoria;
 using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Infrastructure.Persistencia;
@@ -138,6 +139,17 @@ public class RotulosDeProdutividadeTests
 
         RotulosDeProdutividade.EnderecoDoProdutor(id, null).Should().Be($"/produtores/{id}");
         RotulosDeProdutividade.EnderecoDoProdutor(id, new DateOnly(2026, 10, 1)).Should().Be($"/produtores/{id}?mes=2026-10");
+    }
+
+    [Fact]
+    public void Endereco_de_exportacao()
+    {
+        var id = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
+
+        RotulosDeProdutividade.EnderecoDeExportacao(id, new DateOnly(2026, 11, 1), FormatoDeRelatorio.Pdf)
+            .Should().Be($"/relatorios/produtividade/{id}?mes=2026-11&formato=pdf");
+        RotulosDeProdutividade.EnderecoDeExportacao(id, new DateOnly(2026, 1, 1), FormatoDeRelatorio.Excel)
+            .Should().Be($"/relatorios/produtividade/{id}?mes=2026-01&formato=excel");
     }
 }
 
@@ -526,5 +538,24 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
         Textos(html, "<span class=\"aj-ajuda\">(?:Complexidade \\d|Total)</span>\\s*<b>(\\d+)</b>")
             .Should().Equal("0", "0", "0", "0");
         Meses(BlocoDeVisao.De(html, "aj-desktop-tablet"))[^1].Should().Be("janeiro/2000");
+    }
+    [Fact]
+    public async Task Painel_com_numeros_oferece_pdf_e_excel_do_mes_exibido()
+    {
+        await ConcluidaEmAsync("Do mês passado", DateTime.UtcNow.AddMonths(-1));
+        var mes = RotulosDeProdutividade.Chave(RotulosDeProdutividade.MesDe(Hoje()).AddMonths(-1));
+
+        var html = await TelaAsync($"/produtores/{_pedro}?mes={mes}");
+
+        // Dentro do contêiner centralizado do cabeçalho, depois do Mês do desktop e do tablet, fora dele.
+        html.Should().MatchRegex(
+            "<div class=\"aj-painel__botoes aj-painel__botoes--centralizados\">\\s*<div class=\"aj-desktop-tablet\">.*?</select></label></div>\\s*" +
+            "<div class=\"aj-painel__botoes\" role=\"group\" aria-label=\"Exportar relatório\">");
+        foreach (var (formato, texto) in new[] { ("pdf", "PDF"), ("excel", "Excel") })
+        {
+            html.Should().MatchRegex(
+                $"<a href=\"/relatorios/produtividade/{_pedro}\\?mes={mes}&formato={formato}\" download data-enhance-nav=\"false\" " +
+                $"aria-label=\"Exportar em {texto}\" class=\"aj-botao aj-botao--secundario aj-botao--compacto aj-botao--com-icone\"><svg[^>]*>.*?</svg>{texto}</a>");
+        }
     }
 }

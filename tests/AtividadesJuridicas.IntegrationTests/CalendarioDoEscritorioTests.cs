@@ -27,6 +27,16 @@ public class CalendarioDoEscritorioTests
     }
 
     [Fact]
+    public void ParaLocal_trata_unspecified_como_utc_e_devolve_unspecified()
+    {
+        // Os valores lidos do banco podem chegar sem Kind: valem como UTC, como sempre na FusoDoEscritorio.
+        var local = Calendario("America/Sao_Paulo").ParaLocal(new DateTime(2026, 10, 1, 2, 30, 0, DateTimeKind.Unspecified));
+
+        local.Should().Be(new DateTime(2026, 9, 30, 23, 30, 0));
+        local.Kind.Should().Be(DateTimeKind.Unspecified);
+    }
+
+    [Fact]
     public void InicioDoDiaEmUtc_e_a_meia_noite_local_em_utc()
     {
         var inicio = Calendario("America/Sao_Paulo").InicioDoDiaEmUtc(new DateOnly(2026, 10, 6));

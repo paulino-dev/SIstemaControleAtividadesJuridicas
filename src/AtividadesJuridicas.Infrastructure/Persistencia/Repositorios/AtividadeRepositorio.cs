@@ -106,17 +106,40 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
             .Where(a => a.Status == StatusAtividade.Concluida && a.ConcluidaEm >= deUtc && a.ConcluidaEm < ateUtc
                         && a.Responsaveis.Any(r => r.UsuarioId == responsavelId))
             .OrderBy(a => a.ConcluidaEm).ThenBy(a => a.Id)
-            .Select(a => new { a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteId })
+            .Select(a => new
+            {
+                a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteId, a.ProcessoId, a.AreaAtuacaoId, a.DataEntrega,
+                // A parte deste responsável, não a de quem concluiu por último.
+                ParteConcluidaEm = a.Responsaveis.Where(r => r.UsuarioId == responsavelId).Select(r => r.ConcluidoEm).FirstOrDefault(),
+            })
             .ToListAsync(ct);
 
-        // O cliente excluído logicamente continua identificado pelo nome.
+        // Cliente, processo e área excluídos logicamente continuam identificados pelo nome.
         var idsDeClientes = atividades.Where(a => a.ClienteId != null).Select(a => a.ClienteId!.Value).Distinct().ToList();
         var clientes = await db.Clientes.IgnoreQueryFilters().AsNoTracking()
             .Where(c => idsDeClientes.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
 
-        return [.. atividades.Select(a => new AtividadeRealizada(
-            a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm!.Value,
-            a.ClienteId is { } clienteId && clientes.TryGetValue(clienteId, out var nome) ? nome : null))];
+        var idsDeProcessos = atividades.Where(a => a.ProcessoId != null).Select(a => a.ProcessoId!.Value).Distinct().ToList();
+        var processos = await db.Processos.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => idsDeProcessos.Contains(p.Id)).Select(p => new { p.Id, p.Titulo, p.NumeroCnj })
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        var idsDeAreas = atividades.Where(a => a.AreaAtuacaoId != null).Select(a => a.AreaAtuacaoId!.Value).Distinct().ToList();
+        var areas = await db.AreasAtuacao.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => idsDeAreas.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Nome, ct);
+
+        return [.. atividades.Select(a =>
+        {
+            var processo = a.ProcessoId is { } processoId && processos.TryGetValue(processoId, out var p) ? p : null;
+            return new AtividadeRealizada(
+                a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm!.Value,
+                a.ClienteId is { } clienteId && clientes.TryGetValue(clienteId, out var nome) ? nome : null,
+                processo?.NumeroCnj?.Formatado,
+                processo?.Titulo,
+                a.AreaAtuacaoId is { } areaId && areas.TryGetValue(areaId, out var area) ? area : null,
+                a.DataEntrega,
+                a.ParteConcluidaEm);
+        })];
     }
 
     public Task<DateTime?> ObterPrimeiraConclusaoAsync(Guid responsavelId, CancellationToken ct) =>

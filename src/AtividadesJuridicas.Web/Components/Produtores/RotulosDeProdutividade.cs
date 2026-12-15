@@ -1,5 +1,6 @@
 using System.Globalization;
 using AtividadesJuridicas.Application.Atividades;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Web.Infra;
 
 namespace AtividadesJuridicas.Web.Components.Produtores;
@@ -7,8 +8,6 @@ namespace AtividadesJuridicas.Web.Components.Produtores;
 /// <summary>Os textos em português e o cálculo de mês que o painel de produtividade mostra.</summary>
 public static class RotulosDeProdutividade
 {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
-
     /// <summary>Um mês é representado pelo seu primeiro dia.</summary>
     public static DateOnly MesDe(DateOnly dia) => new(dia.Year, dia.Month, 1);
 
@@ -35,7 +34,7 @@ public static class RotulosDeProdutividade
     }
 
     /// <summary>"outubro/2026", com algarismos e calendário fixos, qualquer que seja a cultura da conexão.</summary>
-    public static string Mes(DateOnly mes) => mes.ToString("MMMM'/'yyyy", Cultura);
+    public static string Mes(DateOnly mes) => TextosDeProdutividade.Mes(mes);
 
     /// <summary>"2026-10": o valor da opção no seletor.</summary>
     public static string Chave(DateOnly mes) => mes.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -48,7 +47,7 @@ public static class RotulosDeProdutividade
     /// O mês mais antigo que o endereço aceita: janeiro de 2000, o mesmo piso de ano dos eventos
     /// (<c>Evento.AnoMinimoDeInicio</c>). Abaixo dele, o seletor teria milhares de meses, e o ano 1 nem cabe na lista.
     /// </summary>
-    public static readonly DateOnly PrimeiroMesDoEndereco = new(2000, 1, 1);
+    public static readonly DateOnly PrimeiroMesDoEndereco = ProdutividadeOpcoes.PrimeiroMes;
 
     /// <summary>
     /// Lê o mês de um endereço (<c>?mes=AAAA-MM</c>): o que <see cref="TentarLer"/> aceita, com dois algarismos no mês,
@@ -88,9 +87,12 @@ public static class RotulosDeProdutividade
     public static string EnderecoDoProdutor(Guid produtorId, DateOnly? mes) =>
         mes is { } m ? $"/produtores/{produtorId}?mes={Chave(m)}" : $"/produtores/{produtorId}";
 
+    /// <summary>O download do relatório do mês: <c>/relatorios/produtividade/{id}?mes=2026-11&amp;formato=pdf</c>.</summary>
+    public static string EnderecoDeExportacao(Guid produtorId, DateOnly mes, FormatoDeRelatorio formato) =>
+        $"{RelatoriosEndpoints.Prefixo}/produtividade/{produtorId}?mes={Chave(mes)}&formato={formato.Chave()}";
+
     /// <summary>"Complexidade 2": o cabeçalho da coluna de totais.</summary>
-    public static string Coluna(int complexidade) =>
-        "Complexidade " + complexidade.ToString(CultureInfo.InvariantCulture);
+    public static string Coluna(int complexidade) => TextosDeProdutividade.Coluna(complexidade);
 
     /// <summary>"Complexidade 2 (5)": o título do bloco, com a quantidade.</summary>
     public static string Grupo(GrupoDeComplexidade grupo) =>

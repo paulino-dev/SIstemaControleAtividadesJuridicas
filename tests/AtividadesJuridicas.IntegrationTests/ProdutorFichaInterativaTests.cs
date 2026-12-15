@@ -147,4 +147,44 @@ public class ProdutorFichaInterativaTests : TelaInterativa
         tela.Markup.Should().Contain("Carregando…").And.NotContain("Beatriz Lins").And.NotContain("aj-blocos");
         doOtavio.SetResult(Ok(Otavio, "Otávio Brandão"));
     }
+
+    // ---- Exportar (PDF e Excel) ----
+
+    private static string Exportacao(Guid id, string mes, string formato) =>
+        $"/relatorios/produtividade/{id}?mes={mes}&amp;formato={formato}";
+
+    [Fact]
+    public void Falha_na_consulta_nao_oferece_exportar()
+    {
+        Responder(Falha(TipoErro.Validacao, "Falha de teste."));
+        var tela = Tela(Beatriz);
+
+        tela.Markup.Should().Contain("Falha de teste.").And.NotContain("/relatorios/").And.NotContain("Exportar relatório");
+
+        Responder(Ok(Beatriz, "Beatriz Lins"));
+        tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo").Click();
+
+        var corrente = RotulosDeProdutividade.Chave(RotulosDeProdutividade.MesDe(Hoje()));
+        tela.WaitForAssertion(() => tela.Markup.Should().Contain(Exportacao(Beatriz, corrente, "pdf"))
+            .And.Contain(Exportacao(Beatriz, corrente, "excel")));
+    }
+
+    [Fact]
+    public void Troca_de_mes_tira_os_links_ate_a_resposta_e_leva_o_mes_novo()
+    {
+        Responder(Ok(Beatriz, "Beatriz Lins"));
+        var tela = Tela(Beatriz);
+        var pendente = new TaskCompletionSource<Resultado<ProdutividadeDoProdutor>>();
+        Despachante.RespondeDepois<ObterProdutividadeDoProdutor, Resultado<ProdutividadeDoProdutor>>(pendente.Task);
+
+        tela.Find("#mes-desktop").Change(MesAnterior);
+
+        // Enquanto o mês novo carrega, nenhum link: o arquivo nunca é de um mês diferente do que está na tela.
+        tela.Markup.Should().NotContain("/relatorios/");
+
+        pendente.SetResult(Ok(Beatriz, "Beatriz Lins"));
+
+        tela.WaitForAssertion(() => tela.Markup.Should().Contain(Exportacao(Beatriz, MesAnterior, "pdf"))
+            .And.Contain(Exportacao(Beatriz, MesAnterior, "excel")));
+    }
 }

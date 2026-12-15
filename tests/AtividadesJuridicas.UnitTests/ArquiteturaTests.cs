@@ -25,4 +25,15 @@ public class ArquiteturaTests
 
         referencias.Should().NotContain(nome => proibidos.Any(p => nome.StartsWith(p)));
     }
+
+    [Fact]
+    public void Application_nao_referencia_geradores_de_arquivo()
+    {
+        // O modelo de relatório é neutro: PDF e Excel são desenhados na Infrastructure.
+        var proibidos = new[] { "QuestPDF", "ClosedXML", "DocumentFormat" };
+        var referencias = typeof(AtividadesJuridicas.Application.Comum.IDespachante).Assembly
+            .GetReferencedAssemblies().Select(a => a.Name!);
+
+        referencias.Should().NotContain(nome => proibidos.Any(p => nome.StartsWith(p)));
+    }
 }

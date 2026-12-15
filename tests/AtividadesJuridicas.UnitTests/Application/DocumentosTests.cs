@@ -389,6 +389,18 @@ public class DocumentosTests
     }
 
     [Fact]
+    public async Task Arquivo_baixado_tem_o_tipo_neutro_por_padrao()
+    {
+        var documento = await Enviado();
+
+        var resultado = await Baixar(_c.Diretor, documento.Id);
+
+        // O documento nunca é interpretado pelo navegador: o tipo do arquivo baixado é sempre o neutro.
+        resultado.Valor!.TipoDeConteudo.Should().Be("application/octet-stream");
+        await resultado.Valor.DisposeAsync();
+    }
+
+    [Fact]
     public async Task Producao_com_acesso_baixa()
     {
         var documento = await Enviado();

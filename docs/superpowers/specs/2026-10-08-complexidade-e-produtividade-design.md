@@ -132,6 +132,8 @@ Item "Produtores" no grupo da Diretoria, depois de "Usuários".
 > - Não há botão Fechar nem seletor de produtor; o voltar da página leva à lista.
 > - "Abrir" leva à ficha da atividade com `de=produtores`, `produtor` e `mes`; o voltar da ficha e das telas de ação volta à tela do produtor no mesmo mês, com o texto "Produtor".
 
+> **Emenda de 2026-12-14 (exportação da produtividade, #8):** no cabeçalho do painel, depois do Mês e à vista nas três visões, ficam os links "PDF" e "Excel" (grupo "Exportar relatório"), que baixam o relatório do mês em exibição. Só aparecem com os números do mês na tela: carregando, depois de uma falha ou na troca de mês, somem. Ver `2026-12-14-exportacao-da-produtividade-design.md`.
+
 ### Telas de atividade
 
 - Formulário: campo obrigatório "Complexidade", com as opções 1, 2 e 3. Em atividade nova começa em "Selecione…".
@@ -144,6 +146,7 @@ Item "Produtores" no grupo da Diretoria, depois de "Usuários".
 - Listar os produtores fica registrado pela consulta de usuários (`Usuario`, `Listou`), que a página reutiliza.
 - Alterar a complexidade gera o registro de alteração da atividade, pelo interceptor.
 - Emenda de 2026-12-14: a tela do produtor não lista usuários, então abri-la grava só o `Visualizou` da produtividade. Aberta por endereço direto, a pré-renderização e o circuito consultam cada um uma vez, e ficam dois `Visualizou`; é o comportamento conhecido das telas com pré-renderização.
+- Emenda de 2026-12-14 (exportação, #8): baixar o relatório em PDF ou Excel grava um `RegistroAcesso` com recurso `Produtividade`, ação `Baixou`, o produtor em `RecursoId` e, em `Detalhe`, o mês e o formato pedidos. A recusa por perfil fica como tentativa de acesso negada. Ver `2026-12-14-exportacao-da-produtividade-design.md`.
 
 ## 7. Testes
 
@@ -163,4 +166,6 @@ Ao final da implementação, `2026-10-06-modelagem-dominio-design.md` recebe:
 
 ## 9. Fora do escopo
 
-Pontuação ponderada por complexidade; metas; comparação entre produtores; totais na lista de produtores; exportação; gráficos; fechamento mensal; consulta da própria produtividade pelo produtor; complexidade configurável pela Diretoria.
+Pontuação ponderada por complexidade; metas; comparação entre produtores; totais na lista de produtores; gráficos; fechamento mensal; consulta da própria produtividade pelo produtor; complexidade configurável pela Diretoria.
+
+> **Emenda de 2026-12-14:** a exportação saiu desta lista: o relatório de produtividade em PDF e em Excel é a entrega da #8, em `2026-12-14-exportacao-da-produtividade-design.md`.
