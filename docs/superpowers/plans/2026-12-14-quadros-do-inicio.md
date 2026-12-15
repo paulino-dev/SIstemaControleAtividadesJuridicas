@@ -52,6 +52,35 @@ FluentAssertions, bUnit, AngleSharp.
 - **Releitura da solicitação durante a criação com a urgência mudada:** a caixa segue a relida só se o diretor não
   mexeu. Teste na Tarefa 8.
 
+## Ajustes pela `main` de 2026-12-15 (`4bb0099`)
+
+Valem por cima das tarefas abaixo (spec, seção 14):
+
+- **Tarefa 1, Step 1:** feito (merge de `origin/main` em `b760fd8`). Nomes reais: `SituacoesDaAtividade.EmAberto`,
+  `NaoEncerradas`, `Do(grupo)`, `EstaEmAberto()`, `EstaEncerrada()`; `GrupoDeSituacao` no **domínio**
+  (`AtividadesJuridicas.Domain.Atividades`); `ListarAtividades` e `FiltroDeAtividades` já com `Grupo` (último
+  parâmetro); `FiltroDeSituacao` na Web; `CalendarioDeAtividadesGuardado` em `Web/Infra`; `AtividadeDetalhe` com
+  `SituacaoDeVolta`.
+- **Tarefa 3:** `GrupoDeSituacao` não se cria nem se troca. Os campos novos são só `Prazo` (`PrazoDoFiltro?`, no
+  lugar de `SomenteAtrasadas`), `SomenteUrgentes` e `SomenteMinhas`, depois de `Grupo`:
+  `ListarAtividades(StatusAtividade? Status = null, Guid? ResponsavelId = null, Guid? RevisorId = null, Guid? ClienteId = null, Guid? ProcessoId = null, PrazoDoFiltro? Prazo = null, string? Busca = null, int Pagina = 1, GrupoDeSituacao? Grupo = null, bool SomenteUrgentes = false, bool SomenteMinhas = false)`
+  e `FiltroDeAtividades(..., PrazoDoFiltro? Prazo, string? Busca, DateOnly Hoje, GrupoDeSituacao? Grupo, bool SomenteUrgentes = false, Guid? MinhasDe = null)`.
+- **Tarefa 6:** o mapeamento de `?situacao=` é o `FiltroDeSituacao`; entra `(null, NaoEncerradas)` com
+  `pendentes-de-conclusao` depois de "Em aberto", e o rótulo do grupo passa a "Pendentes de conclusão (inclui as
+  suspensas)". `FiltroDaUrl` cuida só de `prazo`, `urgentes` e `minhas` e reaproveita `FiltroDeSituacao` para
+  `situacao`.
+- **Tarefa 7:** o serviço não é renomeado; ganha `ListaGuardada? Lista` e `Guardar(ListaGuardada)`, e `Limpar()` a
+  apaga.
+- **Tarefa 8:** retomar e reativar são o diálogo `MudancaDeSituacao` sobre a ficha: a etiqueta vai ao lado do "Volta
+  para". Reabrir (`AtividadeReabrir` → `MotivoComResponsaveis` → `CabecalhoDaAtividade`) mostra a etiqueta pela marca
+  guardada, por um parâmetro do cabeçalho.
+- **Tarefa 9:** a `Home` já tem o `ErrorBoundary` da #13 e o `@using`; o bloco entra antes de `AudienciasDaSemana`, o
+  cartão "Minhas atividades" sai, e `Components/Inicio/QuadrosDeAtividades.razor` entra em `Migradas` de
+  `TelasNoDesignSystemTests`.
+- **Tarefa 5:** o artifact (`project/components/bundle.css`, título "Araújo Advocacia") está acessível por
+  `read_shared_artifact`/`edit_version`. A seção nova vai no fim do bundle, com o cabeçalho de duas linhas das outras
+  seções, e só ela é copiada para `componentes.css`.
+
 ---
 
 ### Task 1: Base atualizada e marca Urgente no domínio e nas requisições (commit isolado de assinatura)
