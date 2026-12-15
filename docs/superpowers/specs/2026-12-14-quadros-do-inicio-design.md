@@ -2,7 +2,7 @@
 
 Data: 2026-12-14
 Estado: revisada ("aprovada com ajustes"); ajustes, decisões do dono do produto e da coordenação do épico aplicados em
-2026-12-14
+2026-12-14; conferida contra a `main` de 2026-12-15 (`4bb0099`, com a #6, a #7, a #8, a #9, a #10 e a #13) na seção 14
 Origem: issue #12 ("Tela inicial: quadros-resumo de atividades com atalhos"), do épico #5; pedido do Jonas em 17/11/2026
 (`docs/melhorias-clientes/2026-11-17-a-18/README.md`, item 8)
 Depende de: #7 (`2026-12-14-situacoes-da-atividade-design.md`) e #6 (`2026-12-14-calendario-de-atividades-design.md`),
@@ -656,3 +656,34 @@ O "← Atividades" da ficha (e das telas de ação, que voltam à ficha) leva à
 - **Grade de quadros**, e não a tabela do print, com os nomes curtos do mobile da seção 3.
 - **O modo "Minhas | Escritório" não é guardado**: toda visita abre em "Minhas".
 - **Volta da ficha pelo serviço da #6**, com as três regras de abertura da seção 7.5.
+
+## 14. Conferência contra a `main` de 2026-12-15 (`4bb0099`)
+
+A #6, a #7, a #8, a #9, a #10 e a #13 entraram antes desta. O que mudou nesta spec por causa delas, sem mudar
+nenhuma decisão de produto:
+
+- **Grupo (seção 5.1).** A #7 já criou `GrupoDeSituacao { EmAberto = 1, NaoEncerradas = 2 }` no domínio
+  (`Domain/Atividades/SituacoesDaAtividade.cs`), com `SituacoesDaAtividade.Do(grupo)`, e `ListarAtividades` e
+  `FiltroDeAtividades` já têm `Grupo`. A #12 não cria outro enum de grupo nem mexe nesse: usa `NaoEncerradas` para
+  "pendentes de conclusão". O pedido de ajuste à #7 da seção 12 está atendido.
+- **Prazo (seção 5.1).** `SomenteAtrasadas` continua booleano na `main`. A #12 o troca por `PrazoDoFiltro`, como
+  decidido, em `Application/Atividades`.
+- **Seletor e URL (seção 7.3).** O mapeamento único da #7 é o `FiltroDeSituacao` (`Web/Components/Atividades`). A #12
+  acrescenta a ele a opção `(null, NaoEncerradas)` com o valor `pendentes-de-conclusao`, logo depois de "Em aberto", e
+  troca o rótulo do grupo de "Não encerradas" para "Pendentes de conclusão (inclui as suspensas)". Os parâmetros
+  `prazo`, `urgentes` e `minhas` ficam num irmão dele, com a mesma forma (valor da URL nos dois sentidos).
+- **Tela inicial (seção 6.1).** A #13 já deixou a `Home` em blocos empilhados, cada um num `ErrorBoundary` com "Tentar
+  de novo", com o `@using` de `Components/Inicio` em `_Imports.razor` e o cartão "Minhas atividades" esperando esta
+  issue. O bloco `QuadrosDeAtividades` entra entre o lugar das notificações (#11, ainda fora da `main`) e
+  `AudienciasDaSemana`, e o cartão sai. O componente entra em `Migradas` de `TelasNoDesignSystemTests`.
+- **Retomar e reativar (seção 7.1).** Na `main`, retomar e reativar não são telas: abrem um diálogo sobre a ficha
+  (`MudancaDeSituacao`), com a linha "Volta para: <situação>". A etiqueta "Urgente" entra nesse diálogo, ao lado da
+  linha "Volta para", quando a marca está guardada. Reabrir continua uma tela (`AtividadeReabrir`), e o cabeçalho dela
+  mostra a etiqueta pela marca guardada.
+- **Volta da ficha (seção 7.5).** O serviço da #6 é `CalendarioDeAtividadesGuardado` (`Web/Infra`). A #12 acrescenta o
+  espaço da lista sem renomeá-lo, para não mexer nos arquivos da #6; o comentário do serviço passa a dizer que ele
+  guarda a lista também.
+- **Ficha (#10).** O quadro de responsáveis mudou, mas a etiqueta fica no cabeçalho (`CabecalhoDaAtividade`), que a
+  #10 não alterou.
+- **Ação simples em modal.** Esta issue não cria ação nova: a marca se troca no formulário da atividade, que é
+  cadastro amplo.
