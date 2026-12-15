@@ -442,6 +442,9 @@ public sealed class AtividadeRepositorioFalso(
             .Where(a => string.IsNullOrWhiteSpace(filtro.Busca) ||
                         a.Titulo.Contains(filtro.Busca.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    public Task<IReadOnlyList<int>> ContarPorFiltrosAsync(IReadOnlyList<FiltroDeAtividades> filtros, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<int>>([.. filtros.Select(f => Filtrar(Itens, f).Count())]);
+
     // Mesma regra da consulta real: o escopo é só o responsável ou o "Minhas" (nenhum outro filtro), e atrasada é a
     // em aberto com entrega antes de hoje. A excluída já saiu de Itens (Remover).
     public Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, Guid? minhasDe, DateOnly hoje, CancellationToken ct)
@@ -733,6 +736,9 @@ public sealed class SolicitacaoRepositorioFalso(
 
         return Task.FromResult(new Pagina<SolicitacaoResumo>(itens, todas.Count, pagina, tamanho));
     }
+
+    public Task<int> ContarAguardandoAsync(CancellationToken ct) =>
+        Task.FromResult(Itens.Count(s => s.Situacao == SituacaoDaSolicitacao.Aguardando));
 
     public Task<AtividadeDaSolicitacao?> ObterAtividadeAsync(Guid atividadeId, CancellationToken ct) =>
         Task.FromResult(atividades.Itens.Where(a => a.Id == atividadeId)

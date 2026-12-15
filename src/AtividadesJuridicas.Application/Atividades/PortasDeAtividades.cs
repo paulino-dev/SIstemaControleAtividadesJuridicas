@@ -187,6 +187,12 @@ public interface IAtividadeRepositorio
     Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, Guid? minhasDe, DateOnly hoje, CancellationToken ct);
 
     /// <summary>
+    /// Para cada filtro, na ordem, quantas atividades vivas a lista traria com ele (o total de <see cref="ListarAsync"/>):
+    /// a mesma regra, aplicada a cada filtro. Os quadros da tela inicial contam por aqui.
+    /// </summary>
+    Task<IReadOnlyList<int>> ContarPorFiltrosAsync(IReadOnlyList<FiltroDeAtividades> filtros, CancellationToken ct);
+
+    /// <summary>
     /// As atividades vivas com entrega no período do filtro, sem ordem garantida (quem chama ordena). Sem a caixa de
     /// encerradas, só as em aberto. Pessoas: responsável, revisora ou, com "sem responsável", a que não tem nenhum.
     /// </summary>

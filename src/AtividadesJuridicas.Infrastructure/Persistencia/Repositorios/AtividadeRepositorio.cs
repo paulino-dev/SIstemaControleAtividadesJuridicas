@@ -57,6 +57,16 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         return new Pagina<AtividadeResumo>(itens, total, pagina, tamanho);
     }
 
+    public async Task<IReadOnlyList<int>> ContarPorFiltrosAsync(IReadOnlyList<FiltroDeAtividades> filtros, CancellationToken ct)
+    {
+        // Uma contagem por filtro, em sequência (o contexto não aceita consultas simultâneas), cada uma pelo mesmo
+        // Filtrar da lista.
+        var numeros = new List<int>(filtros.Count);
+        foreach (var filtro in filtros)
+            numeros.Add(await Filtrar(db.Atividades.AsNoTracking(), filtro).CountAsync(ct));
+        return numeros;
+    }
+
     /// <summary>
     /// Todos os filtros da lista sobre uma consulta, num lugar só: a lista e a contagem dos quadros partem daqui, e por
     /// isso o número de um quadro é o total da lista do seu link. Pelas entidades mapeadas: a atividade excluída e a
