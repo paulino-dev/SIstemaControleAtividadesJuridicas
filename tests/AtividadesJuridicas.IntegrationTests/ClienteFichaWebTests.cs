@@ -54,7 +54,7 @@ public class ClienteFichaWebTests(BancoFixture banco) : IAsyncLifetime
             .And.MatchRegex("(?s)<h2>Observações</h2>\\s*<p>Faturamento no dia 10.</p>");
 
         BlocoDeVisao.De(html, "aj-so-desktop").Should()
-            .MatchRegex("(?s)<div class=\"aj-painel__botoes\">\\s*<button type=\"button\" class=\"aj-botao aj-botao--fantasma\"[^>]*>Inativar</button>\\s*<a href=\"/clientes/[0-9a-f-]{36}/editar\" class=\"aj-botao aj-botao--secundario\">Editar</a>")
+            .MatchRegex("(?s)<div class=\"aj-painel__botoes\">\\s*<button type=\"button\" class=\"aj-botao aj-botao--fantasma\" id=\"relatorio-desktop\">Relatório</button>\\s*<button type=\"button\" class=\"aj-botao aj-botao--fantasma\"[^>]*>Inativar</button>\\s*<a href=\"/clientes/[0-9a-f-]{36}/editar\" class=\"aj-botao aj-botao--secundario\">Editar</a>")
             .And.MatchRegex($"(?s)<td class=\"aj-tabela__principal\">Litoral — reclamação trabalhista</td>\\s*<td class=\"aj-tabela__secundaria\">Sem número</td>\\s*<td>Ativo</td>\\s*<td class=\"aj-tabela__acao\"><a href=\"/processos/{_processo}\" class=\"aj-botao aj-botao--fantasma aj-botao--seta\">");
         var tabletEMobile = BlocoDeVisao.De(html, "aj-tablet-mobile");
         tabletEMobile.Should().MatchRegex($"(?s)<a href=\"/processos/{_processo}\" class=\"aj-linha aj-linha--link\">.*?<span class=\"aj-ajuda\">Sem número · Ativo</span>")
@@ -64,7 +64,7 @@ public class ClienteFichaWebTests(BancoFixture banco) : IAsyncLifetime
         html.Should().Contain("Nenhum usuário. Crie o acesso do cliente em Usuários.").And.Contain("<h2>Documentos</h2>");
         // Na aba Dados, os outros painéis ficam ocultos no mobile.
         html.Should().MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"processos-do-cliente\">\\s*<section class=\"aj-painel\">\\s*<h2>Processos do cliente</h2>")
-            .And.MatchRegex("<div class=\"aj-aba-painel\" id=\"dados-do-cliente\">\\s*<section class=\"aj-painel\">\\s*<h2>Dados</h2>");
+            .And.MatchRegex("(?s)<div class=\"aj-aba-painel\" id=\"dados-do-cliente\">\\s*<div class=\"aj-tablet-mobile\">\\s*<button type=\"button\" id=\"relatorio-cartao\" class=\"aj-cartao aj-cartao--atalho\">.*?Relatório do cliente.*?</button>\\s*</div>\\s*<section class=\"aj-painel\">\\s*<h2>Dados</h2>");
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class ClienteFichaWebTests(BancoFixture banco) : IAsyncLifetime
 
         html.Should().Contain("<h1 class=\"aj-titulo\">Transportes Litoral Ltda.</h1>").And.Contain("<h2>Dados</h2>")
             .And.Contain("Litoral — reclamação trabalhista").And.Contain(">Gerais · 0</button>");
-        html.Should().NotContain("Inativar").And.NotContain("/editar").And.NotContain("aj-acoes--fixa")
+        html.Should().NotContain("Inativar").And.NotContain("/editar").And.NotContain("aj-acoes--fixa").And.NotContain("relatorio-")
             .And.NotContain("Usuários do cliente").And.NotContain("Contratos de honorários").And.NotContain("Enviar documento")
             .And.NotContain("Seu acesso foi encerrado");
     }

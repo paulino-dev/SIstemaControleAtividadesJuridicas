@@ -40,6 +40,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Atividades/PontosDaAtividade.razor",
         "Components/Atividades/ResponsaveisDaAtividade.razor",
         "Components/Atividades/SemanaDoCalendario.razor",
+        "Components/Clientes/RelatorioDoCliente.razor",
         "Components/Documentos/DocumentosComunsDaDiretoria.razor",
         "Components/Documentos/DocumentosDaFicha.razor",
         "Components/Documentos/DocumentosParaBaixar.razor",

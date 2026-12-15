@@ -55,6 +55,15 @@ else
     <div class="aj-lado-a-lado aj-lado-a-lado--painel-primeiro aj-lado-a-lado--ficha">
         <div class="aj-lado-a-lado__painel aj-pilha">
             <div class="@ClasseDaAba("dados")" id="dados-do-cliente">
+                @if (Diretoria)
+                {
+                    @* No tablet e no celular, o relatório fica aqui, e não na barra fixa (no celular ela é uma grade de duas
+                       colunas, e um terceiro botão quebraria a linha). *@
+                    <div class="aj-tablet-mobile">
+                        <CartaoAtalho Id="relatorio-cartao" AoClicar="AbrirRelatorio" NomeDoIcone="documento" Titulo="Relatório do cliente"
+                                      Descricao="Atividades e solicitações de um período, em PDF ou Excel." />
+                    </div>
+                }
                 <section class="aj-painel">
                     <h2>Dados</h2>
                     <dl class="aj-detalhes">
@@ -167,6 +176,7 @@ else
         <div class="aj-tablet-mobile">
             <div class="aj-acoes aj-acoes--fixa"><button type="button" class="aj-botao aj-botao--secundario" id="ativar-ou-inativar-barra" disabled="@_alterando" @onclick="AlternarAtivoAsync">@(c.Ativo ? "Inativar" : "Ativar")</button><a href="@Edicao" class="aj-botao aj-botao--primario">Editar</a></div>
         </div>
+        <RelatorioDoCliente ClienteId="c.Id" NomeDoCliente="@c.Nome" Aberto="_relatorioAberto" AoFechar="FecharRelatorio" AoNegarAcesso="EncerrarAcesso" />
     }
 }
 
@@ -217,6 +227,7 @@ else
         _totalDeDocumentos = null;
         _aba = "dados";
         _confirmandoInativacao = false;
+        _relatorioAberto = false;
         _mensagem = null;
 
         _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
@@ -291,6 +302,7 @@ else
     {
         _ator = null;
         _cliente = null;
+        _relatorioAberto = false;
     }
 
     private void ContarDocumentos(int total) => _totalDeDocumentos = total;
@@ -351,8 +363,10 @@ else
 
     private string ClasseDaAba(string aba) => aba == _aba ? "aj-aba-painel" : "aj-aba-painel aj-aba-painel--oculta";
 
+    // O cabeçalho pode desenhar estas ações no mesmo lote em que o acesso se encerra (o diálogo do relatório recusado):
+    // sem o cliente, o fragmento não pode quebrar.
     private RenderFragment AcoesDoDesktop =>
-        @<text><button type="button" class="aj-botao aj-botao--fantasma" id="ativar-ou-inativar-desktop" disabled="@_alterando" @onclick="AlternarAtivoAsync">@(_cliente!.Ativo ? "Inativar" : "Ativar")</button><a href="@Edicao" class="aj-botao aj-botao--secundario">Editar</a></text>;
+        @<text><button type="button" class="aj-botao aj-botao--fantasma" id="relatorio-desktop" @onclick="AbrirRelatorio">Relatório</button><button type="button" class="aj-botao aj-botao--fantasma" id="ativar-ou-inativar-desktop" disabled="@_alterando" @onclick="AlternarAtivoAsync">@(_cliente is { Ativo: false } ? "Ativar" : "Inativar")</button><a href="@Edicao" class="aj-botao aj-botao--secundario">Editar</a></text>;
 
     // A geração do aviso de resultado: cada mensagem nova recria o Aviso (a chave muda), que se revela de novo.
     private int _versaoDoAviso;
@@ -375,6 +389,19 @@ else
     {
         _confirmandoInativacao = false;
         _focoDeVolta = AtivarOuInativar;
+    }
+
+    // O diálogo do relatório: aberto pelo botão do cabeçalho (desktop) ou pelo cartão de "Dados" (tablet e celular).
+    private bool _relatorioAberto;
+
+    private const string BotaoDoRelatorio = "#relatorio-desktop, #relatorio-cartao";
+
+    private void AbrirRelatorio() => _relatorioAberto = true;
+
+    private void FecharRelatorio()
+    {
+        _relatorioAberto = false;
+        _focoDeVolta = BotaoDoRelatorio;
     }
 
     private void Avisar(string mensagem, bool falhou)

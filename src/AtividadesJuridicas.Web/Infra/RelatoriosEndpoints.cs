@@ -1,5 +1,6 @@
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Application.Relatorios.Cliente;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -31,9 +32,10 @@ public static class RelatoriosEndpoints
     }
 
     /// <summary>O endereço do download do relatório do cliente, com o período, a versão e o formato.</summary>
-    public static string DoCliente(Guid clienteId, DateOnly de, DateOnly ate, VersaoDoRelatorioDoCliente versao, string formato) =>
+    public static string DoCliente(
+        Guid clienteId, DateOnly de, DateOnly ate, VersaoDoRelatorioDoCliente versao, FormatoDeRelatorio formato) =>
         $"{Prefixo}/clientes/{clienteId}?de={de:yyyy-MM-dd}&ate={ate:yyyy-MM-dd}" +
-        $"&versao={RelatorioDoClienteOpcoes.Chave(versao)}&formato={formato}";
+        $"&versao={RelatorioDoClienteOpcoes.Chave(versao)}&formato={formato.Chave()}";
 
     private static async Task<IResult> BaixarAsync(
         HttpContext contexto, ExecutorDeRequisicoes executor, IRequisicao<Resultado<ArquivoParaBaixar>> requisicao)

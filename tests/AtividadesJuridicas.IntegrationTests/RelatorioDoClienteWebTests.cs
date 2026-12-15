@@ -144,7 +144,7 @@ public class RelatorioDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
 
         var resposta = await cliente.GetAsync(RelatoriosEndpoints.DoCliente(
             _ana, new DateOnly(hoje.Year, hoje.Month, 1), hoje, Application.Relatorios.Cliente.VersaoDoRelatorioDoCliente.ParaOCliente,
-            "excel"));
+            Application.Relatorios.FormatoDeRelatorio.Excel));
 
         resposta.StatusCode.Should().Be(HttpStatusCode.OK);
     }
