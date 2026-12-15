@@ -78,6 +78,7 @@ public abstract class TelaInterativa : BunitContext
         Services.AddSingleton(new Recados());
         Services.AddSingleton<Foco>();
         Services.AddSingleton<MenuDeAcoesAberto>();
+        Services.AddSingleton<CalendarioDeAtividadesGuardado>();
     }
 
     protected IRenderedComponent<T> Desenhar<T>(Action<ComponentParameterCollectionBuilder<T>>? parametros = null)

@@ -240,4 +240,14 @@ public class EventoFormularioWebTests(BancoFixture banco) : IAsyncLifetime
         criou.Should().Contain("formulario-do-evento").And.Contain("Salvar evento").And.MatchRegex("<input[^>]*value=\"Reunião com o cliente\"");
         criou.Should().NotContain("Só a Diretoria e quem criou o evento podem editá-lo.");
     }
+
+    [Fact]
+    public async Task Novo_evento_vindo_da_agenda_filtrada_ja_vem_com_o_tipo_e_o_cancelar_leva_o_tipo()
+    {
+        var html = await PaginaAsync("/agenda/novo?visao=semana&data=2026-12-14&tipo=audiencia");
+
+        html.Should().MatchRegex("<option value=\"Audiencia\" selected[^>]*>Audiência</option>")
+            .And.NotMatchRegex("<option value=\"Reuniao\" selected")
+            .And.MatchRegex("<a href=\"/agenda\\?visao=semana&data=2026-12-14&tipo=audiencia\" class=\"aj-voltar\">");
+    }
 }

@@ -177,6 +177,7 @@ public class RotasDoClienteTests
     [InlineData("perfis")]
     [InlineData("auditoria")]
     [InlineData("produtores")]
+    [InlineData("produtores/0199a3f2-7c1e-7000-8000-000000000001")]
     [InlineData("minha-senha/outra")]
     [InlineData("qualquer-coisa")]
     public void Paginas_internas_e_desconhecidas_nao_sao_permitidas(string caminho) =>
@@ -370,9 +371,9 @@ public class TextosDaInativacaoTests
     public void So_revisoes()
     {
         TextosDaInativacao.Pendencias("Davi", new PendenciasDoUsuario(0, 1, 0)).Should()
-            .Be("Este usuário tem 1 revisão em aberto. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
+            .Be("Este usuário tem 1 revisão pendente. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
         TextosDaInativacao.Pendencias("Davi", new PendenciasDoUsuario(0, 3, 0)).Should()
-            .Be("Este usuário tem 3 revisões em aberto. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
+            .Be("Este usuário tem 3 revisões pendentes. Esses itens continuam atribuídos a Davi até serem redistribuídos.");
     }
 
     [Fact]
@@ -388,7 +389,7 @@ public class TextosDaInativacaoTests
     public void Os_tres_e_dois_a_dois()
     {
         TextosDaInativacao.Pendencias("Ana", new PendenciasDoUsuario(1, 2, 3)).Should()
-            .Be("Este usuário tem 1 parte pendente, 2 revisões em aberto e 3 eventos futuros. " +
+            .Be("Este usuário tem 1 parte pendente, 2 revisões pendentes e 3 eventos futuros. " +
                 "Esses itens continuam atribuídos a Ana até serem redistribuídos.");
         TextosDaInativacao.Pendencias("Ana", new PendenciasDoUsuario(1, 0, 3)).Should()
             .Be("Este usuário tem 1 parte pendente e 3 eventos futuros. " +
@@ -641,15 +642,27 @@ public class RotulosDeAtividadeTests
 {
     [Theory]
     [InlineData(StatusAtividade.Criada, "Criadas")]
-    [InlineData(StatusAtividade.Direcionada, "Direcionadas")]
+    [InlineData(StatusAtividade.EmAndamento, "Em andamento")]
     [InlineData(StatusAtividade.Feita, "Feitas")]
     [InlineData(StatusAtividade.ParaCorrecao, "Para correção")]
     [InlineData(StatusAtividade.Corrigida, "Corrigidas")]
     [InlineData(StatusAtividade.Concluida, "Concluídas")]
     [InlineData(StatusAtividade.Reaberta, "Reabertas")]
+    [InlineData(StatusAtividade.Suspensa, "Suspensas")]
+    [InlineData(StatusAtividade.Cancelada, "Canceladas")]
     public void Situacao_no_plural_e_o_nome_do_chip(StatusAtividade status, string plural)
     {
         RotulosDeAtividade.SituacaoNoPlural(status).Should().Be(plural);
+    }
+
+    [Theory]
+    [InlineData(StatusAtividade.EmAndamento, "Em andamento", "andamento")]
+    [InlineData(StatusAtividade.Suspensa, "Suspensa", "suspensa")]
+    [InlineData(StatusAtividade.Cancelada, "Cancelada", "cancelada")]
+    public void Rotulo_e_classe_da_etiqueta(StatusAtividade status, string rotulo, string classe)
+    {
+        RotulosDeAtividade.Status(status).Should().Be(rotulo);
+        RotulosDeAtividade.ClasseDaEtiqueta(status).Should().Be(classe);
     }
 }
 
@@ -750,7 +763,7 @@ public class TextosDeAtividadeTests
     public void Mudanca_do_primeiro_registro_e_so_a_situacao()
     {
         TextosDeAtividade.Mudanca(null, StatusAtividade.Criada).Should().Be("Criada");
-        TextosDeAtividade.Mudanca(StatusAtividade.Criada, StatusAtividade.Direcionada).Should().Be("Criada → Direcionada");
+        TextosDeAtividade.Mudanca(StatusAtividade.Criada, StatusAtividade.EmAndamento).Should().Be("Criada → Em andamento");
         TextosDeAtividade.Mudanca(StatusAtividade.Feita, StatusAtividade.ParaCorrecao).Should().Be("Feita → Para correção");
     }
 
@@ -770,5 +783,85 @@ public class TextosDeAtividadeTests
     {
         TextosDeAtividade.Contagem(quantidade).Should().Be(contagem);
         TextosDeAtividade.Atrasadas(quantidade).Should().Be(atrasadas);
+    }
+}
+
+public class FiltroDeSituacaoTests
+{
+    public static TheoryData<string> ValoresDaUrl() =>
+        ["em-aberto", "criada", "em-andamento", "suspensa", "cancelada", "reaberta", "para-correcao", "corrigida", "feita", "concluida"];
+
+    [Theory]
+    [MemberData(nameof(ValoresDaUrl))]
+    public void Ida_e_volta_de_todos_os_valores(string valor) =>
+        FiltroDeSituacao.DaUrl(valor).ValorDaUrl.Should().Be(valor);
+
+    [Fact]
+    public void Em_aberto_e_uma_situacao()
+    {
+        FiltroDeSituacao.DaUrl("em-aberto").Should().Be(FiltroDeSituacao.Aberto);
+        FiltroDeSituacao.Aberto.Grupo.Should().Be(GrupoDeSituacao.EmAberto);
+        FiltroDeSituacao.Aberto.Status.Should().BeNull();
+        FiltroDeSituacao.DaUrl("suspensa").Should().Be(FiltroDeSituacao.De(StatusAtividade.Suspensa));
+        FiltroDeSituacao.De(StatusAtividade.Suspensa).Grupo.Should().BeNull();
+        FiltroDeSituacao.Todas.ValorDaUrl.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("xyz")]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("Suspensa")]
+    [InlineData("nao-encerradas")]
+    public void Valor_desconhecido_ou_nulo_e_Todas(string? valor) =>
+        FiltroDeSituacao.DaUrl(valor).Should().Be(FiltroDeSituacao.Todas);
+
+    [Fact]
+    public void Ordem_do_seletor() =>
+        FiltroDeSituacao.OrdemDoSeletor.Select(f => f.Rotulo).Should().Equal(
+            "Todas", "Em aberto", "Criada", "Em andamento", "Suspensa", "Cancelada", "Reaberta", "Para correção", "Corrigida",
+            "Feita", "Concluída");
+}
+
+/// <summary>A origem de Produtores que a ficha da atividade e as telas de ação levam adiante, e o voltar da ficha.</summary>
+public class OrigemDaAtividadeTests
+{
+    private static readonly Guid Produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
+
+    [Fact]
+    public void Consulta_leva_o_mes_so_com_produtor_valido_e_mes_no_formato()
+    {
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "2026-10")
+            .Should().Be($"?de=produtores&produtor={Produtor}&mes=2026-10");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), null).Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", "lixo", "2026-10").Should().Be("?de=produtores");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "<script>").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "2026-1").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "0001-01").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta("produtores", Produtor.ToString(), "1999-12").Should().Be($"?de=produtores&produtor={Produtor}");
+        OrigemDaAtividade.Consulta(null, Produtor.ToString(), "2026-10").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Ficha_leva_a_origem()
+    {
+        var atividade = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a1");
+
+        OrigemDaAtividade.Ficha(atividade, "produtores", Produtor.ToString(), "2026-10")
+            .Should().Be($"/atividades/{atividade}?de=produtores&produtor={Produtor}&mes=2026-10");
+        OrigemDaAtividade.Ficha(atividade, null, null, null).Should().Be($"/atividades/{atividade}");
+    }
+
+    [Fact]
+    public void Voltar_da_ficha_vai_a_tela_do_produtor_no_mes()
+    {
+        OrigemDaAtividade.Voltar(null, Produtor.ToString(), "2026-10").Should().Be(("/atividades", "Atividades"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "2026-10")
+            .Should().Be(($"/produtores/{Produtor}?mes=2026-10", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), null).Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "lixo").Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", Produtor.ToString(), "0001-01").Should().Be(($"/produtores/{Produtor}", "Produtor"));
+        OrigemDaAtividade.Voltar("produtores", "lixo", "2026-10").Should().Be(("/produtores", "Produtores"));
+        OrigemDaAtividade.Voltar("produtores", null, null).Should().Be(("/produtores", "Produtores"));
     }
 }

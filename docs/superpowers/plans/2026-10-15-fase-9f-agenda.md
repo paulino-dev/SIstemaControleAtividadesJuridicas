@@ -18,7 +18,7 @@
   - Sem `visao`, cada largura mostra o seu padrão sobre os mesmos dados: Semana no desktop e no tablet, Dia no mobile. Com `visao`, as três larguras mostram essa visão.
   - Sem `data` (ou com data inválida, ou fora de 2000–2100), vale hoje no fuso do escritório. `visao` desconhecida conta como ausente. Nada disso é erro.
   - A consulta é uma só por período: a semana (segunda a domingo) que contém `data` nas visões Dia e Semana e sem `visao`; no Mês, as semanas inteiras que cobrem o mês (de 28 a 42 dias, dentro do limite de 92 do `ListarEventos`). Cada consulta grava um registro, como hoje; a troca que fica no mesmo intervalo (de Dia para Semana na mesma semana, ou de um dia para outro da semana à vista) não consulta de novo.
-  - Os controles de período navegam (`NavigationManager.NavigateTo`) para o endereço novo; a página reage à troca de `?visao`/`?data` e consulta de novo. Os filtros (Tipo e Participante) ficam no estado da página, não no endereço, e sobrevivem à troca de período.
+  - Os controles de período navegam (`NavigationManager.NavigateTo`) para o endereço novo; a página reage à troca de `?visao`/`?data` e consulta de novo. Os filtros (Tipo e Participante) ficam no estado da página, não no endereço, e sobrevivem à troca de período. (Emenda da #13: desde então o Tipo está no endereço, `?tipo=audiencia|reuniao|prazo|outro`, e acompanha as navegações; o Participante continua no estado da página.)
 - **Navegação de período:**
   - Desktop: setas `Período anterior` e `Próximo período` e `Hoje`; andam uma semana (Semana e sem `visao`), um dia (Dia) ou um mês (Mês).
   - Tablet: setas por visão — `Semana anterior`/`Próxima semana`, `Dia anterior`/`Próximo dia`, `Mês anterior`/`Próximo mês` — e `Hoje`.

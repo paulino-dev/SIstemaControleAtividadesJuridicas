@@ -22,6 +22,12 @@ public interface IRelogio
 public interface ICalendarioDoEscritorio
 {
     DateOnly Hoje { get; }
+
+    /// <summary>A data e hora no fuso do escritório (<see cref="DateTimeKind.Unspecified"/>).</summary>
+    DateTime ParaLocal(DateTime utc);
+
+    /// <summary>O instante UTC em que o dia começa no fuso do escritório.</summary>
+    DateTime InicioDoDiaEmUtc(DateOnly dia);
 }
 
 /// <summary>Outra operação gravou um valor que deveria ser único.</summary>

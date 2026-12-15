@@ -45,6 +45,7 @@ builder.Services.Configure<WebEncoderOptions>(opcoes =>
 builder.Services.AddScoped<IDespachante, Despachante>();
 builder.Services.AddScoped<OrigemDaConexao>();
 builder.Services.AddScoped<Recados>();
+builder.Services.AddScoped<CalendarioDeAtividadesGuardado>();
 builder.Services.AddScoped<Foco>();
 builder.Services.AddScoped<MenuDeAcoesAberto>();
 builder.Services.AddSingleton(new FusoDoEscritorio(fusoHorarioDoEscritorio));
@@ -65,6 +66,22 @@ builder.Services
         opcoes.ExpireTimeSpan = TimeSpan.FromHours(8);
         opcoes.SlidingExpiration = true;
         opcoes.Events.OnValidatePrincipal = ValidacaoDeSessao.ValidarAsync;
+
+        // Um relatório é baixado por link: sem sessão, 401 (sem permissão no cookie, 403), sem corpo, nunca a página de
+        // login dentro do arquivo. O resto continua redirecionando.
+        var paraOLogin = opcoes.Events.OnRedirectToLogin;
+        var paraNegado = opcoes.Events.OnRedirectToAccessDenied;
+        opcoes.Events.OnRedirectToLogin = contexto => RedirecionarOuRecusar(contexto, paraOLogin, StatusCodes.Status401Unauthorized);
+        opcoes.Events.OnRedirectToAccessDenied = contexto => RedirecionarOuRecusar(contexto, paraNegado, StatusCodes.Status403Forbidden);
+
+        static Task RedirecionarOuRecusar(
+            RedirectContext<CookieAuthenticationOptions> contexto, Func<RedirectContext<CookieAuthenticationOptions>, Task> padrao,
+            int status)
+        {
+            if (!RelatoriosEndpoints.EhRelatorio(contexto.Request)) return padrao(contexto);
+            RelatoriosEndpoints.ResponderSemPaginaDeStatus(contexto.HttpContext, status);
+            return Task.CompletedTask;
+        }
     });
 
 // Toda rota exige usuário autenticado; o acesso anônimo é exceção declarada.
@@ -109,6 +126,12 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStatusCodePagesWithReExecute("/nao-encontrada", createScopeForStatusCodePages: true);
+// Sob /relatorios nada ganha a página de status, nem a rota que não casa: quem chama é um link de download.
+app.Use((contexto, proximo) =>
+{
+    if (RelatoriosEndpoints.EhRelatorio(contexto.Request)) RelatoriosEndpoints.DesligarPaginaDeStatus(contexto);
+    return proximo(contexto);
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -129,6 +152,7 @@ app.MapPost("/conta/sair", async (HttpContext contexto, IAntiforgery antiforgery
 }).DisableAntiforgery();
 
 app.MapDocumentos();
+app.MapRelatorios();
 
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 

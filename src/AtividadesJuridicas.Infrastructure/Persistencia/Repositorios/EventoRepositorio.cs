@@ -24,8 +24,7 @@ public sealed class EventoRepositorio(AppDbContext db) : IEventoRepositorio
         if (filtro.Tipo is { } tipo) consulta = consulta.Where(e => e.Tipo == tipo);
         if (filtro.ParticipanteId is { } participanteId)
             consulta = consulta.Where(e => e.Participantes.Any(p => p.UsuarioId == participanteId));
-        if (filtro.VisivelPara is { } visivelPara)
-            consulta = consulta.Where(e => e.CriadorId == visivelPara || e.Participantes.Any(p => p.UsuarioId == visivelPara));
+        consulta = VisiveisPara(consulta, filtro.VisivelPara);
 
         var candidatos = await consulta.Include(e => e.Participantes).ToListAsync(ct);
         var eventos = candidatos
@@ -53,6 +52,53 @@ public sealed class EventoRepositorio(AppDbContext db) : IEventoRepositorio
             [.. e.Participantes.Select(p => Nome(usuarios, p.UsuarioId) ?? string.Empty)
                 .Order(StringComparer.CurrentCultureIgnoreCase)]))];
     }
+
+    // A contagem é pelo início, então basta o intervalo do início, sem a janela ampliada de ListarAsync.
+    public async Task<IReadOnlyDictionary<TipoEvento, int>> ContarPorTipoAsync(
+        DateTime deUtc, DateTime ateUtc, Guid? visivelPara, CancellationToken ct)
+    {
+        var consulta = db.Eventos.AsNoTracking().Where(e => e.InicioEm >= deUtc && e.InicioEm < ateUtc);
+        var totais = await VisiveisPara(consulta, visivelPara)
+            .GroupBy(e => e.Tipo)
+            .Select(g => new { Tipo = g.Key, Total = g.Count() })
+            .ToListAsync(ct);
+        return totais.ToDictionary(t => t.Tipo, t => t.Total);
+    }
+
+    public async Task<ProximaAudiencia?> ProximoAsync(
+        TipoEvento tipo, DateTime aPartirDeUtc, Guid? visivelPara, CancellationToken ct)
+    {
+        var consulta = db.Eventos.AsNoTracking()
+            .Where(e => e.Tipo == tipo && e.InicioEm >= aPartirDeUtc && e.InicioEm < AgendaOpcoes.PeriodoMaximoUtc);
+        var evento = await VisiveisPara(consulta, visivelPara)
+            .OrderBy(e => e.InicioEm).ThenBy(e => e.Id)
+            .Include(e => e.Participantes)
+            .FirstOrDefaultAsync(ct);
+        if (evento is null) return null;
+
+        // Como na ficha do evento: o processo excluído conta como "sem processo" (os filtros globais valem aqui). Os
+        // nomes dos participantes seguem a Agenda, que identifica também quem foi excluído.
+        var processo = evento.ProcessoId is { } processoId
+            ? await db.Processos.AsNoTracking().Where(p => p.Id == processoId).Select(p => p.Titulo).FirstOrDefaultAsync(ct)
+            : null;
+        var idsDeUsuarios = evento.Participantes.Select(p => p.UsuarioId).ToList();
+        var nomes = await db.Usuarios.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => idsDeUsuarios.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nome, ct);
+
+        return new ProximaAudiencia(
+            evento.Id, evento.Titulo, evento.InicioEm, evento.Local, processo,
+            [.. idsDeUsuarios.Select(id => nomes.GetValueOrDefault(id) ?? string.Empty)
+                .Order(StringComparer.CurrentCultureIgnoreCase)]);
+    }
+
+    /// <summary>
+    /// Nulo: todos (a Diretoria). Senão, os eventos que o usuário criou ou em que participa (participação retirada não
+    /// conta: o filtro de exclusão lógica vale para o participante).
+    /// </summary>
+    private static IQueryable<Evento> VisiveisPara(IQueryable<Evento> consulta, Guid? visivelPara) =>
+        visivelPara is { } id
+            ? consulta.Where(e => e.CriadorId == id || e.Participantes.Any(p => p.UsuarioId == id))
+            : consulta;
 
     public async Task<IReadOnlyList<SobreposicaoDeAgenda>> SobreposicoesAsync(
         Guid? excetoEventoId, IReadOnlyCollection<Guid> usuarioIds, DateTime inicioUtc, DateTime fimUtc, CancellationToken ct)

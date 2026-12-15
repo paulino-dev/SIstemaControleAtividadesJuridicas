@@ -25,6 +25,7 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(a => a.ClienteId == clienteId);
         if (filtro.ProcessoId is { } processoId) consulta = consulta.Where(a => a.ProcessoId == processoId);
         if (filtro.SomenteAtrasadas) consulta = SoAtrasadas(consulta, filtro.Hoje);
+        if (filtro.Grupo is { } grupo) consulta = DoGrupo(consulta, grupo);
 
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
@@ -81,12 +82,76 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         return new ContagemDeAtividades(await noEscopo.CountAsync(ct), await SoAtrasadas(noEscopo, hoje).CountAsync(ct));
     }
 
+    public async Task<IReadOnlyList<AtividadeNoCalendario>> ListarDoCalendarioAsync(
+        FiltroDoCalendario filtro, CancellationToken ct)
+    {
+        // Pelas entidades mapeadas: a atividade excluída e a entrada de responsável excluída ficam de fora pelo filtro
+        // de exclusão lógica. A atividade sem data não passa pela comparação de datas.
+        var consulta = db.Atividades.AsNoTracking()
+            .Where(a => a.DataEntrega >= filtro.De && a.DataEntrega < filtro.Ate);
+
+        if (!filtro.IncluirEncerradasESuspensas) consulta = SoEmAberto(consulta);
+        if (filtro.AreaAtuacaoId is { } areaId) consulta = consulta.Where(a => a.AreaAtuacaoId == areaId);
+        if (filtro.SemArea) consulta = consulta.Where(a => a.AreaAtuacaoId == null);
+        if (filtro.SomenteResponsavel is { } responsavelId) consulta = DoResponsavel(consulta, responsavelId);
+
+        if (filtro.PessoaIds is { } pessoas)
+        {
+            var ids = pessoas.ToList();
+            var semResponsavel = filtro.SemResponsavel;
+            consulta = consulta.Where(a =>
+                a.Responsaveis.Any(r => ids.Contains(r.UsuarioId))
+                || (a.RevisorId != null && ids.Contains(a.RevisorId.Value))
+                || (semResponsavel && !a.Responsaveis.Any()));
+        }
+
+        var atividades = await consulta.Include(a => a.Responsaveis).ToListAsync(ct);
+
+        // Registros excluídos logicamente continuam identificados pelo nome nas atividades que os citam.
+        var idsDeClientes = atividades.Where(a => a.ClienteId != null).Select(a => a.ClienteId!.Value).Distinct().ToList();
+        var idsDeAreas = atividades.Where(a => a.AreaAtuacaoId != null).Select(a => a.AreaAtuacaoId!.Value).Distinct().ToList();
+        var idsDeUsuarios = atividades
+            .SelectMany(a => a.Responsaveis.Select(r => r.UsuarioId).Concat(a.RevisorId is { } r ? [r] : []))
+            .Distinct().ToList();
+
+        var clientes = await db.Clientes.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => idsDeClientes.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
+        var areas = await db.AreasAtuacao.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => idsDeAreas.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Nome, ct);
+        var usuarios = await db.Usuarios.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => idsDeUsuarios.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nome, ct);
+
+        static string? Nome(Dictionary<Guid, string> nomes, Guid? id) =>
+            id is { } x && nomes.TryGetValue(x, out var nome) ? nome : null;
+
+        // Entre as pessoas filtradas, a atividade só aparece como revisão: alguma é a revisora e nenhuma é responsável.
+        bool SomenteRevisao(Atividade a) =>
+            filtro.PessoaIds is { } pessoas && a.RevisorId is { } revisor && pessoas.Contains(revisor)
+            && !a.Responsaveis.Any(r => pessoas.Contains(r.UsuarioId));
+
+        return [.. atividades.Select(a => new AtividadeNoCalendario(
+            a.Id, a.Titulo, a.Status, a.DataEntrega!.Value, a.EstaAtrasada(filtro.Hoje), SomenteRevisao(a),
+            Nome(clientes, a.ClienteId), Nome(areas, a.AreaAtuacaoId),
+            [.. a.Responsaveis.Select(r => Nome(usuarios, r.UsuarioId) ?? string.Empty)
+                .Order(StringComparer.CurrentCultureIgnoreCase)],
+            Nome(usuarios, a.RevisorId)))];
+    }
+
     // A mesma regra na listagem e na contagem: o filtro "só atrasadas" e o contador de atrasadas contam igual.
     private static IQueryable<Atividade> DoResponsavel(IQueryable<Atividade> consulta, Guid responsavelId) =>
         consulta.Where(a => a.Responsaveis.Any(r => r.UsuarioId == responsavelId));
 
     private static IQueryable<Atividade> SoAtrasadas(IQueryable<Atividade> consulta, DateOnly hoje) =>
-        consulta.Where(a => a.Status != StatusAtividade.Concluida && a.DataEntrega < hoje);
+        SoEmAberto(consulta).Where(a => a.DataEntrega < hoje);
+
+    private static IQueryable<Atividade> SoEmAberto(IQueryable<Atividade> consulta) =>
+        consulta.Where(a => SituacoesDaAtividade.EmAberto.Contains(a.Status));
+
+    private static IQueryable<Atividade> DoGrupo(IQueryable<Atividade> consulta, GrupoDeSituacao grupo)
+    {
+        var situacoes = SituacoesDaAtividade.Do(grupo);
+        return consulta.Where(a => situacoes.Contains(a.Status));
+    }
 
     public async Task<IReadOnlyList<AtividadeRealizada>> ListarRealizadasAsync(
         Guid responsavelId, DateTime deUtc, DateTime ateUtc, CancellationToken ct)
@@ -96,17 +161,40 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
             .Where(a => a.Status == StatusAtividade.Concluida && a.ConcluidaEm >= deUtc && a.ConcluidaEm < ateUtc
                         && a.Responsaveis.Any(r => r.UsuarioId == responsavelId))
             .OrderBy(a => a.ConcluidaEm).ThenBy(a => a.Id)
-            .Select(a => new { a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteId })
+            .Select(a => new
+            {
+                a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm, a.ClienteId, a.ProcessoId, a.AreaAtuacaoId, a.DataEntrega,
+                // A parte deste responsável, não a de quem concluiu por último.
+                ParteConcluidaEm = a.Responsaveis.Where(r => r.UsuarioId == responsavelId).Select(r => r.ConcluidoEm).FirstOrDefault(),
+            })
             .ToListAsync(ct);
 
-        // O cliente excluído logicamente continua identificado pelo nome.
+        // Cliente, processo e área excluídos logicamente continuam identificados pelo nome.
         var idsDeClientes = atividades.Where(a => a.ClienteId != null).Select(a => a.ClienteId!.Value).Distinct().ToList();
         var clientes = await db.Clientes.IgnoreQueryFilters().AsNoTracking()
             .Where(c => idsDeClientes.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
 
-        return [.. atividades.Select(a => new AtividadeRealizada(
-            a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm!.Value,
-            a.ClienteId is { } clienteId && clientes.TryGetValue(clienteId, out var nome) ? nome : null))];
+        var idsDeProcessos = atividades.Where(a => a.ProcessoId != null).Select(a => a.ProcessoId!.Value).Distinct().ToList();
+        var processos = await db.Processos.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => idsDeProcessos.Contains(p.Id)).Select(p => new { p.Id, p.Titulo, p.NumeroCnj })
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        var idsDeAreas = atividades.Where(a => a.AreaAtuacaoId != null).Select(a => a.AreaAtuacaoId!.Value).Distinct().ToList();
+        var areas = await db.AreasAtuacao.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => idsDeAreas.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Nome, ct);
+
+        return [.. atividades.Select(a =>
+        {
+            var processo = a.ProcessoId is { } processoId && processos.TryGetValue(processoId, out var p) ? p : null;
+            return new AtividadeRealizada(
+                a.Id, a.Titulo, a.Complexidade, a.ConcluidaEm!.Value,
+                a.ClienteId is { } clienteId && clientes.TryGetValue(clienteId, out var nome) ? nome : null,
+                processo?.NumeroCnj?.Formatado,
+                processo?.Titulo,
+                a.AreaAtuacaoId is { } areaId && areas.TryGetValue(areaId, out var area) ? area : null,
+                a.DataEntrega,
+                a.ParteConcluidaEm);
+        })];
     }
 
     public Task<DateTime?> ObterPrimeiraConclusaoAsync(Guid responsavelId, CancellationToken ct) =>
@@ -121,18 +209,22 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
         var doCliente = db.Atividades.AsNoTracking().Where(a => a.ClienteId == clienteId);
 
         // Os totais são do cliente, não do filtro.
+        var naoEncerradas = doCliente.Where(a => SituacoesDaAtividade.NaoEncerradas.Contains(a.Status));
         var concluidas = await doCliente.CountAsync(a => a.Status == StatusAtividade.Concluida, ct);
-        var emAndamento = await doCliente.CountAsync(a => a.Status != StatusAtividade.Concluida, ct);
+        var canceladas = await doCliente.CountAsync(a => a.Status == StatusAtividade.Cancelada, ct);
+        var emAndamento = await naoEncerradas.CountAsync(ct);
 
         var (consulta, total) = situacao switch
         {
             SituacaoDoAndamento.Concluida => (doCliente.Where(a => a.Status == StatusAtividade.Concluida), concluidas),
-            SituacaoDoAndamento.EmAndamento => (doCliente.Where(a => a.Status != StatusAtividade.Concluida), emAndamento),
-            _ => (doCliente, concluidas + emAndamento),
+            SituacaoDoAndamento.Cancelada => (doCliente.Where(a => a.Status == StatusAtividade.Cancelada), canceladas),
+            SituacaoDoAndamento.EmAndamento => (naoEncerradas, emAndamento),
+            _ => (doCliente, emAndamento + concluidas + canceladas),
         };
 
+        // Em andamento primeiro, depois as concluídas e, por último, as canceladas.
         var linhas = await consulta
-            .OrderBy(a => a.Status == StatusAtividade.Concluida)
+            .OrderBy(a => a.Status == StatusAtividade.Concluida ? 1 : a.Status == StatusAtividade.Cancelada ? 2 : 0)
             .ThenByDescending(a => a.Status == StatusAtividade.Concluida ? a.ConcluidaEm : (DateTime?)a.CriadoEm)
             .ThenByDescending(a => a.Id)
             .Skip((pagina - 1) * tamanho).Take(tamanho)
@@ -161,7 +253,8 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
                 situacaoDaLinha == SituacaoDoAndamento.Concluida ? a.ConcluidaEm : null);
         }).ToList();
 
-        return new AndamentoDoCliente(new Pagina<AtividadeDoAndamento>(itens, total, pagina, tamanho), emAndamento, concluidas);
+        return new AndamentoDoCliente(
+            new Pagina<AtividadeDoAndamento>(itens, total, pagina, tamanho), emAndamento, concluidas, canceladas);
     }
 
     public void Adicionar(Atividade atividade) => db.Atividades.Add(atividade);

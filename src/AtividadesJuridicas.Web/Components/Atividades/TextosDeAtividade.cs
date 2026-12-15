@@ -19,7 +19,7 @@ public static class TextosDeAtividade
         return string.IsNullOrWhiteSpace(area) ? entrega : $"{entrega} · {area}";
     }
 
-    /// <summary>O registro do histórico: "Criada" no primeiro, "Criada → Direcionada" nos outros.</summary>
+    /// <summary>O registro do histórico: "Criada" no primeiro, "Criada → Em andamento" nos outros.</summary>
     public static string Mudanca(StatusAtividade? anterior, StatusAtividade nova) =>
         anterior is { } de
             ? $"{RotulosDeAtividade.Status(de)} → {RotulosDeAtividade.Status(nova)}"

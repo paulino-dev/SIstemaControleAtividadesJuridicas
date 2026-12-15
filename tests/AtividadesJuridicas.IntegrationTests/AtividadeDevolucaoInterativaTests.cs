@@ -17,9 +17,10 @@ public class AtividadeDevolucaoInterativaTests : TelaInterativa
     private static readonly Guid Otavio = Guid.Parse("0199a3f2-7c1e-7000-8000-00000000b005");
     private static readonly DateTime Concluida = new(2026, 10, 8, 12, 15, 0, DateTimeKind.Utc);
 
-    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir.
-    private static readonly AcoesDaAtividade DaFeita = new(true, false, true, false, true, false, true);
-    private static readonly AcoesDaAtividade DaConcluida = new(true, false, false, false, false, true, true);
+    // Editar, DefinirResponsaveis, TrocarRevisor, ConcluirMinhaParte, AprovarOuDevolver, Reabrir, Excluir,
+    // Suspender, Retomar, Cancelar, Reativar.
+    private static readonly AcoesDaAtividade DaFeita = new(true, false, true, false, true, false, true, false, false, false, false);
+    private static readonly AcoesDaAtividade DaConcluida = new(true, false, false, false, false, true, true, false, false, false, false);
 
     private static AtividadeDetalhe Atividade(StatusAtividade status, AcoesDaAtividade acoes) => new(
         Id, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), status, false,
@@ -191,9 +192,24 @@ public class AtividadeDevolucaoInterativaTests : TelaInterativa
     public void Devolver_aberta_de_produtores_envia_e_volta_para_a_ficha_com_a_origem()
     {
         var produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/devolver?de=produtores&produtor={produtor}");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/devolver?de=produtores&produtor={produtor}&mes=2026-10");
         var tela = Devolver();
-        var ficha = $"/atividades/{Id}?de=produtores&produtor={produtor}";
+        var ficha = $"/atividades/{Id}?de=produtores&produtor={produtor}&mes=2026-10";
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
+        Escrever(tela, "Conferir a cláusula de quitação.");
+
+        tela.Find("form#formulario-do-motivo").Submit();
+
+        tela.WaitForAssertion(() => Destino.Should().EndWith(ficha));
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Devolver_repassa_a_origem()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}/devolver?de=calendario&visao=semana&data=2026-12-10");
+        var tela = Devolver();
+        var ficha = $"/atividades/{Id}?de=calendario&visao=semana&data=2026-12-10";
         tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
         Escrever(tela, "Conferir a cláusula de quitação.");
 

@@ -33,6 +33,8 @@ Hoje as páginas Razor usam a marcação antiga (`h1`, `table`, `.filtros`, `.fi
 | Backend | Só os contadores que o canvas mostra e as listagens não devolvem |
 | Entrega | Uma spec, sete fases (9A a 9G), um plano por fase, um worktree por fase |
 
+Emenda de 2026-12-14: a linha "Ficha e formulário" vale para a ficha e para cadastros amplos e específicos. A ação simples (confirmar, pedir um motivo, escolher uma data, mudar a situação) abre um modal sobre a tela atual, pelo componente Diálogo (`aj-dialogo`). É o princípio 1 da [Constituição da aplicação](../../principios-da-aplicacao.md), declarado pelo usuário em 14/12/2026. As telas de motivo que já existem (devolver, reabrir) seguem como estão até serem mexidas.
+
 Alternativas descartadas para as três visões:
 
 - **Uma estrutura só, remodelada por CSS.** Não chega à fidelidade: os cartões do canvas têm conteúdo e ordem diferentes das linhas da tabela.
@@ -64,6 +66,7 @@ Consequências:
 - Cada fase começa pelo design system: os padrões que os quadros da fase usam como estilo embutido viram classes `aj-`, são publicados no artifact e copiados para o código. Só então as telas são escritas.
 - O `app.css` perdeu, a cada tela migrada, as regras que vestiam a marcação antiga dela. Desde a fase 9G ele tem só a base: `box-sizing`, `body`, `:focus-visible` e `h1:focus`. Uma trava (`AppCssTests`) recusa qualquer outro seletor. A faixa de erro do Blazor é o `aj-faixa-erro` do design system, não do `app.css`. (Emenda de 2026-10-16.)
 - A cópia do design system instalada no canvas (`project/ds/araujods/`) é sincronizada a cada publicação do design system (emenda de 2026-10-14): o `tokens.json`, o `tokens.css` e o `components/bundle.css` que mudaram são copiados de um artifact para o outro no servidor, e o registro `designSystems` do `canvas.json` passa a levar a versão publicada. Os quadros em si continuam como estão: onde um quadro tem estilo embutido e o design system já tem classe, a marcação do quadro não é reescrita.
+- Emenda de 2026-12-14 (redesenho de Produtores): o design system ganhou o modificador `aj-painel__botoes--centralizados`, que centraliza o grupo de botões do cabeçalho de um painel (o Mês da tela do produtor). O `componentes.css` foi igualado ao `components/bundle.css` da versão 1797270268-0732 do artifact do design system; a única diferença que resta é o cabeçalho de duas linhas que identifica a cópia, presente desde a fase 9A.
 
 ### 4.2 Três visões
 
@@ -125,7 +128,7 @@ O que a fase 9G estabeleceu (emenda de 2026-10-16):
 - **Regra geral.** Nenhuma ação deixa o foco no `body` com a tela aberta. Quem fecha um painel, um menu ou uma confirmação devolve o foco a quem o abriu. Quando a ação concluiu, o foco vai ao aviso de resultado.
 - **Serviço `Foco`** (`Infra/Foco.cs`, sobre o módulo `FocoNoTitulo.razor.js`): `FocarTituloVisivelAsync`, `FocarPrimeiroVisivelAsync(seletor)`, `VigiarAsync` e `ZerarRolagemAsync`. O "primeiro visível" escolhe a cópia à vista entre as cópias por visão e rola até ela; o título da página é focado sem rolar.
 - **Rede de segurança.** Quando o elemento focado sai do DOM depois de um desenho, o módulo leva o foco ao `h1` visível. Ela age na hora, esquece o elemento depois de um clique num ponto vazio e não age quando o elemento só fica escondido ou desabilitado. É reserva: o destino certo de cada tela vence.
-- **Rolagem.** O `main.aj-app__conteudo` volta ao topo quando muda a página, não quando só a consulta muda (período da agenda, `?produtor=`, paginação). A primeira página do circuito não zera.
+- **Rolagem.** O `main.aj-app__conteudo` volta ao topo quando muda a página, não quando só a consulta muda (período da agenda, `?mes=` da tela do produtor, paginação). A primeira página do circuito não zera. (Emenda de 2026-12-14: era o `?produtor=` da página de Produtores, que saiu com o redesenho.)
 - **Aviso que se revela.** `Aviso.Revelar` foca o aviso (`tabindex="-1"`) e rola até ele quando aparece. A tela troca o `@key` do aviso a cada mensagem (um contador), para a mensagem nova se revelar também. Vale para os erros de gravação dos oito formulários e para os avisos de resultado das ações; o recado vindo de outra tela não se revela, para não competir com o foco no título.
 - **Foco de volta a quem abriu.** Confirmações, painéis de documento, painel de filtros e menus devolvem o foco ao botão que os abriu, na cópia à vista daquela largura. Escolher um item do menu de ações devolve o foco ao "⋯" quando a ação não o leva a outro lugar (o "Baixar").
 - **Paginação.** O botão sem ação leva `aria-disabled="true"` em vez de `disabled`: continua focável, ignora o clique e o foco não se perde na última página nem durante a carga.
@@ -150,18 +153,19 @@ O que a fase 9G estabeleceu (emenda de 2026-10-16):
 | Nova atividade | `/atividades/nova` |
 | Ficha da atividade | `/atividades/{id}` |
 | Editar atividade | `/atividades/{id}/editar` |
-| Responsáveis e revisor | `/atividades/{id}/responsaveis` |
+| Responsáveis e revisor | no quadro Responsáveis da ficha; `/atividades/{id}/responsaveis` só redireciona para a ficha (emenda de 2026-12-14, issue #10) |
 | Devolver para correção | `/atividades/{id}/devolver` |
 | Reabrir atividade | `/atividades/{id}/reabrir` |
 | Novo evento | `/agenda/novo` |
 | Ficha do evento | `/agenda/{id}` |
 | Editar evento | `/agenda/{id}/editar` |
+| Produtividade do produtor | `/produtores/{id}` (emenda de 2026-12-14) |
 | Novo usuário | `/usuarios/novo` |
 | Editar usuário | `/usuarios/{id}/editar` |
 
 - As rotas existentes não mudam.
 - `RotasDoCliente` é lista de permissão: as rotas novas nascem fechadas ao usuário do portal. Os testes do portal passam a cobrir uma rota nova de cada assunto.
-- A agenda guarda a visão e a data no endereço (`/agenda?visao=semana&data=2026-10-05`), para o "voltar" cair no mesmo período. Produtores guarda o produtor escolhido (`/produtores?produtor={id}`).
+- A agenda guarda a visão e a data no endereço (`/agenda?visao=semana&data=2026-10-05`), para o "voltar" cair no mesmo período. A tela do produtor guarda o mês (`/produtores/{id}?mes=AAAA-MM`); o endereço antigo, `/produtores?produtor={id}`, redireciona para ela. (Emenda de 2026-12-14: antes, Produtores guardava o produtor escolhido no endereço da lista.)
 - A ficha da atividade aberta a partir de Produtores recebe a origem (`?de=produtores`) e volta para lá.
 - Depois de salvar, o formulário vai para o destino do seu "voltar" e a mensagem de sucesso aparece lá.
 - Identificador inexistente ou sem acesso mostra o estado "não encontrado" da própria tela, com o voltar.
@@ -195,6 +199,8 @@ O inventário abaixo vem do levantamento de 2026-10-10. O plano de cada fase rel
 | Não encontrada | `NaoEncontrada*` | `Pages/NaoEncontrada.razor` | Bloco centralizado com símbolo e botão secundário |
 | Menu aberto por "Mais" | `MaisTablet`, `MaisMobile` | `Layout/MainLayout.razor` | Já corresponde; ganha "Mais" ativo |
 
+Emenda da #13 (dezembro de 2026): no início da equipe, o cartão "Agenda da semana" deu lugar ao bloco "Audiências e reuniões da semana" (`Components/Inicio/AudienciasDaSemana.razor`, num painel `aj-painel--medio`). A tela inicial da equipe passou a ser de blocos empilhados, cada um num `ErrorBoundary`; o cartão "Minhas atividades" fica até o resumo de atividades da #12.
+
 Sem quadro, pelo design system: página de erro (bloco centralizado, como a não encontrada), faixa de erro do Blazor (`aj-faixa-erro`) e aviso de reconexão (texto em português; é o `<dialog>` do Blazor, com CSS próprio sobre os tokens e botões `aj-botao`; espera 0,3 s para aparecer, sem movimento).
 
 ### 7.2 Portal do cliente (fase 9B)
@@ -216,6 +222,7 @@ Sem quadro, pelo design system: página de erro (bloco centralizado, como a não
 | Perfis | `Perfis*` | `Pages/Perfis.razor` | O mesmo desenho de Áreas, com a ordem de blocos do quadro |
 | Usuários | `Usuarios*`, `UsuarioFormulario*` | `Pages/Usuarios.razor` | Formulário vira tela com rota; cartões em tablet e mobile |
 | Produtores | `Produtores*` | `Pages/Produtores.razor`, `Produtores/PainelDeProdutividade.razor` | Lista e painel lado a lado; produtor escolhido marcado "Em acompanhamento"; totais em quatro blocos; seletor de produtor em tablet e mobile; "Abrir" navega para a ficha |
+| Produtores (emenda de 2026-12-14) | `Produtores*`, `Produtor*` | `Pages/Produtores.razor`, `Pages/ProdutorFicha.razor`, `Produtores/PainelDeProdutividade.razor` | Redesenho: lista em largura total com "Ver produtividade"; a produtividade em tela própria (`/produtores/{id}`), com o Mês no cabeçalho do painel e no endereço; sem seletor de produtor. Substitui a linha acima |
 | Auditoria | `Auditoria*` | `Pages/Auditoria.razor` | Controle segmentado no cabeçalho; dados resumidos e identificadores truncados; cartões em tablet e mobile |
 
 ### 7.4 Clientes e processos (fase 9D)
@@ -238,7 +245,7 @@ A Diretoria passa pela ficha de leitura antes de editar, como no canvas.
 | Atividades | `Atividades*` | `Pages/Atividades.razor` | Subtítulo com contadores; cartões com avatares em tablet e mobile; chips de situação |
 | Ficha da atividade | `FichaDaAtividade`, `FichaTablet`, `FichaMobile` | `Atividades/FichaDaAtividade.razor` e filhos | Tela com rota; cabeçalho em cartão com faixa de ações; histórico em linha do tempo; comentários em balões; abas no mobile |
 | Nova atividade | `AtividadeFormulario*` | `Atividades/FormularioDeAtividade.razor` | Tela com rota; painéis "Atividade" e "Vínculos"; complexidade em controle segmentado |
-| Responsáveis | `Responsaveis*` | `Atividades/EditorDeResponsaveis.razor` | Tela com rota; painel "Revisor" ao lado |
+| Responsáveis | `Responsaveis*` | `Atividades/EditorDeResponsaveis.razor` | Tela com rota; painel "Revisor" ao lado. Substituída pelo quadro aberto da ficha (`Atividades/ResponsaveisDaAtividade.razor`); o canvas ainda mostra a tela antiga (emenda de 2026-12-14, issue #10) |
 | Devolver | `Devolver*` | painel da ficha | Tela com rota; painel único |
 
 ### 7.6 Agenda (fase 9F)
@@ -268,7 +275,7 @@ A consulta `ListarEventos` já aceita o intervalo de um mês. Sem endereço de v
 | Envio e renomeação de documento | O botão do quadro abre o formulário num painel na própria tela, com arquivo (até 50 MB) e nome opcional | Painel "Nova área" |
 | "Quem acessa" do documento geral | Painel sob a linha do documento | O mesmo |
 | Reabrir atividade | A tela de devolver, com título e botão "Reabrir" | `Devolver*` |
-| Trocar revisor | O painel "Revisor" da tela de responsáveis | `Responsaveis*` |
+| Trocar revisor | O botão "Trocar revisor" do quadro Responsáveis da ficha, que abre a edição só do revisor (emenda de 2026-12-14, issue #10) | `Responsaveis*` |
 | Complexidade (posterior aos quadros) | Coluna na tabela do desktop, linha em "Detalhes" da ficha e controle no formulário, que o quadro já desenha | `AtividadeFormulario*` |
 | Histórico e ações de documento na ficha do tablet | Mantidos, como no desktop | `FichaDaAtividade` |
 | "Observações" na ficha do cliente no tablet | Mantido, como no desktop | `Cliente` |
@@ -550,7 +557,7 @@ Para a 9G, junto da revisão de teclado e de leitor de tela:
 
 Observações de desenho, sem ação nesta fase:
 
-- No quadro do mobile de Produtores o campo "Produtor" encolhe para 36,8px (tem `flex: 1 1 auto` numa coluna); o "Mês" ao lado tem os 42px do token. Mantido o token no sistema.
+- No quadro do mobile de Produtores o campo "Produtor" encolhe para 36,8px (tem `flex: 1 1 auto` numa coluna); o "Mês" ao lado tem os 42px do token. Mantido o token no sistema. (Emenda de 2026-12-14: o campo "Produtor" saiu com o redesenho de Produtores; o Mês fica sozinho acima do painel.)
 - O título do painel de produtividade encolhe ao texto no tablet e no mobile, porque o cabeçalho do painel é flex; não se vê diferença.
 - As linhas da lista em painel usam algarismos tabulares na ajuda (regra anterior a esta fase); os quadros não. Sem efeito em "Ativa" e "Inativa".
 - A Auditoria abre sem período preenchido, como antes; o quadro mostra um período de exemplo.
@@ -611,8 +618,8 @@ O que a fase entregou além das telas da seção 7.5, e que as próximas reutili
 
 Decidido na execução, sem quadro ou contra o quadro, para o usuário rever:
 
-- Vindo de Produtores, o voltar da ficha leva ao produtor escolhido, mas o mês do painel volta ao corrente (o mês não está no endereço). As telas de ação abertas da ficha (editar, responsáveis, trocar revisor, devolver, reabrir) levam a origem e voltam com ela; Excluir volta sempre a `/atividades` com "Atividade excluída.", também vindo de Produtores, que não lê recados.
-- "Trocar revisor" só aparece quando a atividade não permite redefinir os responsáveis (quando permite, o painel "Revisor" da tela de responsáveis já troca o revisor); no mobile entra também no "Mais ações", senão a função some.
+- Vindo de Produtores, o voltar da ficha leva ao produtor escolhido, mas o mês do painel volta ao corrente (o mês não está no endereço). As telas de ação abertas da ficha (editar, responsáveis, trocar revisor, devolver, reabrir) levam a origem e voltam com ela; Excluir volta sempre a `/atividades` com "Atividade excluída.", também vindo de Produtores, que não lê recados. (Emenda de 2026-12-14: o voltar vindo de Produtores leva a `/produtores/{id}?mes=AAAA-MM`, com o texto "Produtor", e o mês agora volta, porque está no endereço; as telas de ação levam o mês junto, e o endereço antigo de responsáveis leva a origem e o mês à ficha. Excluir não muda.)
+- "Responsáveis" e "Trocar revisor" não ficam mais na faixa nem no "Mais ações": o quadro Responsáveis da ficha tem o botão ("Alterar" ou "Trocar revisor") (emenda de 2026-12-14, issue #10).
 - A Diretoria vê no subtítulo e nos chips o escritório inteiro mesmo com um responsável escolhido no filtro.
 - A cor do avatar sai de uma conta estável sobre o nome e não reproduz a do quadro ("Beatriz Lins" sai lilás; no quadro é azul).
 - A coluna Complexidade vem depois de Entrega na tabela; a linha Complexidade vem depois de Área nos Detalhes do desktop e por último nos Dados do tablet e do mobile. A tabela tem 980px de largura mínima e rola de lado com as nove colunas.
@@ -621,7 +628,7 @@ Decidido na execução, sem quadro ou contra o quadro, para o usuário rever:
 - O comentário novo do tablet é em linha, com o botão de ícone "Enviar comentário", como o quadro; no desktop e no mobile, o rótulo visível, a caixa de três linhas e "Comentar".
 - Concluir minha parte, Aprovar e Excluir pedem confirmação num aviso de atenção no topo da ficha, com o foco nele.
 - O terceiro estado das telas de ação (a atividade já não permite a ação) é um aviso de atenção, sem formulário e sem barras. Quando a atividade carregou, o voltar mostra o título dela e leva à ficha com a origem; o plano dizia "Atividade", que fica só antes da carga e na Produção.
-- O modo do revisor da tela de responsáveis tem o painel médio, o título da atividade no subtítulo e "Salvar" no mobile; a opção de responsável traz o nome do perfil entre parênteses (com os perfis semeados, `(Diretor)`; o quadro mostra `(Diretoria)`).
+- O modo do revisor da tela de responsáveis tem o painel médio, o título da atividade no subtítulo e "Salvar" no mobile; a opção de responsável traz o nome do perfil entre parênteses (com os perfis semeados, `(Diretor)`; o quadro mostra `(Diretoria)`). O modo do revisor passou ao quadro Responsáveis da ficha, sem painel médio nem subtítulo; os rótulos de perfil entre parênteses continuam (emenda de 2026-12-14, issue #10).
 - Devolver e reabrir: o `form` é o painel; os erros de motivo e de responsáveis aparecem juntos, cada um no seu campo; o motivo vai aparado e os responsáveis na ordem da atividade.
 - Divergências dos quadros antigos mantidas para todas as telas ficarem iguais entre si: o `Aviso` com o ícone solto (o quadro desenha um selo), o `h1` da barra de voltar do mobile, o voltar do tablet e o respiro de cima pelas variáveis, a barra fixa do mobile com 46px (o quadro tem 50), o hover do perigo, o `letter-spacing` do título, o nome no título da ficha do mobile com 26px (o quadro tem 27), o respiro do "Buscar", a sombra do primário no tablet e também na barra fixa do mobile, o vão de 12px entre os cartões do mobile.
 - As outras decisões de redação estão no fim do plano da fase (`docs/superpowers/plans/2026-10-14-fase-9e-atividades.md`, "Decisões tomadas na redação").
@@ -646,7 +653,7 @@ Para a 9G, junto da revisão de teclado e de leitor de tela:
 - O "Mais ações" da ficha no mobile e o "⋯" dos documentos têm o mesmo problema do `MenuDeAcoes` da 9D: o Tab depois do último item tira o foco do menu e o menu continua aberto, o Esc com o foco fora não fecha, e o fundo cobre a tela até um toque. — Feito na 9G, no próprio `MenuDeAcoes`.
 - ~~Regras do `app.css` já sem uso que a 9E não apagou: `strong.erro`, `.validation-message` e a parte `.cartao` do seletor `.cartao, form.formulario:not(.filtros)`.~~ Feito na 9F, na Tarefa 10.
 - Regras de elemento que alcançam as telas desta fase, medidas pela conferência: `label { … }` pinta o rótulo do campo com ícone e do campo compacto da lista e do formulário, sem efeito visível; `fieldset` dá o raio ao `aj-conjunto`, sem efeito (borda 0). `label:has(> input[type="checkbox"])`, `legend`, `input[type="checkbox"]`, `input.invalid`/`textarea.invalid` sobre `aj-campo` e `button:disabled` não mudaram nada. — Feito na 9G: todas saíram.
-- No desktop, o modo do revisor de `/responsaveis` tem o painel médio e a barra de ações de largura inteira; no devolver e no reabrir a barra acompanha o painel (`aj-acoes--medio`). — Feito na 9G: a barra da troca de revisor ganhou `aj-acoes--medio` (680px) e continua fixa ao pé.
+- No desktop, o modo do revisor de `/responsaveis` tem o painel médio e a barra de ações de largura inteira; no devolver e no reabrir a barra acompanha o painel (`aj-acoes--medio`). — Feito na 9G: a barra da troca de revisor ganhou `aj-acoes--medio` (680px) e continua fixa ao pé. A tela de `/responsaveis` deixou de existir; a barra `aj-acoes--medio` continua só no devolver e no reabrir (emenda de 2026-12-14, issue #10).
 
 Observações de desenho, sem ação nesta fase:
 
@@ -799,8 +806,8 @@ Decididas na execução, sem quadro ou contra o quadro, das fases 9B a 9G, num l
 - (9D) Nos formulários, perder o acesso mostra "Acesso negado."; nas listas e fichas, "Seu acesso foi encerrado. Entre novamente.".
 - (9D) A `textarea` de Observações do cliente tem 4 linhas em todas as visões (3 nos quadros do tablet e do mobile).
 - (9D) A grade folgada vale também no mobile.
-- (9E) Vindo de Produtores, o voltar da ficha leva ao produtor, mas o mês volta ao corrente; Excluir volta sempre a `/atividades`.
-- (9E) "Trocar revisor" só aparece quando a atividade não permite redefinir os responsáveis; no mobile, também no "Mais ações".
+- (9E) Vindo de Produtores, o voltar da ficha leva ao produtor, mas o mês volta ao corrente; Excluir volta sempre a `/atividades`. Emenda de 2026-12-14: o voltar leva a `/produtores/{id}?mes=AAAA-MM`, com o texto "Produtor", e o mês volta.
+- (9E) "Responsáveis" e "Trocar revisor" não ficam mais na faixa nem no "Mais ações": o quadro Responsáveis da ficha tem o botão ("Alterar" ou "Trocar revisor") (emenda de 2026-12-14, issue #10).
 - (9E) A Diretoria vê no subtítulo e nos chips o escritório inteiro, mesmo com um responsável escolhido no filtro.
 - (9E) A cor do avatar sai de uma conta sobre o nome e não reproduz a do quadro.
 - (9E) A coluna e a linha Complexidade (posição na tabela e nos Detalhes); a tabela com 980px de largura mínima, rolando de lado.

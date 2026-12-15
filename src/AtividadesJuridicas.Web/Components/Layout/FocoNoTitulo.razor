@@ -18,8 +18,8 @@
 
     [Parameter, EditorRequired] public RouteData RouteData { get; set; } = default!;
 
-    // Página nova é outro tipo de componente na rota. A mesma página com outra consulta (período da agenda, ?produtor=,
-    // paginação) ou outro valor no endereço não refoca nem rola.
+    // Página nova é outro tipo de componente na rota. A mesma página com outra consulta (período da agenda, mês da tela
+    // do produtor, paginação) ou outro valor no endereço não refoca nem rola.
     protected override void OnParametersSet()
     {
         if (RouteData.PageType == _ultimaPagina) return;

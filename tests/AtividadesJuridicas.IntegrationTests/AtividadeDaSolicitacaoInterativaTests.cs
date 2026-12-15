@@ -236,7 +236,7 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
         Salvar(tela);
 
         tela.WaitForAssertion(() => Endereco.Should().EndWith($"/atividades/{AtividadeNova}"));
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade salva.");
+        Services.GetRequiredService<Recados>().Retirar().Should().BeEquivalentTo(new { Texto = "Atividade salva.", AbrirResponsaveis = true });
         Despachante.Recebidas.OfType<SalvarAtividade>().Should().BeEmpty();
         var enviada = Enviadas.Should().ContainSingle().Subject;
         enviada.SolicitacaoId.Should().Be(SolicitacaoId);
@@ -404,7 +404,7 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
             .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(new(
                 AtividadeComProcesso, "Emitir a certidão", Descricao, null, StatusAtividade.Criada, false,
                 null, MariaId, "Maria Silva", processoId, processoTitulo, Area, "Cível", TipoAutor.Usuario, "Diana Diretora", null, null,
-                [], [], new AcoesDaAtividade(true, true, true, false, false, false, true), 7, 2, SolicitacaoId)))
+                [], [], new AcoesDaAtividade(true, true, true, false, false, false, true, false, false, false, false), 7, 2, SolicitacaoId)))
             .Responde<ObterProcesso, Resultado<ProcessoDetalhe>>(Resultado<ProcessoDetalhe>.Ok(processo));
         return Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)AtividadeComProcesso));
     }
@@ -448,7 +448,7 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
             .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(new(
                 atividadeId, "Emitir a certidão", Descricao, null, StatusAtividade.Criada, false,
                 null, MariaId, "Maria Silva", null, null, Area, "Cível", TipoAutor.Usuario, "Diana Diretora", null, null, [], [],
-                new AcoesDaAtividade(true, true, true, false, false, false, true), 7, 2, SolicitacaoId)))
+                new AcoesDaAtividade(true, true, true, false, false, false, true, false, false, false, false), 7, 2, SolicitacaoId)))
             .Responde<SalvarAtividade, Resultado<Guid>>(Resultado<Guid>.Ok(atividadeId));
         var tela = Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)atividadeId));
 
@@ -528,11 +528,11 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
     [Fact]
     public void Ficha_da_atividade_da_solicitacao_mostra_ver_solicitacao_depois_do_cadastro_e_antes_de_excluir()
     {
-        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(SolicitacaoId, new(true, true, false, false, false, false, true)));
+        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(SolicitacaoId, new(true, true, false, false, false, false, true, false, false, false, false)));
 
-        // Na faixa: botão fantasma para a ficha da solicitação, depois de Responsáveis e antes de Excluir.
+        // Na faixa: botão fantasma para a ficha da solicitação, depois de Editar e antes de Excluir.
         var faixa = ficha.FindAll(NaFaixa);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Excluir");
+        Textos(faixa).Should().Equal("Editar", "Ver solicitação", "Excluir");
         var verNaFaixa = faixa.Single(e => e.TextContent == "Ver solicitação");
         verNaFaixa.TagName.Should().Be("A");
         verNaFaixa.GetAttribute("href").Should().Be($"/solicitacoes/{SolicitacaoId}");
@@ -540,7 +540,7 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
 
         // No "Mais ações" do mobile: o mesmo destino, antes de Excluir.
         var menu = ficha.FindAll(NoMaisAcoes);
-        Textos(menu).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Excluir");
+        Textos(menu).Should().Equal("Editar", "Ver solicitação", "Excluir");
         var verNoMenu = menu.Single(e => e.TextContent == "Ver solicitação");
         verNoMenu.GetAttribute("href").Should().Be($"/solicitacoes/{SolicitacaoId}");
         verNoMenu.ClassList.Should().BeEquivalentTo("aj-menu-acoes__item");
@@ -550,7 +550,7 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
     public void Ver_solicitacao_basta_para_a_faixa_e_o_mais_acoes_aparecerem()
     {
         // Sem nenhuma outra ação de cadastro: a solicitação de origem sozinha mantém a faixa e o menu.
-        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(SolicitacaoId, new(false, false, false, false, false, false, false)));
+        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(SolicitacaoId, new(false, false, false, false, false, false, false, false, false, false, false)));
 
         Textos(ficha.FindAll(NaFaixa)).Should().Equal("Ver solicitação");
         ficha.FindAll(".aj-barra-superior button[aria-label='Mais ações']").Should().ContainSingle();
@@ -561,20 +561,20 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
     [Fact]
     public void Ver_solicitacao_fica_depois_do_divisor_das_acoes_primarias()
     {
-        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(SolicitacaoId, new(false, false, true, false, true, false, false)));
+        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(SolicitacaoId, new(false, false, true, false, true, false, false, false, false, false, false)));
 
-        Textos(ficha.FindAll(NaFaixa)).Should().Equal("Aprovar", "Devolver", "Trocar revisor", "Ver solicitação");
+        Textos(ficha.FindAll(NaFaixa)).Should().Equal("Aprovar", "Devolver", "Ver solicitação");
         ficha.FindAll(".aj-painel__divisor").Should().ContainSingle();
-        Textos(ficha.FindAll(NoMaisAcoes)).Should().Equal("Trocar revisor", "Ver solicitação");
+        Textos(ficha.FindAll(NoMaisAcoes)).Should().Equal("Ver solicitação");
     }
 
     [Fact]
     public void Atividade_sem_solicitacao_nao_mostra_ver_solicitacao()
     {
-        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(null, new(true, true, false, false, false, false, true)));
+        var ficha = FichaDaAtividade(AtorDaDiretoria, DetalheDaAtividade(null, new(true, true, false, false, false, false, true, false, false, false, false)));
 
-        Textos(ficha.FindAll(NaFaixa)).Should().Equal("Editar", "Responsáveis", "Excluir");
-        Textos(ficha.FindAll(NoMaisAcoes)).Should().Equal("Editar", "Responsáveis", "Excluir");
+        Textos(ficha.FindAll(NaFaixa)).Should().Equal("Editar", "Excluir");
+        Textos(ficha.FindAll(NoMaisAcoes)).Should().Equal("Editar", "Excluir");
         ficha.Markup.Should().NotContain("Ver solicitação").And.NotContain("/solicitacoes/");
     }
 
@@ -582,7 +582,7 @@ public class AtividadeDaSolicitacaoInterativaTests : TelaInterativa
     public void Producao_nao_ve_ver_solicitacao()
     {
         // O servidor só devolve o SolicitacaoId à Diretoria: a Produção chega sem ele e a ficha não inventa o botão.
-        var ficha = FichaDaAtividade(AtorDaProducao, DetalheDaAtividade(null, new(false, false, false, true, false, false, false)));
+        var ficha = FichaDaAtividade(AtorDaProducao, DetalheDaAtividade(null, new(false, false, false, true, false, false, false, false, false, false, false)));
 
         Textos(ficha.FindAll(NaFaixa)).Should().Equal("Concluir minha parte");
         ficha.FindAll(".aj-barra-superior button[aria-label='Mais ações']").Should().BeEmpty();

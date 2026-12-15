@@ -1,0 +1,25 @@
+@inject NavigationManager Navegacao
+@inject CalendarioDeAtividadesGuardado Guardado
+
+@* "Lista | Calendário": as duas maneiras de ver as atividades. Vai no Complemento do cabeçalho (desktop e tablet) e na
+   linha do mobile, nas duas páginas. O botão da página atual não navega; "Calendário" leva ao último período guardado
+   (ou ao mês de hoje), e o filtro guardado continua, porque a lista fica na seção Atividades. *@
+<div class="aj-segmentado aj-segmentado--recuado" role="group" aria-label="Como ver as atividades">
+    <button type="button" class="aj-segmentado__opcao" aria-pressed="@(NoCalendario ? "false" : "true")" @onclick="IrParaLista">Lista</button>
+    <button type="button" class="aj-segmentado__opcao" aria-pressed="@(NoCalendario ? "true" : "false")" @onclick="IrParaCalendario">Calendário</button>
+</div>
+
+@code {
+    /// <summary>A página atual é o calendário (senão, a lista).</summary>
+    [Parameter] public bool NoCalendario { get; set; }
+
+    private void IrParaLista()
+    {
+        if (NoCalendario) Navegacao.NavigateTo("/atividades");
+    }
+
+    private void IrParaCalendario()
+    {
+        if (!NoCalendario) Navegacao.NavigateTo(Guardado.Endereco);
+    }
+}

@@ -8,12 +8,20 @@ public static class ProcessosOpcoes
     public const int TamanhoDaPagina = 20;
 }
 
-public sealed record FiltroDeProcessos(string? Busca = null, Guid? ClienteId = null, StatusProcesso? Status = null);
+/// <param name="SemConsultaDesdeUtc">
+/// Quando informado, só os processos sem nenhuma consulta a partir deste instante, dos nunca consultados para os
+/// consultados há mais tempo. Quem chama decide a situação (o filtro da tela usa só ativos).
+/// </param>
+public sealed record FiltroDeProcessos(
+    string? Busca = null, Guid? ClienteId = null, StatusProcesso? Status = null, DateTime? SemConsultaDesdeUtc = null);
 
 public interface IProcessoRepositorio
 {
     /// <summary>O processo com os seus vínculos de cliente.</summary>
     Task<Processo?> ObterPorIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Se o processo existe (e não foi excluído), sem carregar o agregado.</summary>
+    Task<bool> ExisteAsync(Guid id, CancellationToken ct);
 
     Task<bool> ExisteNumeroCnjAsync(NumeroCnj numero, Guid? excetoId, CancellationToken ct);
 
@@ -51,12 +59,18 @@ public sealed record DadosDoProcessoEntrada(
 
 public sealed record ClienteDoProcessoEntrada(Guid ClienteId, PoloProcessual Polo);
 
-/// <summary><paramref name="NumeroCnj"/> vem formatado; <paramref name="Clientes"/> são os nomes, em ordem alfabética.</summary>
+/// <summary>
+/// <paramref name="NumeroCnj"/> vem formatado; <paramref name="Clientes"/> são os nomes, em ordem alfabética;
+/// <paramref name="UltimaConsultaEm"/> (UTC) é a data e hora da consulta processual mais recente, nula se nunca houve.
+/// </summary>
 public sealed record ProcessoResumo(
     Guid Id, string? NumeroCnj, string Titulo, string AreaNome, StatusProcesso Status,
-    IReadOnlyList<string> Clientes, string? ParteContraria);
+    IReadOnlyList<string> Clientes, string? ParteContraria, DateTime? UltimaConsultaEm = null);
 
-/// <summary><paramref name="TodasAsSituacoes"/>: quantos processos a busca e o cliente encontram, em qualquer situação.</summary>
+/// <summary>
+/// <paramref name="TodasAsSituacoes"/>: quantos processos a busca, o cliente e o filtro dos sem consulta recente
+/// encontram, em qualquer situação.
+/// </summary>
 public sealed record PaginaDeProcessos(
     IReadOnlyList<ProcessoResumo> Itens, int Total, int Numero, int Tamanho, int TodasAsSituacoes)
     : Pagina<ProcessoResumo>(Itens, Total, Numero, Tamanho);

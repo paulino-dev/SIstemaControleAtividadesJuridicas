@@ -216,6 +216,8 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
     {
         var id = await CriarAsync("Petição inicial", _maria, descricao: "DESCRICAO-QUE-SO-A-EQUIPE-LE-7Q3");
         await DirecionarAsync(id, "DIRECIONAMENTO-INTERNO-9K2");
+        // Feita: uma situação só da equipe. ("EmAndamento" é também o nome do total do portal e não serve aqui.)
+        (await ExecutarAsync(_pedro, new ConcluirMinhaParte(id))).Sucesso.Should().BeTrue();
 
         var andamento = await AndamentoAsync(_carla);
         var json = JsonSerializer.Serialize(andamento, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -225,7 +227,7 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
         json.Should().NotContain("DIRECIONAMENTO-INTERNO-9K2");
         json.Should().NotContain("Pedro");
         json.Should().NotContain(id.ToString());
-        json.Should().NotContain("Direcionada", "o status interno não sai: só a situação simplificada");
+        json.Should().NotContain("Feita", "o status interno não sai: só a situação simplificada");
     }
 
     [Fact]
@@ -250,6 +252,82 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
             andamento.EmAndamento.Should().Be(2);
             andamento.Concluidas.Should().Be(1);
         }
+    }
+
+    private async Task SuspenderAsync(Guid id)
+    {
+        await DirecionarAsync(id);
+        (await ExecutarAsync(_admin, new SuspenderAtividade(id, "Aguardando o cliente"))).Sucesso.Should().BeTrue();
+    }
+
+    private async Task CancelarAsync(Guid id, bool direcionar = true)
+    {
+        if (direcionar) await DirecionarAsync(id);
+        (await ExecutarAsync(_admin, new CancelarAtividade(id, "O cliente desistiu"))).Sucesso.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Andamento_com_cancelada()
+    {
+        await SuspenderAsync(await CriarAsync("Suspensa da Maria", _maria));
+        await CancelarAsync(await CriarAsync("Cancelada da Maria", _maria));
+        await ConcluirAsync(await CriarAsync("Concluída da Maria", _maria));
+
+        var andamento = await AndamentoAsync(_carla);
+        var emAndamento = await AndamentoAsync(_carla, new ListarMeuAndamento(SituacaoDoAndamento.EmAndamento));
+
+        andamento.Atividades.Itens.Select(a => (a.Titulo, a.Situacao, a.ConcluidaEm.HasValue)).Should().Equal(
+            ("Suspensa da Maria", SituacaoDoAndamento.EmAndamento, false),
+            ("Concluída da Maria", SituacaoDoAndamento.Concluida, true),
+            ("Cancelada da Maria", SituacaoDoAndamento.Cancelada, false));
+        Titulos(emAndamento).Should().Equal("Suspensa da Maria");
+        andamento.Should().Match<AndamentoDoCliente>(a => a.EmAndamento == 1 && a.Concluidas == 1 && a.Canceladas == 1);
+        andamento.Atividades.Total.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Andamento_volta_a_em_andamento_quando_a_Diretoria_reativa()
+    {
+        var id = await CriarAsync("Cancelada da Maria", _maria);
+        await CancelarAsync(id);
+        var cancelada = (await ExecutarAsync(_admin, new ObterAtividade(id))).Valor!;
+
+        var reativada = await ExecutarAsync(_admin, new ReativarAtividade(id, cancelada.DataEntrega, "O cliente voltou", cancelada.Versao));
+
+        reativada.Sucesso.Should().BeTrue(reativada.Mensagem);
+        var andamento = await AndamentoAsync(_carla);
+        andamento.Atividades.Itens.Should().ContainSingle().Which.Situacao.Should().Be(SituacaoDoAndamento.EmAndamento);
+        andamento.Should().Match<AndamentoDoCliente>(a => a.EmAndamento == 1 && a.Concluidas == 0 && a.Canceladas == 0);
+    }
+
+    [Fact]
+    public async Task Andamento_ordena_canceladas_por_ultimo()
+    {
+        // Criadas nesta ordem: K e L canceladas, A em andamento, X concluída; as canceladas vão para o fim, da criação
+        // mais recente para a mais antiga.
+        var k = await CriarAsync("K cancelada antes", _maria);
+        var l = await CriarAsync("L cancelada depois", _maria);
+        await CriarAsync("A em andamento", _maria);
+        await ConcluirAsync(await CriarAsync("X concluída", _maria));
+        await CancelarAsync(l, direcionar: false);
+        await CancelarAsync(k, direcionar: false);
+
+        Titulos(await AndamentoAsync(_carla)).Should().Equal(
+            "A em andamento", "X concluída", "L cancelada depois", "K cancelada antes");
+    }
+
+    [Fact]
+    public async Task Filtro_cancelada()
+    {
+        await CriarAsync("Criada da Maria", _maria);
+        await ConcluirAsync(await CriarAsync("Concluída da Maria", _maria));
+        await CancelarAsync(await CriarAsync("Cancelada da Maria", _maria));
+
+        var canceladas = await AndamentoAsync(_carla, new ListarMeuAndamento(SituacaoDoAndamento.Cancelada));
+
+        Titulos(canceladas).Should().Equal("Cancelada da Maria");
+        canceladas.Atividades.Total.Should().Be(1);
+        canceladas.Should().Match<AndamentoDoCliente>(a => a.EmAndamento == 1 && a.Concluidas == 1 && a.Canceladas == 1);
     }
 
     [Fact]

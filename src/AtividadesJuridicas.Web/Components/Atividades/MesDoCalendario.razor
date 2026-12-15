@@ -1,0 +1,117 @@
+@* O Mês do calendário de atividades, irmão do MesDaAgenda. Desktop e tablet: a grade das semanas inteiras que cobrem
+   o mês; dia de outro mês apagado e sem atividades; hoje com o número no círculo; até três atividades por dia, na
+   ordem do servidor, e o "+N" com as outras, que leva à Semana daquela data. Mobile: no topo, a grade compacta, com um
+   ponto por atividade na cor da situação; embaixo, a lista do dia escolhido. Carregando: o desktop e o tablet dizem
+   "Carregando…"; no mobile a grade compacta fica, sem os pontos. *@
+<div class="aj-desktop-tablet">
+    @if (Carregando)
+    {
+        <p class="aj-subtitulo" role="status">Carregando…</p>
+    }
+    else
+    {
+        <div class="aj-mes">
+            <div class="aj-mes__cabeca" aria-hidden="true"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+            <div class="aj-mes__rolagem">
+                <div class="aj-mes__grade">
+                    @foreach (var dia in Periodo.SemanasDoMes)
+                    {
+                        if (!Periodo.NoMes(dia))
+                        {
+                            <div class="aj-mes__celula aj-mes__celula--fora" @key='("fora", dia)'><span class="aj-mes__numero">@RotulosDeAgenda.NumeroDoDia(dia)</span></div>
+                        }
+                        else
+                        {
+                            var doDia = DoDia(dia);
+                            <div class="aj-mes__celula" @key='("dia", dia)'>
+                                @if (dia == Hoje)
+                                {
+                                    <span class="aj-mes__numero aj-mes__numero--hoje">@RotulosDeAgenda.NumeroDoDia(dia)</span>
+                                    <span class="aj-so-leitor">hoje</span>
+                                }
+                                else
+                                {
+                                    <span class="aj-mes__numero">@RotulosDeAgenda.NumeroDoDia(dia)</span>
+                                }
+                                @foreach (var atividade in doDia.Take(MaximoPorDia))
+                                {
+                                    <CartaoDeAtividadeNoCalendario @key="atividade.Id" Atividade="atividade" Forma="FormaDoCartaoDeAtividade.Mes" Href="@Periodo.Ficha(atividade.Id)" />
+                                }
+                                @if (doDia.Count > MaximoPorDia)
+                                {
+                                    <button type="button" class="aj-mes__mais" aria-label="@RotulosDoCalendario.RotuloDoMais(dia, doDia.Count - MaximoPorDia)" @onclick="() => AoAbrirSemana.InvokeAsync(dia)">@($"+{doDia.Count - MaximoPorDia}")</button>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+<div class="aj-so-mobile">
+    <div class="aj-faixa-dias aj-faixa-dias--mes">
+        <div class="aj-faixa-dias__cabeca" aria-hidden="true"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+        @foreach (var dia in Periodo.SemanasDoMes)
+        {
+            <button type="button" class="@ClasseDoDia(dia)" aria-pressed="@(dia == Periodo.Data ? "true" : "false")" aria-label="@RotulosDeAgenda.RotuloCurto(dia, EHoje(dia))" @key="dia" @onclick="() => AoEscolherDia.InvokeAsync(dia)">
+                <span class="aj-faixa-dias__numero">@RotulosDeAgenda.NumeroDoDia(dia)</span>
+                <PontosDaAtividade Atividades="@(Carregando || !Periodo.NoMes(dia) ? [] : DoDia(dia))" />
+            </button>
+        }
+    </div>
+    @if (Carregando)
+    {
+        <p class="aj-subtitulo" role="status">Carregando…</p>
+    }
+    else
+    {
+        var doDiaEscolhido = DoDia(Periodo.Data);
+        <div class="aj-dia-escolhido"><h2>@RotulosDeAgenda.TituloDoDiaNoMobile(Periodo.Data, Periodo.Data == Hoje)</h2><span class="aj-dia-escolhido__total">@RotulosDoCalendario.TotalDeAtividades(doDiaEscolhido.Count)</span></div>
+        @if (doDiaEscolhido.Count == 0)
+        {
+            <EstadoDaLista Vazio="true" TextoDeVazio="@RotulosDoCalendario.NenhumaNoDia" Icone="atividades" />
+        }
+        else
+        {
+            foreach (var atividade in doDiaEscolhido)
+            {
+                <CartaoDeAtividadeNoCalendario @key="atividade.Id" Atividade="atividade" Forma="FormaDoCartaoDeAtividade.Folgado" Href="@Periodo.Ficha(atividade.Id)" />
+            }
+        }
+    }
+</div>
+
+@code {
+    private const int MaximoPorDia = 3;
+
+    [Parameter, EditorRequired] public PeriodoDoCalendario Periodo { get; set; } = default!;
+
+    /// <summary>As atividades da consulta da página (as semanas inteiras do mês), na ordem do servidor.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AtividadeNoCalendario> Atividades { get; set; } = [];
+
+    [Parameter, EditorRequired] public DateOnly Hoje { get; set; }
+
+    /// <summary>A consulta do período está em curso: as <see cref="Atividades"/> ainda são as do período anterior.</summary>
+    [Parameter] public bool Carregando { get; set; }
+
+    /// <summary>O "+N" de um dia: a página leva à Semana daquela data e foca o título do dia.</summary>
+    [Parameter] public EventCallback<DateOnly> AoAbrirSemana { get; set; }
+
+    /// <summary>O dia tocado na grade compacta do mobile: a página leva a data ao endereço e fica no Mês.</summary>
+    [Parameter] public EventCallback<DateOnly> AoEscolherDia { get; set; }
+
+    private ILookup<DateOnly, AtividadeNoCalendario> _porDia = Enumerable.Empty<AtividadeNoCalendario>().ToLookup(a => a.DataEntrega);
+
+    protected override void OnParametersSet() => _porDia = Atividades.ToLookup(atividade => atividade.DataEntrega);
+
+    private IReadOnlyList<AtividadeNoCalendario> DoDia(DateOnly dia) => [.. _porDia[dia]];
+
+    // Como na grade do desktop, o dia de fora não leva a marca de hoje.
+    private bool EHoje(DateOnly dia) => dia == Hoje && Periodo.NoMes(dia);
+
+    private string ClasseDoDia(DateOnly dia) =>
+        !Periodo.NoMes(dia) ? "aj-faixa-dias__dia aj-faixa-dias__dia--fora"
+        : EHoje(dia) ? "aj-faixa-dias__dia aj-faixa-dias__dia--hoje"
+        : "aj-faixa-dias__dia";
+}

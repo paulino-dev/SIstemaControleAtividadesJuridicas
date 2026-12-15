@@ -36,9 +36,17 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         corpo.Should().Contain("<h1 class=\"aj-titulo\">Início</h1>")
             .And.Contain("<p class=\"aj-subtitulo\">Olá, Diana Diretora. Seu perfil é de Diretoria.</p>")
             .And.Contain("Minhas atividades").And.Contain("Prazos, situações e o que espera por você.")
-            .And.Contain("Agenda da semana").And.Contain("Audiências, reuniões e prazos dos próximos dias.");
-        Regex.Matches(corpo, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value)
-            .Should().Equal("/atividades", "/agenda");
+            .And.NotContain("Agenda da semana").And.NotContain("Audiências, reuniões e prazos dos próximos dias.")
+            .And.Contain("<h2>Audiências e reuniões da semana</h2>")
+            .And.Contain("Abrir agenda");
+        // O cartão "Minhas atividades" e o bloco da semana, nessa ordem: o "Abrir agenda" e as duas linhas levam a
+        // semana contada (a data depende do dia; a próxima audiência, se houver, vem depois).
+        var enderecos = Regex.Matches(corpo, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
+        enderecos[0].Should().Be("/atividades");
+        enderecos[1].Should().MatchRegex("^/agenda\\?visao=semana&data=\\d{4}-\\d{2}-\\d{2}$");
+        enderecos[2].Should().Be($"{enderecos[1]}&tipo=audiencia");
+        enderecos[3].Should().Be($"{enderecos[1]}&tipo=reuniao");
+        enderecos.Should().NotContain("/agenda");
 
         // No mobile o título vai para a barra superior da tela, que vem antes da padrão.
         var barra = BarraDaTela(html);
@@ -73,6 +81,37 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         new(Guid.NewGuid(), "Carla Cliente", TipoPerfil.Cliente, Guid.NewGuid(), Guid.NewGuid());
 
     [Fact]
+    public async Task Excecao_no_bloco_durante_o_desenho_no_servidor_mostra_o_aviso_e_mantem_a_tela()
+    {
+        // O primeiro desenho da tela inicial é no servidor (pré-renderização): o ErrorBoundary vale ali também.
+        var despachante = new DespachanteCombinado()
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(
+                new UsuarioAutenticado(Guid.NewGuid(), "Pedro Produção", TipoPerfil.Producao, Guid.NewGuid()))
+            .Responde<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana, Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>>(
+                _ => throw new InvalidOperationException("banco fora do ar"));
+
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
+
+        html.Should().Contain("Não foi possível carregar as audiências e reuniões da semana.")
+            .And.Contain("Tentar de novo").And.Contain("Minhas atividades").And.Contain("Olá, Pedro Produção.")
+            .And.NotContain("banco fora do ar");
+    }
+
+    [Fact]
+    public async Task Inicio_do_cliente_nao_tem_o_bloco_da_semana()
+    {
+        var despachante = new DespachanteCombinado()
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(Cliente)
+            .Responde<ListarMeuAndamento, Resultado<AndamentoDoCliente>>(Resultado<AndamentoDoCliente>.Ok(
+                new AndamentoDoCliente(new Pagina<AtividadeDoAndamento>([], 0, 1, 20), 0, 0, 0)));
+
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
+
+        html.Should().Contain("Olá, Carla Cliente.").And.NotContain("Audiências e reuniões da semana").And.NotContain("Abrir agenda");
+        despachante.Recebidas.OfType<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana>().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Inicio_do_cliente_com_falha_nos_totais_mostra_o_erro_e_mantem_os_atalhos()
     {
         var despachante = new DespachanteCombinado()
@@ -99,5 +138,21 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
 
         html.Should().Contain("Seu acesso foi encerrado. Entre novamente.")
             .And.NotContain("aj-cartao--atalho").And.NotContain("aj-totais").And.NotContain("Acesso negado.");
+    }
+
+    [Fact]
+    public async Task Inicio_do_cliente_nao_conta_a_cancelada()
+    {
+        var despachante = new DespachanteCombinado()
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(Cliente)
+            .Responde<ListarMeuAndamento, Resultado<AndamentoDoCliente>>(Resultado<AndamentoDoCliente>.Ok(
+                new AndamentoDoCliente(new Pagina<AtividadeDoAndamento>([], 4, 1, 20), 2, 1, 1)));
+
+        var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
+
+        html.Should().MatchRegex(@"<span class=""aj-ajuda"">Em andamento</span>\s*<b>2</b>")
+            .And.MatchRegex(@"<span class=""aj-ajuda"">Concluídas</span>\s*<b>1</b>")
+            .And.NotContain("Cancelad");
+        Regex.Matches(html, "class=\"aj-painel aj-total\"").Should().HaveCount(2);
     }
 }

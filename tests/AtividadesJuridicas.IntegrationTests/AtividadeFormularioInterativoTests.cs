@@ -32,7 +32,7 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
     private static AtividadeDetalhe Minuta(uint versao) => new(
         AtividadeId, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), StatusAtividade.Criada, false,
         null, null, null, null, null, Area, "Trabalhista", TipoAutor.Usuario, "Diana Diretora", null, null, [], [],
-        new AcoesDaAtividade(true, true, true, false, false, false, true), versao, 2);
+        new AcoesDaAtividade(true, true, true, false, false, false, true, false, false, false, false), versao, 2);
 
     // A Diretoria e as respostas de que o formulário precisa: as áreas, a busca e a leitura do processo e o salvar.
     private DespachanteCombinado Respostas() => Despachante
@@ -145,7 +145,7 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
         enviada.ClienteId.Should().BeNull();
         enviada.ProcessoId.Should().BeNull();
         enviada.VersaoEsperada.Should().BeNull();
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade salva.");
+        Services.GetRequiredService<Recados>().Retirar().Should().BeEquivalentTo(new { Texto = "Atividade salva.", AbrirResponsaveis = true });
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
         enviada.Complexidade.Should().Be(2);
         enviada.AreaAtuacaoId.Should().Be(Area);
         enviada.VersaoEsperada.Should().Be(7u);
-        Services.GetRequiredService<Recados>().Retirar()!.Texto.Should().Be("Atividade salva.");
+        Services.GetRequiredService<Recados>().Retirar().Should().BeEquivalentTo(new { Texto = "Atividade salva.", AbrirResponsaveis = false });
     }
 
     [Fact]
@@ -234,16 +234,64 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
     public void Edicao_aberta_de_produtores_salva_e_volta_para_a_ficha_com_a_origem()
     {
         var produtor = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000d1");
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{AtividadeId}/editar?de=produtores&produtor={produtor}");
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{AtividadeId}/editar?de=produtores&produtor={produtor}&mes=2026-10");
         Respostas().Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(Minuta(7)));
         var tela = Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)AtividadeId));
-        var ficha = $"/atividades/{AtividadeId}?de=produtores&produtor={produtor}";
+        var ficha = $"/atividades/{AtividadeId}?de=produtores&produtor={produtor}&mes=2026-10";
         tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
         tela.Find("a.aj-voltar").GetAttribute("href").Should().Be(ficha);
 
         tela.Find("form#formulario-da-atividade").Submit();
 
         tela.WaitForAssertion(() => Endereco.Should().EndWith(ficha));
+    }
+
+    // ---- Origem "calendario" (#6) ----
+
+    private const string DoCalendario = "?de=calendario&visao=mes&data=2026-12-10";
+
+    [Fact]
+    public void Formulario_de_edicao_repassa_a_origem()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{AtividadeId}/editar{DoCalendario}");
+        Respostas().Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(Minuta(7)));
+        var tela = Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)AtividadeId));
+        var ficha = $"/atividades/{AtividadeId}{DoCalendario}";
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == ficha);
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be(ficha);
+
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        tela.WaitForAssertion(() => Endereco.Should().EndWith(ficha));
+    }
+
+    [Fact]
+    public void Nova_do_calendario()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/nova{DoCalendario}");
+        var tela = Nova();
+        const string Calendario = "/atividades/calendario?visao=mes&data=2026-12-10";
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().HaveCount(3).And.OnlyContain(a => a.GetAttribute("href") == Calendario);
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be(Calendario);
+        tela.Find("a.aj-voltar").TextContent.Should().Contain("Calendário");
+        Digitar(tela, "Título", "Levantamento de certidões");
+        Digitar(tela, "Descrição", "Pedir as certidões do imóvel.");
+        Complexidade(tela, "3");
+
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        // Salvar abre a ficha nova, com a origem: o voltar dela leva ao calendário.
+        tela.WaitForAssertion(() => Endereco.Should().EndWith($"/atividades/{AtividadeId}{DoCalendario}"));
+    }
+
+    [Fact]
+    public void Nova_sem_origem_volta_a_lista()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/atividades/nova?visao=mes&data=2026-12-10");
+        var tela = Nova();
+
+        tela.FindAll("a.aj-botao").Where(a => a.TextContent == "Cancelar").Should().OnlyContain(a => a.GetAttribute("href") == "/atividades");
+        tela.Find("a.aj-voltar").GetAttribute("href").Should().Be("/atividades");
     }
 
     [Fact]

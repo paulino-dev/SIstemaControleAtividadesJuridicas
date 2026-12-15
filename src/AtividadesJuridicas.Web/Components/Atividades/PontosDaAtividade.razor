@@ -1,0 +1,15 @@
+@* Os pontos de um dia na grade compacta do mobile: um por atividade, na cor da situação (vermelho na atrasada), no
+   máximo seis. A fileira existe mesmo vazia, para os dias terem a mesma altura. *@
+<span class="aj-pontos-evento" aria-hidden="true">
+    @foreach (var atividade in Atividades.Take(MaximoDePontos))
+    {
+        <span class="@($"aj-ponto-evento aj-ponto-evento--situacao-{RotulosDoCalendario.SufixoDaSituacao(atividade)}")"></span>
+    }
+</span>
+
+@code {
+    private const int MaximoDePontos = 6;
+
+    /// <summary>As atividades do dia, na ordem do servidor (vazio no dia de fora do mês).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AtividadeNoCalendario> Atividades { get; set; } = [];
+}

@@ -654,4 +654,97 @@ public class AgendaPuraTests
             CultureInfo.CurrentCulture = antes;
         }
     }
+
+    // ---- Tipo no endereço (#13) ----
+
+    [Theory]
+    [InlineData("audiencia", TipoEvento.Audiencia)]
+    [InlineData("reuniao", TipoEvento.Reuniao)]
+    [InlineData("prazo", TipoEvento.Prazo)]
+    [InlineData("outro", TipoEvento.Outro)]
+    public void Tipo_e_lido_e_escrito_no_endereco(string valor, TipoEvento tipo)
+    {
+        var periodo = PeriodoDaAgenda.Ler(null, null, Hoje, valor);
+
+        periodo.Tipo.Should().Be(tipo);
+        periodo.Consulta.Should().Be($"?tipo={valor}");
+        PeriodoDaAgenda.LerTipo(valor).Should().Be(tipo);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("audiência")]
+    [InlineData("1")]
+    public void Tipo_desconhecido_vale_todos_e_nao_vai_ao_endereco(string? valor)
+    {
+        var periodo = PeriodoDaAgenda.Ler(null, null, Hoje, valor);
+
+        periodo.Tipo.Should().BeNull();
+        periodo.Consulta.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Tipo_com_maiuscula_vale_todos()
+    {
+        PeriodoDaAgenda.Ler("semana", null, Hoje, "Audiencia").Consulta.Should().Be("?visao=semana");
+    }
+
+    [Fact]
+    public void Navegacoes_mantem_o_tipo()
+    {
+        var periodo = PeriodoDaAgenda.Ler("semana", "2026-12-14", Hoje, "reuniao");
+
+        periodo.Consulta.Should().Be("?visao=semana&data=2026-12-14&tipo=reuniao");
+        periodo.ComVisao(VisaoDaAgenda.Dia).Endereco.Should().Be("/agenda?visao=dia&data=2026-12-14&tipo=reuniao");
+        periodo.ComData(D("2026-12-16")).Endereco.Should().EndWith("&tipo=reuniao");
+        periodo.Anterior(VisaoDaAgenda.Semana).Endereco.Should().Be("/agenda?visao=semana&data=2026-12-07&tipo=reuniao");
+        periodo.Proximo(VisaoDaAgenda.Mes).Endereco.Should().EndWith("&tipo=reuniao");
+        periodo.ParaHoje(Hoje).Endereco.Should().Be("/agenda?visao=semana&data=2026-10-08&tipo=reuniao");
+        periodo.ComTipo(TipoEvento.Prazo).Consulta.Should().Be("?visao=semana&data=2026-12-14&tipo=prazo");
+        periodo.ComTipo(null).Consulta.Should().Be("?visao=semana&data=2026-12-14");
+    }
+
+    [Fact]
+    public void Consulta_de_origem_aceita_o_tipo()
+    {
+        PeriodoDaAgenda.ConsultaDeOrigem("dia", "2026-12-16", "audiencia").Should().Be("?visao=dia&data=2026-12-16&tipo=audiencia");
+        PeriodoDaAgenda.ConsultaDeOrigem(null, null, "xyz").Should().BeEmpty();
+        PeriodoDaAgenda.ConsultaDeOrigem("dia", "2026-12-16").Should().Be("?visao=dia&data=2026-12-16");
+    }
+
+    [Fact]
+    public void Segunda_da_web_e_da_application_coincidem()
+    {
+        for (var dia = D("2026-12-14"); dia < D("2026-12-28"); dia = dia.AddDays(1))
+            RotulosDeAgenda.SegundaDe(dia).Should().Be(AgendaOpcoes.SegundaDe(dia), $"o dia é {dia}");
+        AgendaOpcoes.SegundaDe(D("2026-12-20")).Should().Be(D("2026-12-14"));
+        AgendaOpcoes.SegundaDe(D("2026-12-21")).Should().Be(D("2026-12-21"));
+    }
+
+    [Fact]
+    public void So_do_tipo_no_plural()
+    {
+        RotulosDeAgenda.SoDoTipo(TipoEvento.Audiencia).Should().Be("só audiências");
+        RotulosDeAgenda.SoDoTipo(TipoEvento.Reuniao).Should().Be("só reuniões");
+        RotulosDeAgenda.SoDoTipo(TipoEvento.Prazo).Should().Be("só prazos");
+        RotulosDeAgenda.SoDoTipo(TipoEvento.Outro).Should().Be("só outros eventos");
+    }
+
+    [Fact]
+    public void Data_e_hora_da_proxima_audiencia()
+    {
+        RotulosDeAgenda.DataEHora(_fuso, new DateTime(2026, 12, 16, 13, 30, 0, DateTimeKind.Utc))
+            .Should().Be("quarta-feira, 16/12/2026 às 10:30");
+    }
+
+    [Fact]
+    public void Apoio_da_semana()
+    {
+        RotulosDeAgenda.ApoioDaSemana(D("2026-12-14"), D("2026-12-16"), false).Should().Be("De agora até domingo, 20/12/2026");
+        RotulosDeAgenda.ApoioDaSemana(D("2026-12-14"), D("2026-12-16"), true)
+            .Should().Be("Todo o escritório · de agora até domingo, 20/12/2026");
+        RotulosDeAgenda.ApoioDaSemana(D("2026-12-14"), D("2026-12-20"), false).Should().Be("Hoje, até o fim do dia");
+        RotulosDeAgenda.ApoioDaSemana(D("2026-12-14"), D("2026-12-20"), true).Should().Be("Todo o escritório · hoje, até o fim do dia");
+    }
 }

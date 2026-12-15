@@ -66,8 +66,17 @@
     /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c>), repassado pela página da rota.</summary>
     [Parameter] public string? De { get; set; }
 
-    /// <summary>O produtor do painel de onde se veio (<c>?produtor=</c>), repassado pela página da rota.</summary>
+    /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>), repassado pela página da rota.</summary>
     [Parameter] public string? Produtor { get; set; }
+
+    /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=</c>), repassado pela página da rota.</summary>
+    [Parameter] public string? Mes { get; set; }
+
+    /// <summary>A visão do calendário de onde se veio (<c>?visao=</c>), repassada pela página da rota.</summary>
+    [Parameter] public string? Visao { get; set; }
+
+    /// <summary>A data do calendário de onde se veio (<c>?data=</c>), repassada pela página da rota.</summary>
+    [Parameter] public string? Data { get; set; }
 
     private EstadoDeCarga _estado = EstadoDeCarga.Carregando;
     private string? _erroDaConsulta;
@@ -102,7 +111,7 @@
     private string? Subtitulo => Permitida ? _detalhe!.Titulo : null;
 
     // Sem a atividade para voltar a ela, o voltar vai para a lista.
-    private string Voltar => _estado == EstadoDeCarga.NaoEncontrado ? "/atividades" : OrigemDaAtividade.Ficha(Id, De, Produtor);
+    private string Voltar => _estado == EstadoDeCarga.NaoEncontrado ? "/atividades" : OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data);
     private string Origem => _estado == EstadoDeCarga.NaoEncontrado ? "Atividades" : _detalhe?.Titulo ?? "Atividade";
     private string? RotuloDoVoltarNoMobile => _estado == EstadoDeCarga.NaoEncontrado ? null : "Voltar para a atividade";
 

@@ -1,0 +1,536 @@
+@page "/atividades/calendario"
+@inject IDespachante Despachante
+@inject FusoDoEscritorio Fuso
+@inject Recados Recados
+@inject NavigationManager Navegacao
+@inject Foco Foco
+@inject CalendarioDeAtividadesGuardado Guardado
+
+<PageTitle>Calendário de atividades</PageTitle>
+
+<CabecalhoDePagina Titulo="Atividades" Subtitulo="@Subtitulo" SubtituloMobile=""
+                   Acao="@(Pronto && _ator!.EhDiretoria ? "Nova atividade" : null)" AcaoHref="@(Pronto ? $"/atividades/nova{Periodo.Origem}" : null)">
+    <AcaoDoMobile>
+        @if (Pronto)
+        {
+            <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone aj-barra-superior__acao" aria-label="Filtrar calendário" aria-expanded="@Expandido" aria-controls="@IdDoPainel" @onclick="AlternarFiltros"><Icone Nome="filtros" /></button>
+        }
+    </AcaoDoMobile>
+    <Complemento>@if (Pronto) { <ListaOuCalendario NoCalendario="true" /> }</Complemento>
+    <LinhaDoMobile>
+        @if (Pronto)
+        {
+            <ListaOuCalendario NoCalendario="true" />
+            <div class="aj-segmentado aj-segmentado--recuado aj-segmentado--claro" role="group" aria-label="Visualização">@Visoes</div>
+            <div class="aj-barra-superior__periodo">
+                <strong>@PeriodoNoMobile</strong>
+                <div class="aj-barra-superior__setas" role="group" aria-label="Período">
+                    <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="@RotuloDoAnterior" @onclick="() => IrPara(Periodo.Anterior())"><Icone Nome="voltar" /></button>
+                    <button type="button" class="aj-botao aj-botao--fantasma aj-botao--icone" aria-label="@RotuloDoProximo" @onclick="() => IrPara(Periodo.Proximo())"><Icone Nome="avancar" /></button>
+                </div>
+            </div>
+        }
+    </LinhaDoMobile>
+</CabecalhoDePagina>
+
+@if (!_carregado)
+{
+    <p class="aj-subtitulo" role="status">Carregando…</p>
+}
+else if (_ator is null)
+{
+    <Aviso Tipo="TipoDeAviso.Erro">Seu acesso foi encerrado. Entre novamente.</Aviso>
+}
+else
+{
+    @* O período à vista, para o leitor de tela: a troca de período muda o texto, que é anunciado, e o foco fica no
+       controle tocado. A visão é a mesma nas três larguras, e o texto é o do subtítulo. Na troca que veio do "+N", a
+       região fica vazia: o título do dia, que recebe o foco, já diz a data. *@
+    <p class="aj-so-leitor" role="status">@(_calarPeriodo ? null : Subtitulo)</p>
+
+    @* Desktop: a navegação de período e as visões num grupo; os filtros no outro, aplicados ao "Filtrar". As pessoas
+       ficam no painel, que o botão "Pessoas" abre logo abaixo da barra. *@
+    <div class="aj-so-desktop">
+        <div class="aj-barra-filtros aj-barra-filtros--dividida">
+            <div class="aj-barra-filtros__grupo">
+                <div class="aj-segmentado aj-segmentado--periodo" role="group" aria-label="Período">
+                    <button type="button" class="aj-segmentado__seta" aria-label="Período anterior" @onclick="() => IrPara(Periodo.Anterior())"><Icone Nome="voltar" /></button>
+                    <button type="button" class="aj-segmentado__hoje" @onclick="IrParaHoje">Hoje</button>
+                    <button type="button" class="aj-segmentado__seta" aria-label="Próximo período" @onclick="() => IrPara(Periodo.Proximo())"><Icone Nome="avancar" /></button>
+                </div>
+                <div class="aj-segmentado aj-segmentado--periodo" role="group" aria-label="Visualização do calendário">@Visoes</div>
+            </div>
+            <form class="aj-barra-filtros__grupo" role="search" @onsubmit="FiltrarAsync" @onsubmit:preventDefault>
+                @CampoDeArea("aj-campo-filtro aj-campo-filtro--tipo")
+                <label class="aj-opcao aj-opcao--solta" title="@RotulosDoCalendario.DicaDasEncerradas"><input type="checkbox" class="aj-opcao__caixa" @bind="_incluirEncerradas" />@RotulosDoCalendario.MostrarEncerradas<span class="aj-so-leitor"> (@RotulosDoCalendario.DicaDasEncerradas)</span></label>
+                @if (_ator.EhDiretoria)
+                {
+                    <button type="button" class="aj-botao aj-botao--secundario aj-botao--com-icone" aria-expanded="@Expandido" aria-controls="@IdDoPainel" @onclick="AlternarPessoas"><Icone Nome="filtros" />Pessoas</button>
+                }
+                <button type="submit" class="aj-botao aj-botao--secundario aj-botao--com-icone-pequeno"><Icone Nome="filtrar" />Filtrar</button>
+            </form>
+        </div>
+    </div>
+
+    @* Tablet: as setas com o nome da visão, as visões e o botão que abre o painel de filtros. *@
+    <div class="aj-so-tablet">
+        <div class="aj-barra-filtros aj-barra-filtros--plana">
+            <div class="aj-segmentado aj-segmentado--periodo" role="group" aria-label="Período">
+                <button type="button" class="aj-segmentado__seta" aria-label="@RotuloDoAnterior" @onclick="() => IrPara(Periodo.Anterior())"><Icone Nome="voltar" /></button>
+                <button type="button" class="aj-segmentado__hoje" @onclick="IrParaHoje">Hoje</button>
+                <button type="button" class="aj-segmentado__seta" aria-label="@RotuloDoProximo" @onclick="() => IrPara(Periodo.Proximo())"><Icone Nome="avancar" /></button>
+            </div>
+            <div class="aj-segmentado aj-segmentado--periodo" role="group" aria-label="Visualização">@Visoes</div>
+            <button type="button" class="aj-botao aj-botao--secundario aj-botao--com-icone aj-botao--ao-fim" aria-expanded="@Expandido" aria-controls="@IdDoPainel" @onclick="AlternarFiltros"><Icone Nome="filtros" />Filtros</button>
+        </div>
+    </div>
+
+    @* Um painel só, nas três larguras. No desktop ele traz só as pessoas (a área e a caixa já estão na barra); no tablet
+       e no mobile, a área, a caixa e, para a Diretoria, as pessoas. Fechado, fica no HTML, escondido, para o
+       aria-controls dos botões apontar para ele. *@
+    <PainelDeFiltros Id="@IdDoPainel" Aberto="_filtrosAbertos" AoFiltrar="FiltrarDoPainelAsync" AoLimpar="LimparFiltros" AoFechar="FecharFiltros">
+        <div class="aj-tablet-mobile">@CampoDeArea("aj-campo-filtro")</div>
+        <div class="aj-tablet-mobile"><label class="aj-opcao" title="@RotulosDoCalendario.DicaDasEncerradas"><input type="checkbox" class="aj-opcao__caixa" @bind="_incluirEncerradas" />@RotulosDoCalendario.MostrarEncerradas<span class="aj-so-leitor"> (@RotulosDoCalendario.DicaDasEncerradas)</span></label></div>
+        @if (_ator?.EhDiretoria == true && _pessoas is not null)
+        {
+            var eu = _ator.Id;
+            <fieldset class="aj-conjunto" aria-invalid="@(_erroDasPessoas is null ? null : "true")" aria-describedby="@(_erroDasPessoas is null ? null : "erro-das-pessoas")">
+                <legend class="@(_erroDasPessoas is null ? "aj-rotulo" : "aj-rotulo aj-rotulo--erro")">Pessoas</legend>
+                @* Atalhos em chips: o aria-pressed deles tem estilo no design system (o do botão fantasma não tem). *@
+                <div class="aj-chips" role="group" aria-label="Atalhos de pessoas">
+                    <button type="button" class="aj-chip" aria-pressed="@(_pessoas.EhMinhas(eu) ? "true" : "false")" @onclick="MarcarMinhas">Minhas</button>
+                    <button type="button" class="aj-chip" aria-pressed="@(_pessoas.Todas ? "true" : "false")" @onclick="MarcarTodas">Todas</button>
+                </div>
+                <div class="aj-opcoes">
+                    @foreach (var usuario in _usuarios)
+                    {
+                        <label class="aj-opcao" @key="usuario.Id"><input type="checkbox" class="aj-opcao__caixa" checked="@_pessoas.EstaMarcada(usuario.Id)" @onchange="e => MarcarPessoa(usuario.Id, e)" />@usuario.Rotulo</label>
+                    }
+                    <label class="aj-opcao"><input type="checkbox" class="aj-opcao__caixa" checked="@_pessoas.SemResponsavelMarcado" @onchange="MarcarSemResponsavel" />@RotulosDoCalendario.SemResponsavel</label>
+                </div>
+                @if (_erroDasPessoas is not null)
+                {
+                    <span class="aj-campo-erro" id="erro-das-pessoas" role="alert">@_erroDasPessoas</span>
+                }
+            </fieldset>
+        }
+    </PainelDeFiltros>
+
+    @if (_recado is { } recado)
+    {
+        <Aviso Tipo="@recado.Tipo">@recado.Texto</Aviso>
+    }
+    @if (_erroDosUsuarios is not null)
+    {
+        <Aviso Tipo="TipoDeAviso.Erro">@_erroDosUsuarios</Aviso>
+    }
+    @if (_erroDasAreas is not null)
+    {
+        <Aviso Tipo="TipoDeAviso.Erro">@_erroDasAreas</Aviso>
+    }
+
+    <p class="aj-ajuda">@ResumoDoFiltro</p>
+
+    @if (_erro is not null)
+    {
+        @* Falha na consulta não é "período sem atividades": o erro fica no lugar do calendário, com "Tentar de novo". *@
+        <EstadoDaLista Erro="@_erro" TextoDeVazio="" TentarDeNovo="TentarDeNovoAsync" />
+    }
+    else if (Periodo.Efetiva == VisaoDoCalendario.Mes)
+    {
+        @* O Mês fica durante a carga: a grade compacta do mobile é onde se toca o dia, e o dia tocado continua na tela. *@
+        <MesDoCalendario Periodo="Periodo" Atividades="_atividades" Hoje="_hoje" Carregando="_carregando" AoAbrirSemana="AbrirSemana" AoEscolherDia="EscolherDia" />
+    }
+    else if (_carregando)
+    {
+        <p class="aj-subtitulo" role="status">Carregando…</p>
+    }
+    else
+    {
+        <SemanaDoCalendario Periodo="Periodo" Atividades="_atividades" Hoje="_hoje" />
+    }
+}
+
+@code {
+    private const string IdDoPainel = "filtros-do-calendario";
+
+    // O valor da opção "Sem área" no campo "Área"; "" é "Todas as áreas" e o resto é o id da área.
+    private const string ValorSemArea = "sem-area";
+
+    [SupplyParameterFromQuery(Name = "visao")] public string? VisaoDoEndereco { get; set; }
+
+    [SupplyParameterFromQuery(Name = "data")] public string? DataDoEndereco { get; set; }
+
+    private bool _carregado;
+    private bool _carregando;
+    private bool _filtrosAbertos;
+    private int _geracao;
+    private UsuarioAutenticado? _ator;
+    private PeriodoDoCalendario? _periodo;
+    private DateOnly _hoje;
+    private Pedido? _pedido;
+    private IReadOnlyList<AtividadeNoCalendario> _atividades = [];
+    private string? _erro;
+    private string? _erroDosUsuarios;
+    private string? _erroDasAreas;
+    private string? _erroDasPessoas;
+    private Recado? _recado;
+    private IReadOnlyList<OpcaoDeUsuario> _usuarios = [];
+    private IReadOnlyList<OpcaoDeArea> _areas = [];
+
+    // O filtro aplicado: o do último "Filtrar" (ou o guardado, ou o padrão). A consulta só lê este.
+    private FiltroDoCalendarioAplicado _aplicado = new(null, false, null, false);
+
+    // O filtro em edição: a barra do desktop e o painel o mostram e o mudam; só o "Filtrar" o aplica.
+    private string _area = string.Empty;
+    private bool _incluirEncerradas;
+    private PessoasDoCalendario? _pessoas;
+
+    // O "+N" do Mês pediu o foco no título daquele dia na Semana, que aparece depois da carga.
+    private DateOnly? _focarDia;
+
+    // O período que o "+N" abriu não é anunciado (o título do dia focado já diz a data), até a próxima troca.
+    private bool _calarPeriodo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ator = await Despachante.EnviarAsync(new ObterMeuAcesso());
+        if (_ator is null) return;
+
+        if (_ator.EhDiretoria) await CarregarUsuariosAsync();
+        if (_ator is not null) await CarregarAreasAsync();
+        if (_ator is null) return;
+
+        _aplicado = Normalizar(Guardado.Filtro) ?? Padrao;
+        VoltarAoAplicado();
+        _recado = Recados.Retirar();
+    }
+
+    /// <summary>
+    /// O período mora no endereço: a cada troca de ?visao ou ?data a página relê o período e só consulta se o intervalo
+    /// ou o filtro mudou.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        _hoje = Hoje();
+        // Sempre o do endereço, inclusive sem período (o mês de hoje): o Voltar do navegador mostra o que o endereço diz.
+        // O período guardado vale para quem gera o link do calendário ("Lista | Calendário").
+        var periodo = PeriodoDoCalendario.Ler(VisaoDoEndereco, DataDoEndereco, _hoje);
+        var trocou = _periodo is null || periodo != _periodo;
+        // O recado de outra tela vale para o período em que se chegou: trocar de período o tira da tela.
+        if (_periodo is not null && trocou) _recado = null;
+        if (trocou) _calarPeriodo = _focarDia is not null;
+        _periodo = periodo;
+        if (_ator is not null)
+        {
+            Guardado.Guardar(periodo);
+            await ConsultarAsync();
+        }
+
+        _carregado = true;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => FocarDiaAsync();
+
+    /// <summary>
+    /// Depois do "+N", o foco vai ao título do dia na Semana quando ela aparece: o "+N" sai da tela com a grade. O título
+    /// existe no desktop e no tablet/mobile, um escondido pelo CSS, e o serviço Foco foca o que está à vista.
+    /// </summary>
+    private async Task FocarDiaAsync()
+    {
+        if (_focarDia is not { } dia) return;
+
+        if (_erro is not null || _ator is null)
+        {
+            _focarDia = null;
+            return;
+        }
+
+        if (_carregando || _periodo?.Efetiva != VisaoDoCalendario.Semana) return;
+
+        _focarDia = null;
+        await Foco.FocarPrimeiroVisivelAsync(SemanaDoCalendario.SeletorDoDia(dia));
+    }
+
+    private DateOnly Hoje() => DateOnly.FromDateTime(Fuso.ParaLocal(DateTime.UtcNow));
+
+    private PeriodoDoCalendario Periodo =>
+        _periodo ?? throw new InvalidOperationException("O período é lido do endereço antes do primeiro desenho que o usa.");
+
+    private bool Pronto => _carregado && _ator is not null;
+
+    // O padrão: todas as áreas, só em aberto e, para a Diretoria, "Minhas".
+    private FiltroDoCalendarioAplicado Padrao =>
+        new(null, false, _ator!.EhDiretoria ? PessoasDoCalendario.Minhas(_ator.Id) : null, false);
+
+    // O guardado é da mesma conexão e do mesmo usuário; ainda assim, as pessoas só valem para a Diretoria.
+    private FiltroDoCalendarioAplicado? Normalizar(FiltroDoCalendarioAplicado? guardado) => guardado switch
+    {
+        null => null,
+        { Pessoas: null } when _ator!.EhDiretoria => guardado with { Pessoas = PessoasDoCalendario.Minhas(_ator.Id) },
+        { Pessoas: not null } when !_ator!.EhDiretoria => guardado with { Pessoas = null },
+        _ => guardado,
+    };
+
+    /// <summary>
+    /// As pessoas do filtro são a equipe (sem clientes), da lista completa de usuários, com os inativos marcados: a
+    /// Diretoria precisa achar também as atividades de quem foi inativado.
+    /// </summary>
+    private async Task CarregarUsuariosAsync()
+    {
+        var resultado = await Despachante.EnviarAsync(new ListarUsuarios());
+        if (resultado.Erro == TipoErro.AcessoNegado)
+        {
+            EncerrarAcesso();
+            return;
+        }
+
+        if (!resultado.Sucesso || resultado.Valor is null)
+        {
+            _erroDosUsuarios = resultado.Mensagem ?? "Não foi possível consultar os usuários.";
+            return;
+        }
+
+        _usuarios = [.. resultado.Valor
+            .Where(u => u.TipoPerfil != TipoPerfil.Cliente)
+            .OrderBy(u => u.Nome, StringComparer.CurrentCultureIgnoreCase)
+            .Select(u => new OpcaoDeUsuario(u.Id, u.Nome, u.Ativo ? u.Nome : $"{u.Nome} (inativo)"))];
+    }
+
+    /// <summary>As áreas do campo, inclusive as inativas (as atividades antigas continuam nelas), em ordem alfabética.</summary>
+    private async Task CarregarAreasAsync()
+    {
+        var resultado = await Despachante.EnviarAsync(new ListarAreasAtuacao(SomenteAtivas: false));
+        if (resultado.Erro == TipoErro.AcessoNegado)
+        {
+            EncerrarAcesso();
+            return;
+        }
+
+        if (!resultado.Sucesso || resultado.Valor is null)
+        {
+            _erroDasAreas = resultado.Mensagem ?? "Não foi possível consultar as áreas de atuação.";
+            return;
+        }
+
+        _areas = [.. resultado.Valor
+            .OrderBy(a => a.Nome, StringComparer.CurrentCultureIgnoreCase)
+            .Select(a => new OpcaoDeArea(a.Id, a.Nome, a.Ativo ? a.Nome : $"{a.Nome} (inativa)"))];
+    }
+
+    // Uma consulta por intervalo e filtro aplicado. O que está nos campos e não foi aplicado não entra.
+    private async Task ConsultarAsync()
+    {
+        var pedido = new Pedido(Periodo.InicioDaConsulta, Periodo.FimDaConsulta, _aplicado);
+        if (pedido == _pedido) return;
+
+        _pedido = pedido;
+        await CarregarAsync(pedido);
+    }
+
+    /// <summary>Consulta o intervalo pedido. Uma resposta que chega depois de outra consulta mais nova é descartada.</summary>
+    private async Task CarregarAsync(Pedido pedido)
+    {
+        var geracao = ++_geracao;
+        _carregando = true;
+        _erro = null;
+        try
+        {
+            var filtro = pedido.Filtro;
+            var pessoas = filtro.Pessoas;
+            var resultado = await Despachante.EnviarAsync(new ListarAtividadesDoCalendario(
+                pedido.De, pedido.Ate, filtro.AreaAtuacaoId, filtro.SemArea,
+                pessoas?.ParaConsulta, pessoas is { Todas: false, SemResponsavel: true }, filtro.IncluirEncerradasESuspensas));
+            if (geracao != _geracao) return;
+
+            if (resultado.Erro == TipoErro.AcessoNegado)
+            {
+                EncerrarAcesso();
+                return;
+            }
+
+            if (resultado.Valor is not { } atividades)
+            {
+                // Dados antigos não ficam na tela depois de uma falha.
+                _atividades = [];
+                _erro = resultado.Mensagem ?? "Não foi possível consultar o calendário.";
+                return;
+            }
+
+            _atividades = atividades;
+        }
+        finally
+        {
+            if (geracao == _geracao) _carregando = false;
+        }
+    }
+
+    // "Tentar de novo" repete o último pedido, uma vez por clique.
+    private Task TentarDeNovoAsync() => _carregando || _pedido is null ? Task.CompletedTask : CarregarAsync(_pedido);
+
+    /// <summary>
+    /// "Filtrar" (na barra do desktop e no painel) é o único lugar que aplica o filtro. Sem nenhuma pessoa marcada, recusa:
+    /// o painel abre (ou fica aberto) com o erro, e nada é consultado.
+    /// </summary>
+    private bool Aplicar()
+    {
+        if (_pessoas is { Vazia: true })
+        {
+            _erroDasPessoas = "Marque ao menos uma pessoa.";
+            _filtrosAbertos = true;
+            return false;
+        }
+
+        _erroDasPessoas = null;
+        var (areaId, semArea) = AreaEscolhida;
+        _aplicado = new FiltroDoCalendarioAplicado(areaId, semArea, _pessoas, _incluirEncerradas);
+        Guardado.Guardar(_aplicado);
+        _recado = null;
+        // O foco no título do dia que um "+N" pediu e que ainda não aconteceu cai: quem filtrou fica com o foco.
+        _focarDia = null;
+        return true;
+    }
+
+    private Task FiltrarAsync() => Aplicar() ? ConsultarAsync() : Task.CompletedTask;
+
+    private Task FiltrarDoPainelAsync()
+    {
+        if (!Aplicar()) return Task.CompletedTask;
+
+        _filtrosAbertos = false;
+        return ConsultarAsync();
+    }
+
+    // Volta os campos ao padrão sem consultar: o filtro aplicado só muda no "Filtrar".
+    private void LimparFiltros()
+    {
+        var padrao = Padrao;
+        _area = string.Empty;
+        _incluirEncerradas = padrao.IncluirEncerradasESuspensas;
+        _pessoas = padrao.Pessoas;
+        _erroDasPessoas = null;
+    }
+
+    // Abrir ou fechar o painel pelo botão descarta o que se escolheu e não se aplicou: os campos voltam ao aplicado.
+    private void AlternarFiltros()
+    {
+        _filtrosAbertos = !_filtrosAbertos;
+        VoltarAoAplicado();
+    }
+
+    // O "Pessoas" do desktop: lá a área e a caixa ficam na barra, fora do painel, e abrir ou fechar descarta só as pessoas
+    // que se marcaram e não se aplicaram.
+    private void AlternarPessoas()
+    {
+        _filtrosAbertos = !_filtrosAbertos;
+        VoltarAsPessoas();
+    }
+
+    // Esc no painel: fecha descartando as pessoas não aplicadas. A área e a caixa ficam como estão (no desktop elas
+    // estão à vista na barra); no tablet e no mobile, reabrir o painel pelo botão as volta ao aplicado.
+    private void FecharFiltros()
+    {
+        _filtrosAbertos = false;
+        VoltarAsPessoas();
+    }
+
+    private void VoltarAsPessoas()
+    {
+        _pessoas = _aplicado.Pessoas;
+        _erroDasPessoas = null;
+    }
+
+    private void VoltarAoAplicado()
+    {
+        _area = _aplicado.SemArea ? ValorSemArea : _aplicado.AreaAtuacaoId?.ToString() ?? string.Empty;
+        _incluirEncerradas = _aplicado.IncluirEncerradasESuspensas;
+        _pessoas = _aplicado.Pessoas;
+        _erroDasPessoas = null;
+    }
+
+    private (Guid? Id, bool SemArea) AreaEscolhida =>
+        _area == ValorSemArea ? (null, true) : Guid.TryParse(_area, out var id) ? (id, false) : (null, false);
+
+    private IReadOnlyCollection<Guid> TodasAsPessoas => [.. _usuarios.Select(u => u.Id)];
+
+    private void MarcarMinhas() => _pessoas = PessoasDoCalendario.Minhas(_ator!.Id);
+
+    private void MarcarTodas() => _pessoas = PessoasDoCalendario.TodasAsPessoas;
+
+    private void MarcarPessoa(Guid id, ChangeEventArgs e) => _pessoas = _pessoas?.Marcar(id, Marcada(e), TodasAsPessoas);
+
+    private void MarcarSemResponsavel(ChangeEventArgs e) => _pessoas = _pessoas?.MarcarSemResponsavel(Marcada(e), TodasAsPessoas);
+
+    private static bool Marcada(ChangeEventArgs e) => e.Value is true || (e.Value is string texto && bool.TryParse(texto, out var marcada) && marcada);
+
+    // Toda troca de período passa por aqui, e ela cancela o foco que um "+N" pediu e que ainda não aconteceu. O "+N" liga
+    // o pedido antes da navegação, para que o desenho que ela provoca já o encontre.
+    private void IrPara(PeriodoDoCalendario periodo, DateOnly? focarDia = null)
+    {
+        _focarDia = focarDia;
+        Navegacao.NavigateTo(periodo.Endereco);
+    }
+
+    private void IrParaHoje() => IrPara(Periodo.ParaHoje(Hoje()));
+
+    private void TrocarVisao(VisaoDoCalendario visao) => IrPara(Periodo.ComVisao(visao));
+
+    // Grade compacta do mobile: tocar num dia troca a data e fica no Mês (a lista embaixo é desse dia).
+    private void EscolherDia(DateOnly dia) => IrPara(Periodo.ComData(dia));
+
+    // O "+N" leva à Semana daquela data e, quando ela aparecer, o foco ao título do dia.
+    private void AbrirSemana(DateOnly dia) => IrPara(Periodo.ComVisao(VisaoDoCalendario.Semana).ComData(dia), focarDia: dia);
+
+    /// <summary>Uma resposta de acesso negado encerra a tela: nada do que estava à vista continua.</summary>
+    private void EncerrarAcesso()
+    {
+        _ator = null;
+        _atividades = [];
+        _usuarios = [];
+        _areas = [];
+        _erro = null;
+        _erroDosUsuarios = null;
+        _erroDasAreas = null;
+        _recado = null;
+        _filtrosAbertos = false;
+        _focarDia = null;
+    }
+
+    private string? Subtitulo => !Pronto ? null
+        : Periodo.Efetiva == VisaoDoCalendario.Mes ? RotulosDeAgenda.SubtituloDoMes(Periodo.Data)
+        : RotulosDeAgenda.SubtituloDaSemana(Periodo.Semana[0]);
+
+    private string PeriodoNoMobile => Periodo.Efetiva == VisaoDoCalendario.Mes
+        ? RotulosDeAgenda.MesDoMobile(Periodo.Data)
+        : RotulosDeAgenda.SubtituloDaSemana(Periodo.Semana[0]);
+
+    private string RotuloDoAnterior => Periodo.Efetiva == VisaoDoCalendario.Mes ? "Mês anterior" : "Semana anterior";
+
+    private string RotuloDoProximo => Periodo.Efetiva == VisaoDoCalendario.Mes ? "Próximo mês" : "Próxima semana";
+
+    private string Expandido => _filtrosAbertos ? "true" : "false";
+
+    private string ResumoDoFiltro
+    {
+        get
+        {
+            var pessoas = _aplicado.Pessoas?.Resumo(_ator!.Id, _usuarios.ToDictionary(u => u.Id, u => u.Nome));
+            var nome = _aplicado.AreaAtuacaoId is { } id ? _areas.FirstOrDefault(a => a.Id == id)?.Nome ?? "área escolhida" : null;
+            return RotulosDoCalendario.ResumoDoFiltro(pessoas, RotulosDoCalendario.Area(nome, _aplicado.SemArea), _aplicado.IncluirEncerradasESuspensas);
+        }
+    }
+
+    private string Pressionada(VisaoDoCalendario visao) => Periodo.Efetiva == visao ? "true" : "false";
+
+    private RenderFragment Visoes => @<text><button type="button" class="aj-segmentado__opcao" aria-pressed="@Pressionada(VisaoDoCalendario.Semana)" @onclick="() => TrocarVisao(VisaoDoCalendario.Semana)">Semana</button><button type="button" class="aj-segmentado__opcao" aria-pressed="@Pressionada(VisaoDoCalendario.Mes)" @onclick="() => TrocarVisao(VisaoDoCalendario.Mes)">Mês</button></text>;
+
+    private RenderFragment CampoDeArea(string classe) => @<label class="@classe"><span>Área</span><select class="aj-campo-filtro__controle" @bind="_area"><option value="">@RotulosDoCalendario.TodasAsAreas</option><option value="@ValorSemArea">@RotulosDoCalendario.SemArea</option>@foreach (var area in _areas)
+        {<option value="@area.Id">@area.Rotulo</option>}</select></label>;
+
+    /// <summary>O que a tela pediu ao servidor: o intervalo da visão e o filtro aplicado.</summary>
+    private sealed record Pedido(DateOnly De, DateOnly Ate, FiltroDoCalendarioAplicado Filtro);
+
+    private sealed record OpcaoDeUsuario(Guid Id, string Nome, string Rotulo);
+
+    private sealed record OpcaoDeArea(Guid Id, string Nome, string Rotulo);
+}

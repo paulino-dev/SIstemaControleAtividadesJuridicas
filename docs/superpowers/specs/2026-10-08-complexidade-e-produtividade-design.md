@@ -92,14 +92,14 @@ O limite de 92 dias é o mesmo da Agenda. A tela sempre pede um mês.
 
 A resposta traz:
 
-- o nome do produtor;
+- o nome do produtor e, desde a emenda de 2026-12-14, também o perfil, a OAB e a situação (ativo ou inativo), que formam o cabeçalho da tela do produtor;
 - três grupos, um para cada complexidade, sempre presentes mesmo quando vazios. Cada grupo traz o total e as atividades, com título, nome do cliente e data de conclusão;
 - o total geral;
 - a data da primeira conclusão do produtor: o menor `ConcluidaEm` entre as atividades hoje concluídas em que ele é responsável, ou nada quando não há nenhuma.
 
 Dentro de cada grupo as atividades vêm por data de conclusão, da mais antiga para a mais recente. O cliente excluído logicamente continua identificado pelo nome, como na lista de atividades.
 
-A lista de produtores não tem consulta própria: usa a consulta de usuários existente, e a tela mostra os de tipo `Producao`.
+A lista de produtores não tem consulta própria: usa a consulta de usuários existente, e a tela mostra os de tipo `Producao`. A tela de cada produtor não lista usuários: o cabeçalho dela vem da própria consulta de produtividade (emenda de 2026-12-14).
 
 ## 5. Telas
 
@@ -113,6 +113,8 @@ Item "Produtores" no grupo da Diretoria, depois de "Usuários".
 - Tabela com Nome, Perfil, OAB e Situação, ordenada por nome. Os inativos aparecem marcados, como nas outras telas.
 - Cada linha tem o botão "Acompanhar produtividade", que abre o painel de produtividade abaixo da tabela. Abrir outro produtor troca o painel.
 
+> **Emenda de 2026-12-14 (redesenho de Produtores):** a lista ocupa a largura toda, sem painel abaixo. Cada linha (no celular e no tablet, cada cartão) tem o link "Ver produtividade", com o rótulo acessível "Ver produtividade de {nome}", que leva à tela do produtor, `/produtores/{id}`. O endereço antigo `/produtores?produtor={id}` redireciona para ela antes de qualquer consulta. Ver `2026-12-14-redesenho-da-tela-produtores-design.md`.
+
 ### Painel de produtividade
 
 - Cabeçalho "Produtividade — " seguido do nome do produtor, com o botão Fechar.
@@ -122,6 +124,15 @@ Item "Produtores" no grupo da Diretoria, depois de "Usuários".
 - Um bloco por complexidade, com a quantidade no título e a tabela das atividades: Título, Cliente, Concluída em, e o botão "Abrir". Grupo vazio mostra "Nenhuma atividade."
 - "Abrir" exibe a ficha da atividade já existente abaixo do painel. Quando a ficha avisa que algo mudou, o painel refaz a consulta do mês.
 - Falha na consulta mostra o erro e o botão "Tentar de novo" no lugar dos números. Uma resposta de acesso negado encerra a tela, como na página de atividades.
+
+> **Emenda de 2026-12-14 (redesenho de Produtores):** o painel fica na tela própria do produtor, `/produtores/{id}`, abaixo do cabeçalho da página, que traz o nome, o perfil, a OAB e a situação.
+>
+> - O título do painel é só "Produtividade"; o nome está no cabeçalho da página.
+> - O Mês fica no cabeçalho do painel, ou acima do painel no celular, e vai no endereço (`?mes=AAAA-MM`). Mês ausente, inválido, anterior a janeiro de 2000 ou futuro abre o corrente. Trocar o mês atualiza o endereço sem passo novo no histórico.
+> - Não há botão Fechar nem seletor de produtor; o voltar da página leva à lista.
+> - "Abrir" leva à ficha da atividade com `de=produtores`, `produtor` e `mes`; o voltar da ficha e das telas de ação volta à tela do produtor no mesmo mês, com o texto "Produtor".
+
+> **Emenda de 2026-12-14 (exportação da produtividade, #8):** no cabeçalho do painel, depois do Mês e à vista nas três visões, ficam os links "PDF" e "Excel" (grupo "Exportar relatório"), que baixam o relatório do mês em exibição. Só aparecem com os números do mês na tela: carregando, depois de uma falha ou na troca de mês, somem. Ver `2026-12-14-exportacao-da-produtividade-design.md`.
 
 ### Telas de atividade
 
@@ -134,6 +145,8 @@ Item "Produtores" no grupo da Diretoria, depois de "Usuários".
 - Consultar a produtividade de um produtor grava um `RegistroAcesso`: recurso `Produtividade`, ação `Visualizou`, o produtor em `RecursoId` e o intervalo em `Detalhe`.
 - Listar os produtores fica registrado pela consulta de usuários (`Usuario`, `Listou`), que a página reutiliza.
 - Alterar a complexidade gera o registro de alteração da atividade, pelo interceptor.
+- Emenda de 2026-12-14: a tela do produtor não lista usuários, então abri-la grava só o `Visualizou` da produtividade. Aberta por endereço direto, a pré-renderização e o circuito consultam cada um uma vez, e ficam dois `Visualizou`; é o comportamento conhecido das telas com pré-renderização.
+- Emenda de 2026-12-14 (exportação, #8): baixar o relatório em PDF ou Excel grava um `RegistroAcesso` com recurso `Produtividade`, ação `Baixou`, o produtor em `RecursoId` e, em `Detalhe`, o mês e o formato pedidos. A recusa por perfil fica como tentativa de acesso negada. Ver `2026-12-14-exportacao-da-produtividade-design.md`.
 
 ## 7. Testes
 
@@ -153,4 +166,6 @@ Ao final da implementação, `2026-10-06-modelagem-dominio-design.md` recebe:
 
 ## 9. Fora do escopo
 
-Pontuação ponderada por complexidade; metas; comparação entre produtores; totais na lista de produtores; exportação; gráficos; fechamento mensal; consulta da própria produtividade pelo produtor; complexidade configurável pela Diretoria.
+Pontuação ponderada por complexidade; metas; comparação entre produtores; totais na lista de produtores; gráficos; fechamento mensal; consulta da própria produtividade pelo produtor; complexidade configurável pela Diretoria.
+
+> **Emenda de 2026-12-14:** a exportação saiu desta lista: o relatório de produtividade em PDF e em Excel é a entrega da #8, em `2026-12-14-exportacao-da-produtividade-design.md`.

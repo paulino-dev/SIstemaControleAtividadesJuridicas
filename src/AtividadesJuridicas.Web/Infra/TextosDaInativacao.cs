@@ -13,8 +13,8 @@ public static class TextosDaInativacao
         var partes = new List<string>();
         if (p.PartesPendentes > 0)
             partes.Add($"{p.PartesPendentes} {(p.PartesPendentes == 1 ? "parte pendente" : "partes pendentes")}");
-        if (p.RevisoesEmAberto > 0)
-            partes.Add($"{p.RevisoesEmAberto} {(p.RevisoesEmAberto == 1 ? "revisão em aberto" : "revisões em aberto")}");
+        if (p.RevisoesPendentes > 0)
+            partes.Add($"{p.RevisoesPendentes} {(p.RevisoesPendentes == 1 ? "revisão pendente" : "revisões pendentes")}");
         if (p.EventosFuturos > 0)
             partes.Add($"{p.EventosFuturos} {(p.EventosFuturos == 1 ? "evento futuro" : "eventos futuros")}");
         if (partes.Count == 0) return null;

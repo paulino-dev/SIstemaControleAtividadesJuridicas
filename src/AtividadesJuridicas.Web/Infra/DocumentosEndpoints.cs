@@ -22,7 +22,8 @@ public static class DocumentosEndpoints
                         ? Results.StatusCode(StatusCodes.Status403Forbidden)
                         : Results.NotFound();
 
-                // Sempre anexo, com tipo neutro: o conteúdo enviado nunca é interpretado pelo navegador.
+                // Sempre anexo, com tipo neutro: o conteúdo enviado nunca é interpretado pelo navegador. O
+                // TipoDeConteudo do arquivo (o de um relatório gerado) não vale aqui.
                 contexto.Response.Headers.XContentTypeOptions = "nosniff";
                 contexto.Response.Headers.CacheControl = "no-store";
                 return Results.File(arquivo.Conteudo, DocumentosOpcoes.TipoDeConteudoPadrao, arquivo.NomeArquivo);

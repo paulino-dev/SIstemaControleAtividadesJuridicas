@@ -7,6 +7,7 @@
 @inject PersistentComponentState EstadoPersistente
 @inject Foco Foco
 @inject IJSRuntime JS
+@inject CalendarioDeAtividadesGuardado CalendarioGuardado
 
 @* Três navegações, uma por visão; o CSS mostra a da largura atual (menu no desktop, trilho no tablet, barra
    inferior no mobile). Em tablet e mobile, "Mais" abre o menu completo por cima da tela; aberto, o resto (trilho,
@@ -38,7 +39,7 @@
                 }
                 else
                 {
-                    <NavLink class="aj-menu__item" href="/atividades"><Icone Nome="atividades" />Atividades</NavLink>
+                    <NavLink class="aj-menu__item" href="/atividades" @onclick="CalendarioGuardado.Limpar"><Icone Nome="atividades" />Atividades</NavLink>
                     @if (_ator is { EhDiretoria: true })
                     {
                         <NavLink class="aj-menu__item" href="/solicitacoes"><Icone Nome="enviar" />Solicitações</NavLink>
@@ -96,7 +97,7 @@
         }
         else
         {
-            <a class="aj-trilho__item" href="/atividades" aria-current="@Atual("atividades")"><Icone Nome="atividades" />Atividades</a>
+            <a class="aj-trilho__item" href="/atividades" aria-current="@Atual("atividades")" @onclick="CalendarioGuardado.Limpar"><Icone Nome="atividades" />Atividades</a>
             <a class="aj-trilho__item" href="/agenda" aria-current="@Atual("agenda")"><Icone Nome="agenda" />Agenda</a>
             <a class="aj-trilho__item" href="/clientes" aria-current="@Atual("clientes")"><Icone Nome="clientes" />Clientes</a>
             <a class="aj-trilho__item" href="/processos" aria-current="@Atual("processos")"><Icone Nome="processos" />Processos</a>
@@ -150,7 +151,7 @@
         }
         else
         {
-            <a class="aj-nav-inferior__item" href="/atividades" aria-current="@Atual("atividades")"><span><Icone Nome="atividades" /></span>Atividades</a>
+            <a class="aj-nav-inferior__item" href="/atividades" aria-current="@Atual("atividades")" @onclick="CalendarioGuardado.Limpar"><span><Icone Nome="atividades" /></span>Atividades</a>
             <a class="aj-nav-inferior__item" href="/agenda" aria-current="@Atual("agenda")"><span><Icone Nome="agenda" /></span>Agenda</a>
         }
         <button type="button" class="aj-nav-inferior__item" aria-controls="menu-principal" aria-expanded="@(_menuAberto ? "true" : "false")" aria-current="@MaisNaBarra" @onclick="AbrirMenu"><span><Icone Nome="mais" /></span>Mais</button>

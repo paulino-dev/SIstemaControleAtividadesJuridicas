@@ -140,7 +140,7 @@ public class UsuariosWebTests(BancoFixture banco) : IAsyncLifetime
         html.Should().MatchRegex("<div class=\"aj-aviso aj-aviso--atencao aj-aviso--com-acoes\"[^>]*role=\"alertdialog\"")
             .And.Contain("aria-label=\"Confirmar inativação\"")
             .And.Contain("<strong>Confirmar a inativação de Rafael Teles?</strong>")
-            .And.Contain("Este usuário tem 2 partes pendentes, 1 revisão em aberto e 3 eventos futuros.")
+            .And.Contain("Este usuário tem 2 partes pendentes, 1 revisão pendente e 3 eventos futuros.")
             .And.MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--secundario\"[^>]*>Cancelar</button>\\s*<button type=\"button\" class=\"aj-botao aj-botao--primario\"[^>]*>Confirmar inativação</button>");
     }
 

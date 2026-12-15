@@ -38,9 +38,9 @@ fantasma no desktop), tablet e mobile.
   embaixo, só a partir de 1200px. As telas cuja barra fixa só existe no tablet ou no mobile não ganham esse espaço no
   desktop. O `scroll-padding-bottom` de 112px que o design system já dá a toda tela com barra fixa cobre o foco por
   teclado.
-- Telas afetadas no desktop: formulários de atividade, cliente, evento e processo, e a tela de responsáveis (inclusive
-  a troca de revisor). Devolver e reabrir têm, no desktop, uma barra não fixa sob o painel e não mudam; as fichas e
-  Minha senha só têm a barra fixa em tablet ou mobile.
+- Telas afetadas no desktop: formulários de atividade, cliente, evento e processo (a tela de responsáveis, com a troca de
+  revisor, deixou de existir em 2026-12-14, issue #10). Devolver e reabrir têm, no desktop, uma barra não fixa sob o
+  painel e não mudam; as fichas e Minha senha só têm a barra fixa em tablet ou mobile.
 
 Observação do esboço: como no tablet, a faixa cobre o pé da barra de rolagem da área de conteúdo. Aceito, por ser o
 comportamento já existente no tablet.

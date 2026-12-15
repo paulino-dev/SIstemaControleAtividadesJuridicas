@@ -92,32 +92,38 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
                 "<div><dt>Complexidade</dt><dd>2</dd></div>\\s*" +
                 "<div><dt>Autor</dt><dd>Diana Diretora</dd></div>\\s*" +
                 "<div><dt>Revisor</dt><dd>Diana Diretora</dd></div>\\s*</dl>")
-            .And.MatchRegex("(?s)<section class=\"aj-painel aj-painel--ficha aj-painel--descricao\">\\s*<h2>Descrição</h2>\\s*<p>Redigir a minuta com as condições da audiência.</p>")
-            .And.Contain($"<li class=\"aj-responsavel\"><span class=\"aj-avatar {AvatarDePessoa.Classe("Pedro Produção")}\" aria-hidden=\"true\">PP</span>" +
+            .And.MatchRegex("(?s)<section class=\"aj-painel aj-painel--ficha aj-painel--descricao\">\\s*<h2>Descrição</h2>\\s*<p>Redigir a minuta com as condições da audiência.</p>");
+        // O quadro Responsáveis aparece uma vez, fora dos blocos de visão: no desktop depois da Descrição; no tablet e no
+        // mobile, na aba Detalhes. A data da parte concluída vem nas duas formas, uma por visão.
+        html.Should().Contain($"<li class=\"aj-responsavel\"><span class=\"aj-avatar {AvatarDePessoa.Classe("Pedro Produção")}\" aria-hidden=\"true\">PP</span>" +
                 "<div class=\"aj-responsavel__texto\"><div class=\"aj-responsavel__cabeca\"><strong>Pedro Produção</strong><span class=\"aj-responsavel__estado\">")
             .And.MatchRegex("<span class=\"aj-so-desktop\">Concluída em \\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}</span>")
-            .And.Contain("<span class=\"aj-responsavel__direcionamento\">Conferir os cálculos das verbas rescisórias.</span>");
+            .And.Contain("<span class=\"aj-responsavel__direcionamento\">Conferir os cálculos das verbas rescisórias.</span>")
+            .And.MatchRegex("<span class=\"aj-tablet-mobile\">Concluída em \\d{2}/\\d{2} \\d{2}:\\d{2}</span>")
+            .And.Contain("<p class=\"aj-ajuda\">Revisor: <strong>Diana Diretora</strong></p>");
+        Regex.Matches(html, "aj-painel--responsaveis").Should().ContainSingle();
         // Histórico em linha do tempo, na ordem do servidor: o primeiro registro só com a situação nova; o último cheio e sem traço.
         Grupos(desktop, "<span class=\"aj-historico__mudanca\">([^<]+)</span>")
-            .Should().Equal("Criada", "Criada → Direcionada", "Direcionada → Feita");
+            .Should().Equal("Criada", "Criada → Em andamento", "Em andamento → Feita");
         Grupos(desktop, "<span class=\"aj-historico__autor\">([^<]+) · \\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}</span>")
             .Should().Equal("Diana Diretora", "Diana Diretora", "Pedro Produção");
         desktop.Should().Contain("<span class=\"aj-historico__ponto\"></span><span class=\"aj-historico__linha\"></span>")
-            .And.Contain("<span class=\"aj-historico__ponto aj-historico__ponto--direcionada\"></span><span class=\"aj-historico__linha\"></span>")
+            .And.Contain("<span class=\"aj-historico__ponto aj-historico__ponto--andamento\"></span><span class=\"aj-historico__linha\"></span>")
             .And.Contain("<span class=\"aj-historico__ponto aj-historico__ponto--feita aj-historico__ponto--atual\"></span></div>");
 
-        // Tablet e mobile: a grade Descrição | Dados (sem Entrega e sem Área), e as datas curtas dos responsáveis.
+        // Tablet e mobile: na aba Detalhes, a grade Descrição | Dados (sem Entrega e sem Área) e depois o quadro
+        // Responsáveis, que fica fora do bloco de visão por aparecer uma vez só.
+        html.Should().MatchRegex(
+            "(?s)<div class=\"aj-aba-painel\" id=\"detalhes-da-atividade\">\\s*<div class=\"aj-tablet-mobile\">\\s*<div class=\"aj-grade\">\\s*<section class=\"aj-painel aj-painel--ficha aj-painel--descricao\">\\s*<h2>Descrição</h2>.*?</section>\\s*" +
+            "<section class=\"aj-painel aj-painel--ficha aj-painel--detalhes\">\\s*<h2>Dados</h2>\\s*<dl class=\"aj-detalhes\">\\s*" +
+            "<div><dt>Cliente</dt><dd>Transportes Litoral Ltda.</dd></div>\\s*" +
+            "<div><dt>Processo</dt><dd>Litoral — reclamação trabalhista</dd></div>\\s*" +
+            "<div><dt>Autor</dt><dd>Diana Diretora</dd></div>\\s*" +
+            "<div><dt>Revisor</dt><dd>Diana Diretora</dd></div>\\s*" +
+            "<div><dt>Complexidade</dt><dd>2</dd></div>\\s*</dl>\\s*</section>\\s*</div>\\s*</div>\\s*" +
+            "<section class=\"aj-painel aj-painel--ficha aj-painel--responsaveis\" aria-labelledby=\"titulo-dos-responsaveis\">");
         var tabletEMobile = BlocoDeVisao.De(html, "aj-tablet-mobile");
-        tabletEMobile.Should().MatchRegex(
-                "(?s)<div class=\"aj-aba-painel\" id=\"detalhes-da-atividade\">\\s*<div class=\"aj-grade\">\\s*<section class=\"aj-painel aj-painel--ficha aj-painel--descricao\">\\s*<h2>Descrição</h2>.*?</section>\\s*" +
-                "<section class=\"aj-painel aj-painel--ficha aj-painel--detalhes\">\\s*<h2>Dados</h2>\\s*<dl class=\"aj-detalhes\">\\s*" +
-                "<div><dt>Cliente</dt><dd>Transportes Litoral Ltda.</dd></div>\\s*" +
-                "<div><dt>Processo</dt><dd>Litoral — reclamação trabalhista</dd></div>\\s*" +
-                "<div><dt>Autor</dt><dd>Diana Diretora</dd></div>\\s*" +
-                "<div><dt>Revisor</dt><dd>Diana Diretora</dd></div>\\s*" +
-                "<div><dt>Complexidade</dt><dd>2</dd></div>\\s*</dl>")
-            .And.MatchRegex("<span class=\"aj-tablet-mobile\">Concluída em \\d{2}/\\d{2} \\d{2}:\\d{2}</span>")
-            .And.MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"historico-da-atividade\">\\s*<section class=\"aj-painel aj-painel--ficha aj-painel--historico\">\\s*<h2>Histórico</h2>");
+        tabletEMobile.Should().MatchRegex("<div class=\"aj-aba-painel aj-aba-painel--oculta\" id=\"historico-da-atividade\">\\s*<section class=\"aj-painel aj-painel--ficha aj-painel--historico\">\\s*<h2>Histórico</h2>");
 
         // Mobile: a situação com a entrega curta e o título em h2 (o h1 é o da barra); as abas começam em Detalhes.
         BlocoDeVisao.De(html, "aj-so-mobile").Should()
@@ -175,24 +181,27 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Vinda_de_produtores_volta_ao_painel_do_produtor()
+    public async Task Vinda_de_produtores_volta_a_tela_do_produtor_no_mes()
     {
         var cliente = await _app.ClienteAutenticadoAsync();
         async Task<string> Pagina(string rota) => WebUtility.HtmlDecode(await cliente.GetStringAsync(rota));
 
+        var comProdutorEMes = await Pagina($"/atividades/{_minuta}?de=produtores&produtor={_pedro}&mes=2026-10");
         var comProdutor = await Pagina($"/atividades/{_minuta}?de=produtores&produtor={_pedro}");
         var semProdutor = await Pagina($"/atividades/{_minuta}?de=produtores");
         var produtorQueNaoVale = await Pagina($"/atividades/{_minuta}?de=produtores&produtor=lixo");
-        var naoEncontrada = await Pagina($"/atividades/{Guid.NewGuid()}?de=produtores&produtor={_pedro}");
+        var naoEncontrada = await Pagina($"/atividades/{Guid.NewGuid()}?de=produtores&produtor={_pedro}&mes=2026-10");
 
-        comProdutor.Should().MatchRegex($"<a href=\"/produtores\\?produtor={_pedro}\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>")
-            .And.Contain("aria-label=\"Voltar para Produtores\"")
+        comProdutorEMes.Should().MatchRegex($"<a href=\"/produtores/{_pedro}\\?mes=2026-10\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtor</a>")
+            .And.Contain("aria-label=\"Voltar para Produtor\"")
             .And.Contain("<h1 class=\"aj-titulo\">Minuta de acordo trabalhista</h1>");
-        comProdutor.Should().NotContain("<a href=\"/atividades\" class=\"aj-voltar\">");
-        semProdutor.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>");
-        produtorQueNaoVale.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\">");
+        comProdutorEMes.Should().NotContain("<a href=\"/atividades\" class=\"aj-voltar\">");
+        comProdutor.Should().MatchRegex($"<a href=\"/produtores/{_pedro}\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtor</a>");
+        semProdutor.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>")
+            .And.Contain("aria-label=\"Voltar para Produtores\"");
+        produtorQueNaoVale.Should().MatchRegex("<a href=\"/produtores\" class=\"aj-voltar\"><svg[^>]*>.*?</svg>Produtores</a>");
         naoEncontrada.Should().Contain("Atividade não encontrada.")
-            .And.MatchRegex($"<a href=\"/produtores\\?produtor={_pedro}\" class=\"aj-voltar\">");
+            .And.MatchRegex($"<a href=\"/produtores/{_pedro}\\?mes=2026-10\" class=\"aj-voltar\">");
     }
 
     [Fact]
@@ -208,8 +217,12 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var desktop = BlocoDeVisao.De(html, "aj-so-desktop");
         desktop.Should().Contain("<div><dt>Cliente</dt><dd>—</dd></div>").And.Contain("<div><dt>Processo</dt><dd>—</dd></div>")
             .And.Contain("<div><dt>Área</dt><dd>—</dd></div>").And.Contain("<div><dt>Revisor</dt><dd>—</dd></div>")
-            .And.Contain("<div><dt>Complexidade</dt><dd>3</dd></div>")
-            .And.MatchRegex("<h2>Responsáveis</h2>\\s*<div class=\"aj-estado-lista\"><strong>Nenhum responsável.</strong></div>");
+            .And.Contain("<div><dt>Complexidade</dt><dd>3</dd></div>");
+        // A Diretoria escolhe os responsáveis pelo botão do vazio; o cabeçalho fica sem o "Alterar".
+        html.Should().MatchRegex(
+            "<div class=\"aj-painel__cabecalho\">\\s*<h2 id=\"titulo-dos-responsaveis\">Responsáveis</h2>\\s*</div>\\s*" +
+            "<div class=\"aj-estado-lista\"><strong>Nenhum responsável.</strong><button type=\"button\" class=\"aj-botao aj-botao--secundario\" id=\"escolher-responsaveis\">Escolher responsáveis</button></div>\\s*" +
+            "<p class=\"aj-ajuda\">Revisor: <strong>—</strong></p>");
         Grupos(desktop, "<span class=\"aj-historico__mudanca\">([^<]+)</span>").Should().Equal("Criada");
         // Um registro só: é o atual (cheio) e não tem traço para o seguinte.
         desktop.Should().Contain("<span class=\"aj-historico__ponto aj-historico__ponto--atual\"></span></div>")
@@ -247,9 +260,11 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         return id;
     }
 
-    /// <summary>O miolo da faixa de ações do desktop e do tablet (vazio quando a ficha não tem faixa).</summary>
-    private static string Faixa(string html) =>
-        Regex.Match(html, "(?s)<div class=\"aj-painel__botoes aj-painel__botoes--faixa\">(.*?)</div>").Groups[1].Value;
+    /// <summary>
+    /// O miolo da faixa de ações do desktop e do tablet (vazio quando a ficha não tem faixa). Com os divs do "Mais ações"
+    /// do tablet dentro dela, o recorte acompanha a profundidade.
+    /// </summary>
+    private static string Faixa(string html) => BlocoDeVisao.De(html, "aj-painel__botoes aj-painel__botoes--faixa");
 
     /// <summary>A barra de voltar do mobile, que o layout desenha no encaixe da barra superior.</summary>
     private static string BarraDoMobile(string html) =>
@@ -271,20 +286,28 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var html = await PaginaAsync($"/atividades/{_minuta}");
 
         var faixa = Faixa(html);
-        Textos(faixa).Should().Equal("Aprovar", "Devolver", "Editar", "Trocar revisor", "Excluir");
+        // Suspender e Cancelar atividade aparecem duas vezes: como botões no desktop e no "Mais ações" do tablet.
+        Textos(faixa).Should().Equal(
+            "Aprovar", "Devolver", "Editar", "Suspender", "Cancelar atividade", "Suspender", "Cancelar atividade", "Excluir");
+        Textos(BlocoDeVisao.De(faixa, "aj-so-desktop")).Should().Equal("Suspender", "Cancelar atividade", "Excluir");
+        Textos(BlocoDeVisao.De(faixa, "aj-so-tablet")).Should().Equal("Suspender", "Cancelar atividade");
+        BlocoDeVisao.De(faixa, "aj-so-tablet").Should()
+            .Contain("<button type=\"button\" class=\"aj-botao aj-botao--fantasma aj-botao--icone\" aria-label=\"Mais ações\" aria-expanded=\"false\"")
+            .And.Contain("<button type=\"button\" class=\"aj-menu-acoes__item\">Suspender</button>")
+            .And.Contain("<button type=\"button\" class=\"aj-menu-acoes__item\">Cancelar atividade</button>");
         faixa.Should()
             .MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--primario aj-botao--com-icone\"[^>]*><svg[^>]*>.*?</svg>Aprovar</button>")
             .And.MatchRegex($"<a href=\"/atividades/{_minuta}/devolver\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\"><svg[^>]*>.*?</svg>Devolver</a>")
             .And.Contain("<span class=\"aj-so-desktop\"><span class=\"aj-painel__divisor\" aria-hidden=\"true\"></span></span>")
             .And.Contain($"<a href=\"/atividades/{_minuta}/editar\" class=\"aj-botao aj-botao--fantasma\">Editar</a>")
-            .And.Contain($"<a href=\"/atividades/{_minuta}/responsaveis\" class=\"aj-botao aj-botao--fantasma\">Trocar revisor</a>")
             .And.MatchRegex("<span class=\"aj-so-desktop\"><button type=\"button\" class=\"aj-botao aj-botao--perigo aj-botao--com-icone-menor aj-botao--ao-fim\"[^>]*><svg[^>]*>.*?</svg>Excluir</button></span>")
             .And.MatchRegex("<span class=\"aj-so-tablet\"><button type=\"button\" class=\"aj-botao aj-botao--perigo aj-botao--icone aj-botao--ao-fim\" aria-label=\"Excluir atividade\"[^>]*><svg[^>]*>.*?</svg></button></span>");
-        // Em Feita não se redefinem os responsáveis: a troca do revisor fica no "Trocar revisor".
-        faixa.Should().NotContain(">Responsáveis</a>").And.NotContain("Concluir minha parte").And.NotContain("Reabrir");
+        faixa.Should().NotContain("Responsáveis").And.NotContain("Trocar revisor").And.NotContain("Concluir minha parte").And.NotContain("Reabrir");
+        // Em Feita não se redefinem os responsáveis: o quadro só troca o revisor.
+        html.Should().Contain("<button type=\"button\" class=\"aj-botao aj-botao--secundario\" id=\"alterar-responsaveis\">Trocar revisor</button>");
 
         BarraDoMobile(html).Should().Contain("aria-label=\"Mais ações\"").And.NotContain("aj-barra-superior__vazio");
-        Textos(MaisAcoes(html)).Should().Equal("Editar", "Trocar revisor", "Excluir");
+        Textos(MaisAcoes(html)).Should().Equal("Editar", "Suspender", "Cancelar atividade", "Excluir");
         MaisAcoes(html).Should().Contain("<button type=\"button\" class=\"aj-menu-acoes__item aj-menu-acoes__item--perigo\"");
         Textos(BarraFixa(html)).Should().Equal("Devolver", "Aprovar");
     }
@@ -297,10 +320,11 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var html = await PaginaAsync($"/atividades/{direcionada}");
 
         var faixa = Faixa(html);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Excluir");
-        faixa.Should().Contain($"<a href=\"/atividades/{direcionada}/responsaveis\" class=\"aj-botao aj-botao--fantasma\">Responsáveis</a>");
-        faixa.Should().NotContain("aj-painel__divisor").And.NotContain("Trocar revisor").And.NotContain("Aprovar");
-        Textos(MaisAcoes(html)).Should().Equal("Editar", "Responsáveis", "Excluir");
+        Textos(faixa).Should().Equal("Editar", "Suspender", "Cancelar atividade", "Suspender", "Cancelar atividade", "Excluir");
+        faixa.Should().NotContain("aj-painel__divisor").And.NotContain("Responsáveis").And.NotContain("Trocar revisor").And.NotContain("Aprovar");
+        // Os responsáveis se escolhem no quadro, pelo "Alterar".
+        html.Should().Contain("<button type=\"button\" class=\"aj-botao aj-botao--secundario\" id=\"alterar-responsaveis\">Alterar</button>");
+        Textos(MaisAcoes(html)).Should().Equal("Editar", "Suspender", "Cancelar atividade", "Excluir");
         BlocoDeVisao.De(html, "aj-so-mobile").Should().Contain("<h2 class=\"aj-titulo\">Parecer sobre o acordo</h2>")
             .And.NotContain("aj-acoes--fixa");
     }
@@ -359,6 +383,23 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         return (criada.Valor, aberta.Valor);
     }
 
+    // Suspender, retomar, cancelar e reativar abrem um diálogo sobre a ficha (princípio 1 de docs/principios-da-aplicacao.md):
+    // as telas próprias de antes não existem mais.
+    [Theory]
+    [InlineData("suspender")]
+    [InlineData("retomar")]
+    [InlineData("cancelar")]
+    [InlineData("reativar")]
+    public async Task As_telas_de_mudanca_de_situacao_nao_existem_mais(string acao)
+    {
+        var cliente = await _app.ClienteAutenticadoAsync();
+
+        var resposta = await cliente.GetAsync($"/atividades/{_minuta}/{acao}");
+
+        resposta.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        WebUtility.HtmlDecode(await resposta.Content.ReadAsStringAsync()).Should().Contain("Página não encontrada");
+    }
+
     [Fact]
     public async Task Atividade_da_solicitacao_leva_a_diretoria_de_volta_a_ela_e_a_producao_nao_ve_o_botao()
     {
@@ -367,9 +408,10 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var diretoria = await PaginaAsync($"/atividades/{atividade}");
 
         var faixa = Faixa(diretoria);
-        Textos(faixa).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Excluir");
+        Textos(faixa).Should().Equal(
+            "Editar", "Ver solicitação", "Suspender", "Cancelar atividade", "Suspender", "Cancelar atividade", "Excluir");
         faixa.Should().Contain($"<a href=\"/solicitacoes/{solicitacao}\" class=\"aj-botao aj-botao--fantasma\">Ver solicitação</a>");
-        Textos(MaisAcoes(diretoria)).Should().Equal("Editar", "Responsáveis", "Ver solicitação", "Excluir");
+        Textos(MaisAcoes(diretoria)).Should().Equal("Editar", "Ver solicitação", "Suspender", "Cancelar atividade", "Excluir");
         MaisAcoes(diretoria).Should().Contain($"<a href=\"/solicitacoes/{solicitacao}\" class=\"aj-menu-acoes__item\">Ver solicitação</a>");
 
         // A Produção responsável abre a ficha, mas o servidor nem lhe entrega a solicitação de origem.

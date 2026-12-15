@@ -5,12 +5,14 @@ using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Application.Solicitacoes;
 using AtividadesJuridicas.Infrastructure.Armazenamento;
 using AtividadesJuridicas.Infrastructure.Comum;
 using AtividadesJuridicas.Infrastructure.Persistencia;
 using AtividadesJuridicas.Infrastructure.Persistencia.Interceptores;
 using AtividadesJuridicas.Infrastructure.Persistencia.Repositorios;
+using AtividadesJuridicas.Infrastructure.Relatorios;
 using AtividadesJuridicas.Infrastructure.Seguranca;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,7 @@ public static class DependencyInjection
         servicos.AddScoped<IAreaAtuacaoRepositorio, AreaAtuacaoRepositorio>();
         servicos.AddScoped<IClienteRepositorio, ClienteRepositorio>();
         servicos.AddScoped<IProcessoRepositorio, ProcessoRepositorio>();
+        servicos.AddScoped<IProcessoConsultaRepositorio, ProcessoConsultaRepositorio>();
         servicos.AddScoped<IDocumentoRepositorio, DocumentoRepositorio>();
         servicos.AddScoped<IAtividadeRepositorio, AtividadeRepositorio>();
         servicos.AddScoped<ISolicitacaoRepositorio, SolicitacaoRepositorio>();
@@ -59,6 +62,9 @@ public static class DependencyInjection
         servicos.AddScoped<IResponsaveisDeAtividade, ResponsaveisDeAtividade>();
         servicos.AddScoped<IConsultaDeAuditoria, ConsultaDeAuditoria>();
         servicos.AddScoped<SemeadorInicial>();
+
+        // Os geradores não guardam estado: um só serve todas as requisições.
+        servicos.AddSingleton<IGeradorDeRelatorio, GeradorDeRelatorio>();
 
         // O tipo concreto também é registrado para a aplicação poder conferir a pasta ao iniciar.
         servicos.AddSingleton(sp => new ArmazenamentoEmDisco(

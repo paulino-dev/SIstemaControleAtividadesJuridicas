@@ -253,6 +253,12 @@
     /// <summary>A data da agenda de onde se veio (<c>?data=</c>).</summary>
     [SupplyParameterFromQuery(Name = "data")] public string? DataDeOrigem { get; set; }
 
+    /// <summary>
+    /// O tipo em que a agenda de origem estava filtrada (<c>?tipo=</c>): o voltar e o Cancelar o levam, e o evento novo
+    /// já vem com ele. Depois de salvar o novo, a agenda abre sem ele (o evento salvo pode ser de outro tipo).
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "tipo")] public string? TipoDeOrigem { get; set; }
+
     private EstadoDeCarga _estado = EstadoDeCarga.Carregando;
     private string? _erroDaCarga;
     private bool _podeEditar = true;
@@ -311,7 +317,7 @@
     private string Titulo => Id is null ? "Novo evento" : "Editar evento";
 
     // A origem recebida, só com o que a agenda aceitaria ("" sem origem).
-    private string ConsultaRecebida => PeriodoDaAgenda.ConsultaDeOrigem(VisaoDeOrigem, DataDeOrigem);
+    private string ConsultaRecebida => PeriodoDaAgenda.ConsultaDeOrigem(VisaoDeOrigem, DataDeOrigem, TipoDeOrigem);
 
     // O voltar, o X do mobile e o Cancelar: a agenda de onde se veio (novo) ou a ficha do evento, com a origem (edição).
     private string Voltar => Id is { } id ? PeriodoDaAgenda.Ficha(id, ConsultaRecebida) : $"/agenda{ConsultaRecebida}";
@@ -448,8 +454,8 @@
         }
         else
         {
-            // Evento novo: hoje, às 09:00, uma hora, Reunião (os padrões do formulário de antes da fase).
-            _form = new Formulario { Data = Hoje(), Hora = new TimeOnly(9, 0) };
+            // Evento novo: hoje, às 09:00, uma hora; o tipo em que a agenda de origem estava filtrada, ou Reunião.
+            _form = new Formulario { Data = Hoje(), Hora = new TimeOnly(9, 0), Tipo = PeriodoDaAgenda.LerTipo(TipoDeOrigem) ?? TipoEvento.Reuniao };
 
             // O servidor sempre inclui quem cria; o formulário já mostra isso, marcado e travado.
             if (pessoas.All(p => p.Id != eu.Id)) pessoas.Add(new Pessoa(eu.Id, eu.Nome, true));

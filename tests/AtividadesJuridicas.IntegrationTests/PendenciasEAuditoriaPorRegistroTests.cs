@@ -103,9 +103,9 @@ public class PendenciasEAuditoriaPorRegistroTests(BancoFixture banco) : TesteCom
         var diretor = await ExecutarAsync(_diana, new ObterPendenciasDoUsuario(davi));
 
         pedro.Sucesso.Should().BeTrue(pedro.Mensagem);
-        pedro.Valor.Should().Be(new PendenciasDoUsuario(PartesPendentes: 1, RevisoesEmAberto: 0, EventosFuturos: 2),
+        pedro.Valor.Should().Be(new PendenciasDoUsuario(PartesPendentes: 1, RevisoesPendentes: 0, EventosFuturos: 2),
             "só a parte da atividade pendente; o evento futuro e o que está em andamento");
-        paula.Valor.Should().Be(new PendenciasDoUsuario(PartesPendentes: 1, RevisoesEmAberto: 0, EventosFuturos: 1),
+        paula.Valor.Should().Be(new PendenciasDoUsuario(PartesPendentes: 1, RevisoesPendentes: 0, EventosFuturos: 1),
             "a parte da atividade em que só Pedro concluiu; o evento do qual Pedro foi retirado");
         diretor.Valor.Should().Be(new PendenciasDoUsuario(0, 1, 0), "só a atividade feita aguarda a revisão dele");
     }
@@ -181,16 +181,31 @@ public class PendenciasEAuditoriaPorRegistroTests(BancoFixture banco) : TesteCom
     }
 
     [Fact]
+    public async Task Pendencias_com_suspensa_e_cancelada()
+    {
+        var davi = await NovoUsuarioAsync("Davi Diretor", "davi@x.com", TipoPerfil.Diretoria);
+        var suspensa = await CriarAtividadeAsync("Suspensa");
+        await DirecionarAsync(suspensa, davi, _pedro);
+        (await ExecutarAsync(_diana, new SuspenderAtividade(suspensa, "Aguardando o cliente"))).Sucesso.Should().BeTrue();
+        var cancelada = await CriarAtividadeAsync("Cancelada");
+        await DirecionarAsync(cancelada, davi, _pedro);
+        (await ExecutarAsync(_diana, new CancelarAtividade(cancelada, "O cliente desistiu"))).Sucesso.Should().BeTrue();
+
+        (await ContarAsync(_pedro, DateTime.UtcNow)).PartesPendentes.Should().Be(1, "a parte da suspensa segue pendente");
+        (await ContarAsync(davi, DateTime.UtcNow)).RevisoesPendentes.Should().Be(1, "a revisão da cancelada não pesa");
+    }
+
+    [Fact]
     public async Task Revisor_de_atividade_excluida_nao_conta_revisao()
     {
         var davi = await NovoUsuarioAsync("Davi Diretor", "davi@x.com", TipoPerfil.Diretoria);
         var atividade = await CriarAtividadeAsync("Será excluída");
         await DirecionarAsync(atividade, davi, _pedro);
-        (await ContarAsync(davi, DateTime.UtcNow)).RevisoesEmAberto.Should().Be(1);
+        (await ContarAsync(davi, DateTime.UtcNow)).RevisoesPendentes.Should().Be(1);
 
         (await ExecutarAsync(_diana, new ExcluirAtividade(atividade))).Sucesso.Should().BeTrue();
 
-        (await ContarAsync(davi, DateTime.UtcNow)).RevisoesEmAberto.Should().Be(0);
+        (await ContarAsync(davi, DateTime.UtcNow)).RevisoesPendentes.Should().Be(0);
     }
 
     [Fact]

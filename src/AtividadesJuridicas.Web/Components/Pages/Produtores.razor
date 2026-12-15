@@ -4,100 +4,91 @@
 
 <PageTitle>Produtores</PageTitle>
 
-<CabecalhoDePagina Titulo="Produtores" Subtitulo="@Subtitulo" />
+@if (!_redirecionando)
+{
+    <CabecalhoDePagina Titulo="Produtores" Subtitulo="@Subtitulo" />
 
-@if (!_carregado)
-{
-    <p class="aj-subtitulo" role="status">Carregando…</p>
-}
-else if (!_autorizado)
-{
-    <Aviso Tipo="TipoDeAviso.Erro">Acesso negado.</Aviso>
-}
-else if (_erroDaLista is not null || _produtores.Count == 0)
-{
-    <EstadoDaLista Erro="@_erroDaLista" Vazio="true" TextoDeVazio="Nenhum produtor." TentarDeNovo="TentarDeNovoAsync" />
-}
-else
-{
-    <div class="@(_escolhido is null ? "aj-lado-a-lado" : "aj-lado-a-lado aj-lado-a-lado--painel-largo")">
+    @if (!_carregado)
+    {
+        <p class="aj-subtitulo" role="status">Carregando…</p>
+    }
+    else if (!_autorizado)
+    {
+        <Aviso Tipo="TipoDeAviso.Erro">Acesso negado.</Aviso>
+    }
+    else if (_erroDaLista is not null || _produtores.Count == 0)
+    {
+        <EstadoDaLista Erro="@_erroDaLista" Vazio="true" TextoDeVazio="Nenhum produtor." TentarDeNovo="TentarDeNovoAsync" />
+    }
+    else
+    {
         <div class="aj-so-desktop">
-            <div class="aj-lado-a-lado__lista">
-                <div class="aj-tabela-caixa">
-                    <table class="aj-tabela">
-                        <thead><tr><th scope="col">Nome</th><th scope="col">Perfil</th><th scope="col">OAB</th><th scope="col">Situação</th><th scope="col"><span class="aj-so-leitor">Ações</span></th></tr></thead>
-                        <tbody>
-                            @foreach (var produtor in _produtores)
-                            {
-                                <tr class="@ClasseDaLinha(produtor)" @key="produtor.Id">
-                                    <td class="aj-tabela__principal">@produtor.Nome</td>
-                                    <td>@produtor.PerfilNome</td>
-                                    <td class="aj-tabela__data">@Ou(produtor.NumeroOab)</td>
-                                    <td>@(produtor.Ativo ? "Ativo" : "Inativo")</td>
-                                    <td class="aj-tabela__acao">
-                                        @if (produtor.Id == _escolhido?.Id)
-                                        {
-                                            <span class="aj-tabela__marca">Em acompanhamento</span>
-                                        }
-                                        else
-                                        {
-                                            <a href="@Endereco(produtor)" class="aj-botao aj-botao--fantasma aj-botao--seta">Acompanhar<Icone Nome="avancar" /></a>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+            <div class="aj-tabela-caixa">
+                <table class="aj-tabela">
+                    <thead><tr><th scope="col">Nome</th><th scope="col">Perfil</th><th scope="col">OAB</th><th scope="col">Situação</th><th scope="col"><span class="aj-so-leitor">Ações</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var produtor in _produtores)
+                        {
+                            <tr class="@(produtor.Ativo ? null : "aj-tabela__linha--inativa")" @key="produtor.Id">
+                                <td class="aj-tabela__principal">@produtor.Nome</td>
+                                <td>@produtor.PerfilNome</td>
+                                <td class="aj-tabela__data">@Ou(produtor.NumeroOab)</td>
+                                <td>@Situacao(produtor)</td>
+                                <td class="aj-tabela__acao"><a href="@Endereco(produtor)" class="aj-botao aj-botao--fantasma aj-botao--seta" aria-label="@Rotulo(produtor)">Ver produtividade<Icone Nome="avancar" /></a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
 
-        @if (_escolhido is { } escolhido)
-        {
-            @* O painel é do produtor do endereço: trocar de produtor troca o painel (a chave), e o mês volta ao corrente. *@
-            <PainelDeProdutividade @key="escolhido.Id" ProdutorId="escolhido.Id" ProdutorNome="@escolhido.Nome"
-                                   OnAcessoEncerrado="EncerrarAcesso" SeletorDoProdutor="SeletorDoProdutor" />
-        }
-        else
-        {
-            <div class="aj-tablet-mobile">
-                <div class="aj-linha-filtros aj-linha-filtros--empilha">@SeletorDoProdutor</div>
+        <div class="aj-tablet-mobile">
+            <div class="aj-grade">
+                @foreach (var produtor in _produtores)
+                {
+                    <a href="@Endereco(produtor)" class="@(produtor.Ativo ? "aj-cartao" : "aj-cartao aj-cartao--inativo")" aria-label="@Rotulo(produtor)" @key="produtor.Id">
+                        <span class="aj-cartao__titulo">@produtor.Nome</span>
+                        <span class="aj-cartao__meta">@RotulosDeProdutividade.Identificacao(produtor.PerfilNome, produtor.NumeroOab)</span>
+                        <span class="aj-cartao__rodape"><span class="aj-cartao__nota">Ver produtividade</span><span class="aj-cartao__situacao">@Situacao(produtor)</span></span>
+                    </a>
+                }
             </div>
-        }
-    </div>
+        </div>
+
+        @* O celular fica sem a explicação, como no quadro. *@
+        <div class="aj-desktop-tablet">
+            <p class="aj-ajuda">Produtividade: atividades concluídas no mês em que a pessoa é responsável, separadas por complexidade.</p>
+        </div>
+    }
 }
 
 @code {
-    /// <summary>O produtor escolhido, no endereço (<c>?produtor=</c>). Texto que não é um id de produtor da lista não abre nada.</summary>
+    /// <summary>
+    /// O endereço antigo (<c>/produtores?produtor={id}</c>), de antes da tela do produtor: só serve para redirecionar.
+    /// </summary>
     [SupplyParameterFromQuery(Name = "produtor")] public string? ProdutorNoEndereco { get; set; }
 
+    private bool _redirecionando;
     private bool _carregado;
     private bool _autorizado;
     private IReadOnlyList<UsuarioResumo> _produtores = [];
-    private UsuarioResumo? _escolhido;
     private string? _erroDaLista;
 
     private string? Subtitulo => _carregado && _autorizado && _erroDaLista is null && _produtores.Count > 0
-        ? Contagem.De(_produtores.Count, "produtor", "produtores")
+        ? Contagem.ComInativos(_produtores.Count, _produtores.Count(p => !p.Ativo), "produtor", "produtores", "inativo", "inativos")
         : null;
-
-    /// <summary>O campo "Produtor" do tablet e do mobile: na linha de filtros da página, ou dentro do painel quando há escolha.</summary>
-    private RenderFragment SeletorDoProdutor => @<label class="aj-campo-filtro aj-campo-filtro--largo">
-        <span>Produtor</span>
-        <select class="aj-campo-filtro__controle" value="@(_escolhido?.Id.ToString() ?? string.Empty)" @onchange="Escolher">
-            @if (_escolhido is null)
-            {
-                <option value="">Escolha o produtor</option>
-            }
-            @foreach (var produtor in _produtores)
-            {
-                <option value="@produtor.Id">@NomeNoSeletor(produtor)</option>
-            }
-        </select>
-    </label>;
 
     protected override async Task OnInitializedAsync()
     {
+        // O endereço antigo vai para a tela do produtor antes de qualquer consulta. Com
+        // BlazorDisableThrowNavigationException=true no projeto, o NavigateTo não interrompe o método: daí o return.
+        if (Guid.TryParse(ProdutorNoEndereco, out var id))
+        {
+            _redirecionando = true;
+            Navegacao.NavigateTo(RotulosDeProdutividade.EnderecoDoProdutor(id, null), replace: true);
+            return;
+        }
+
         // Quem não é da Diretoria nem chega a pedir a lista de usuários: abrir a página não vira acesso negado na auditoria.
         _autorizado = await Despachante.EnviarAsync(new ObterMeuAcesso()) is { EhDiretoria: true };
         if (_autorizado)
@@ -115,6 +106,7 @@ else
         if (resultado.Erro == TipoErro.AcessoNegado)
         {
             _autorizado = false;
+            _produtores = [];
             return;
         }
 
@@ -131,49 +123,13 @@ else
             .OrderBy(u => u.Nome, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    private async Task TentarDeNovoAsync()
-    {
-        await CarregarAsync();
-        EscolherDoEndereco();
-    }
+    private Task TentarDeNovoAsync() => CarregarAsync();
 
-    protected override void OnParametersSet() => EscolherDoEndereco();
+    private static string Endereco(UsuarioResumo produtor) => RotulosDeProdutividade.EnderecoDoProdutor(produtor.Id, null);
 
-    private void EscolherDoEndereco()
-    {
-        // Só vale quem está na lista de produtores: o resto do endereço não abre painel nem consulta.
-        _escolhido = Guid.TryParse(ProdutorNoEndereco, out var id)
-            ? _produtores.FirstOrDefault(p => p.Id == id)
-            : null;
-    }
+    private static string Rotulo(UsuarioResumo produtor) => $"Ver produtividade de {produtor.Nome}";
 
-    private void Escolher(ChangeEventArgs e)
-    {
-        if (Guid.TryParse(e.Value as string, out var id) && _produtores.FirstOrDefault(p => p.Id == id) is { } produtor)
-        {
-            Navegacao.NavigateTo(Endereco(produtor));
-        }
-    }
-
-    private static string Endereco(UsuarioResumo produtor) => $"/produtores?produtor={produtor.Id}";
-
-    private string? ClasseDaLinha(UsuarioResumo produtor)
-    {
-        var classes = new List<string>();
-        if (!produtor.Ativo) classes.Add("aj-tabela__linha--inativa");
-        if (produtor.Id == _escolhido?.Id) classes.Add("aj-tabela__linha--selecionada");
-        return classes.Count == 0 ? null : string.Join(' ', classes);
-    }
-
-    private static string NomeNoSeletor(UsuarioResumo produtor) => produtor.Ativo ? produtor.Nome : $"{produtor.Nome} (inativo)";
+    private static string Situacao(UsuarioResumo produtor) => produtor.Ativo ? "Ativo" : "Inativo";
 
     private static string Ou(string? texto) => string.IsNullOrWhiteSpace(texto) ? "—" : texto;
-
-    /// <summary>Uma resposta de acesso negado encerra a tela: nada do que estava aberto continua visível.</summary>
-    private void EncerrarAcesso()
-    {
-        _autorizado = false;
-        _produtores = [];
-        _escolhido = null;
-    }
 }
