@@ -20,7 +20,7 @@ namespace AtividadesJuridicas.Application.Solicitacoes;
 /// </summary>
 public sealed record CriarAtividadeDaSolicitacao(
     Guid SolicitacaoId, uint VersaoDaSolicitacao, string Titulo, string Descricao, DateOnly? DataEntrega,
-    Guid? ProcessoId, Guid? AreaAtuacaoId, int Complexidade, bool AnexarDescricaoComoComentario,
+    Guid? ProcessoId, Guid? AreaAtuacaoId, int Complexidade, bool Urgente, bool AnexarDescricaoComoComentario,
     IReadOnlyList<Guid> DocumentosDaSolicitacao, bool ConfirmouSolicitacaoCancelada = false)
     : IRequisicao<Resultado<Guid>>;
 
@@ -76,7 +76,7 @@ public sealed class CriarAtividadeDaSolicitacaoManipulador(
                 requisicao.Titulo, requisicao.Descricao, requisicao.DataEntrega, requisicao.Complexidade);
             var vinculo = VinculoDaAtividade.Criar(solicitacao.ClienteId, processo, requisicao.AreaAtuacaoId);
             var atividade = Atividade.Criar(
-                dados, vinculo, TipoAutor.Usuario, ator.Id, relogio.AgoraUtc, solicitacao.Id);
+                dados, vinculo, TipoAutor.Usuario, ator.Id, relogio.AgoraUtc, solicitacao.Id, requisicao.Urgente);
 
             var comentario = requisicao.AnexarDescricaoComoComentario
                 ? AtividadeComentario.Criar(atividade.Id, ator.Id, solicitacao.Descricao, relogio.AgoraUtc)

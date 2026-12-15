@@ -45,7 +45,7 @@ public class CalendarioDeAtividadesTests(BancoFixture banco) : TesteComBanco(ban
         bool semData = false)
     {
         var criada = await ExecutarAsync(_diana, new SalvarAtividade(
-            null, titulo, "Descrição.", semData ? null : entrega ?? Dia, cliente, null, area, 1));
+            null, titulo, "Descrição.", semData ? null : entrega ?? Dia, cliente, null, area, 1, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         return criada.Valor;
     }

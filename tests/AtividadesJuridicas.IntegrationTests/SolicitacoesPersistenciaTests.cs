@@ -119,7 +119,7 @@ public class SolicitacoesPersistenciaTests(BancoFixture banco) : TesteComBanco(b
     private async Task<Guid> AtividadeAsync(string titulo)
     {
         var criada = await ExecutarAsync(_admin, new SalvarAtividade(
-            null, titulo, "Texto da atividade.", new DateOnly(2090, 6, 15), _maria, null, null, 1));
+            null, titulo, "Texto da atividade.", new DateOnly(2090, 6, 15), _maria, null, null, 1, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         return criada.Valor;
     }

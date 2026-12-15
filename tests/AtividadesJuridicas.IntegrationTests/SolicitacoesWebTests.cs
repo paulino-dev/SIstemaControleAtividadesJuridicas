@@ -274,7 +274,7 @@ public class SolicitacoesWebTests(BancoFixture banco) : IAsyncLifetime
         var emAtividade = await OutraSolicitacaoAsync();
         var lida = (await _app.ExecutarAsync(diretoria, new ObterSolicitacao(emAtividade))).Valor!;
         var criada = await _app.ExecutarAsync(diretoria, new CriarAtividadeDaSolicitacao(
-            emAtividade, lida.Versao, "Emitir a certidão", "Prazo de 15 dias.", null, null, null, 1, false, []));
+            emAtividade, lida.Versao, "Emitir a certidão", "Prazo de 15 dias.", null, null, null, 1, false, false, []));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         ficha = await PaginaAsync(admin, $"/solicitacoes/{emAtividade}");
         ficha.Should().Contain($"href=\"/atividades/{criada.Valor}\"").And.Contain("Ver atividade")

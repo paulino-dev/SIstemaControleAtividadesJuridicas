@@ -535,14 +535,14 @@
             var resultado = _solicitacao is { } solicitacao
                 ? await Despachante.EnviarAsync(new CriarAtividadeDaSolicitacao(
                     solicitacao.Id, solicitacao.Versao, _form.Titulo, _form.Descricao, _form.DataEntrega,
-                    _processo?.Id, AreaEnviada, _form.Complexidade, _anexarComentario,
+                    _processo?.Id, AreaEnviada, _form.Complexidade, false, _anexarComentario,
                     [.. solicitacao.Documentos.Select(d => d.Id).Where(_marcados.Contains)], confirmouCancelada))
                 : await Despachante.EnviarAsync(new SalvarAtividade(
                     Id, _form.Titulo, _form.Descricao, _form.DataEntrega,
                     _clienteId == Guid.Empty ? null : _clienteId,
                     _processo?.Id,
                     AreaEnviada,
-                    _form.Complexidade,
+                    _form.Complexidade, false,
                     // Na edição, a versão com que a tela carregou a atividade; atividade nova não tem.
                     Id is null ? null : _versao));
 

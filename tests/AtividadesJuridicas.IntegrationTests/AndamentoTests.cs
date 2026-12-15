@@ -51,7 +51,7 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
         string titulo, Guid? cliente, Guid? processo = null, string descricao = "Texto da atividade.")
     {
         var criada = await ExecutarAsync(_admin, new SalvarAtividade(
-            null, titulo, descricao, Entrega, cliente, processo, null, 1));
+            null, titulo, descricao, Entrega, cliente, processo, null, 1, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         return criada.Valor;
     }
@@ -155,7 +155,7 @@ public class AndamentoTests(BancoFixture banco) : TesteComBanco(banco)
 
         (await ExecutarAsync(_admin, new ExcluirAtividade(excluida))).Sucesso.Should().BeTrue();
         var edicao = await ExecutarAsync(_admin, new SalvarAtividade(
-            trocada, "Muda de cliente", "Texto da atividade.", Entrega, _jose, null, null, 1));
+            trocada, "Muda de cliente", "Texto da atividade.", Entrega, _jose, null, null, 1, false));
         edicao.Sucesso.Should().BeTrue(edicao.Mensagem);
 
         var daCarla = await AndamentoAsync(_carla);

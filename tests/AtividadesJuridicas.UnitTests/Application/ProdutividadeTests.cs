@@ -39,7 +39,7 @@ public class ProdutividadeTests
 
     private Task<Resultado<Guid>> Salvar(Guid? id, string titulo, int complexidade, Guid? cliente) =>
         new SalvarAtividadeManipulador(_c.Como(Diana), _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Relogio, _c.Unidade, _c.Documentos)
-            .ManipularAsync(new SalvarAtividade(id, titulo, "Descrição.", Entrega, cliente, null, null, complexidade), default);
+            .ManipularAsync(new SalvarAtividade(id, titulo, "Descrição.", Entrega, cliente, null, null, complexidade, false), default);
 
     private Task<Resultado> Concluir(Usuario quem, Guid id) =>
         new ConcluirMinhaParteManipulador(_c.Como(quem), _c.Atividades, _c.Relogio, _c.Unidade, _c.Auditoria)

@@ -63,7 +63,7 @@ public class AtividadeDaSolicitacaoTests(BancoFixture banco) : TesteComBanco(ban
         Guid solicitacao, uint versao, IReadOnlyList<Guid>? documentos = null, bool comentario = false,
         bool confirmou = false, string titulo = "Preparar a certidão") =>
         ExecutarAsync(_admin, new CriarAtividadeDaSolicitacao(
-            solicitacao, versao, titulo, "Prazo de 15 dias.", new DateOnly(2090, 6, 15), null, null, 1, comentario,
+            solicitacao, versao, titulo, "Prazo de 15 dias.", new DateOnly(2090, 6, 15), null, null, 1, false, comentario,
             documentos ?? [], confirmou));
 
     private async Task<Guid> CriadaAsync(Guid solicitacao, IReadOnlyList<Guid>? documentos = null)

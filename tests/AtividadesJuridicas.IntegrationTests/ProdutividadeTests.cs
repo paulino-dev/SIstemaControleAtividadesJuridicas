@@ -50,7 +50,7 @@ public class ProdutividadeTests(BancoFixture banco) : TesteComBanco(banco)
     private async Task<Guid> DirecionadaAsync(string titulo, int complexidade, Guid? cliente, params Guid[] responsaveis)
     {
         var criada = await ExecutarAsync(_diana, new SalvarAtividade(
-            null, titulo, "Descrição.", Entrega, cliente, null, null, complexidade));
+            null, titulo, "Descrição.", Entrega, cliente, null, null, complexidade, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         var definida = await ExecutarAsync(_diana, new DefinirResponsaveisDaAtividade(
             criada.Valor, [.. responsaveis.Select(r => new ResponsavelEntrada(r, null))], _diana));
@@ -113,7 +113,7 @@ public class ProdutividadeTests(BancoFixture banco) : TesteComBanco(banco)
         processo.Sucesso.Should().BeTrue(processo.Mensagem);
 
         var criada = await ExecutarAsync(_diana, new SalvarAtividade(
-            null, "Contestação", "Descrição.", new DateOnly(2026, 10, 20), _maria, processo.Valor, area, 2));
+            null, "Contestação", "Descrição.", new DateOnly(2026, 10, 20), _maria, processo.Valor, area, 2, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         (await ExecutarAsync(_diana, new DefinirResponsaveisDaAtividade(
             criada.Valor, [new ResponsavelEntrada(_pedro, null), new ResponsavelEntrada(_paula, null)], _diana))).Sucesso.Should().BeTrue();

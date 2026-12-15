@@ -26,7 +26,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         _pedro = await _app.CriarPedroAsync();
 
         var contestacao = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2020, 1, 15), null, null, null, 2));
+            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2020, 1, 15), null, null, null, 2, false));
         contestacao.Sucesso.Should().BeTrue(contestacao.Mensagem);
         _contestacao = contestacao.Valor;
         var direcionada = await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
@@ -34,7 +34,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         direcionada.Sucesso.Should().BeTrue(direcionada.Mensagem);
 
         var interno = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Recurso interno", "Sem responsáveis.", null, null, null, null, 3));
+            null, "Recurso interno", "Sem responsáveis.", null, null, null, null, 3, false));
         interno.Sucesso.Should().BeTrue(interno.Mensagem);
     }
 
@@ -288,7 +288,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
             null, new DadosDoClienteEntrada("Maria Silva", null, null, new EnderecoEntrada(), null), "529.982.247-25", null, null));
         cliente.Sucesso.Should().BeTrue(cliente.Mensagem);
         var comCliente = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Petição da Maria", "Texto.", null, cliente.Valor, null, null, 1));
+            null, "Petição da Maria", "Texto.", null, cliente.Valor, null, null, 1, false));
         comCliente.Sucesso.Should().BeTrue(comCliente.Mensagem);
 
         var daAtividadeComCliente = await FormularioAsync(comCliente.Valor);

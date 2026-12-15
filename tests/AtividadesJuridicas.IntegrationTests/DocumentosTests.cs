@@ -448,7 +448,7 @@ public class DocumentosTests(BancoFixture banco) : TesteComBanco(banco)
     public async Task Banco_aceita_documento_de_atividade_sem_cliente()
     {
         var atividade = (await ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Elaborar contestação", "Prazo de 15 dias.", null, null, null, null, 1))).Valor;
+            null, "Elaborar contestação", "Prazo de 15 dias.", null, null, null, null, 1, false))).Valor;
 
         await InserirDocumentoCruAsync(CategoriaDocumento.DocumentoAtividade, clienteId: null, atividadeId: atividade);
     }
@@ -519,7 +519,7 @@ public class DocumentosTests(BancoFixture banco) : TesteComBanco(banco)
         var geral = Documento.CriarGeral(_maria, null, ArquivoNovo("g.pdf"), []);
         var contrato = Documento.CriarContratoDeHonorarios(_maria, null, ArquivoNovo("c.pdf"));
         var atividade = (await ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Elaborar contestação", "Prazo de 15 dias.", null, null, null, null, 1))).Valor;
+            null, "Elaborar contestação", "Prazo de 15 dias.", null, null, null, null, 1, false))).Valor;
         var daAtividade = Documento.CriarDeAtividade(atividade, null, null, ArquivoNovo("a.pdf"));
 
         await GravarAsync(geral, contrato, daAtividade);

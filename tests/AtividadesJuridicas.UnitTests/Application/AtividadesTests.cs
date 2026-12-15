@@ -41,10 +41,10 @@ public class AtividadesTests
 
     private Task<Resultado<Guid>> Salvar(Usuario? ator, Guid? id = null, string titulo = "Elaborar contestação",
         DateOnly? entrega = null, bool semEntrega = false, Guid? cliente = null, Guid? processo = null, Guid? area = null,
-        int complexidade = 1) =>
+        int complexidade = 1, bool urgente = false) =>
         new SalvarAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Relogio, _c.Unidade, _c.Documentos)
             .ManipularAsync(new SalvarAtividade(
-                id, titulo, "Prazo de 15 dias.", semEntrega ? null : entrega ?? Entrega, cliente, processo, area, complexidade), default);
+                id, titulo, "Prazo de 15 dias.", semEntrega ? null : entrega ?? Entrega, cliente, processo, area, complexidade, urgente), default);
 
     private Task<Resultado> Definir(Usuario? ator, Guid id, Guid? revisor, params (Usuario Usuario, string? Direcionamento)[] responsaveis) =>
         new DefinirResponsaveisDaAtividadeManipulador(_c.Como(ator), _c.Atividades, _c.Usuarios, _c.Perfis, _c.Relogio, _c.Unidade, _c.Auditoria)
@@ -584,9 +584,9 @@ public class AtividadesTests
         var manipulador = new SalvarAtividadeManipulador(_c.Como(Diana), _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Relogio, _c.Unidade, _c.Documentos);
 
         var velha = await manipulador.ManipularAsync(
-            new SalvarAtividade(id, "Outro título", "Outra descrição", Entrega, null, null, null, 1, VersaoEsperada: 1u), default);
+            new SalvarAtividade(id, "Outro título", "Outra descrição", Entrega, null, null, null, 1, false, VersaoEsperada: 1u), default);
         var atual = await manipulador.ManipularAsync(
-            new SalvarAtividade(id, "Outro título", "Outra descrição", Entrega, null, null, null, 1, VersaoEsperada: 0u), default);
+            new SalvarAtividade(id, "Outro título", "Outra descrição", Entrega, null, null, null, 1, false, VersaoEsperada: 0u), default);
 
         velha.Erro.Should().Be(TipoErro.Conflito);
         velha.Mensagem.Should().Be(Alterada);
@@ -601,7 +601,7 @@ public class AtividadesTests
         var id = await CriadaAsync();
 
         var resultado = await new SalvarAtividadeManipulador(_c.Como(Diana), _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Relogio, _c.Unidade, _c.Documentos)
-            .ManipularAsync(new SalvarAtividade(id, "", "x", null, null, null, null, 1, VersaoEsperada: 1u), default);
+            .ManipularAsync(new SalvarAtividade(id, "", "x", null, null, null, null, 1, false, VersaoEsperada: 1u), default);
 
         resultado.Erro.Should().Be(TipoErro.Conflito);
     }
@@ -1057,6 +1057,21 @@ public class AtividadesTests
         doPedro.Atrasadas.Should().Be(1);
         daEsterSo.NoEscopo.Should().Be(1);
         daEsterSo.Atrasadas.Should().Be(0);
+    }
+
+    // ---- Urgente ----
+
+    [Fact]
+    public async Task Salvar_grava_a_marca_na_criacao_e_na_edicao()
+    {
+        var id = (await Salvar(Diana, urgente: true)).Valor;
+        NoRepositorio(id).Urgente.Should().BeTrue();
+
+        (await Salvar(Diana, id: id, urgente: false)).Sucesso.Should().BeTrue();
+        NoRepositorio(id).Urgente.Should().BeFalse();
+
+        (await Salvar(Diana, id: id, urgente: true)).Sucesso.Should().BeTrue();
+        NoRepositorio(id).Urgente.Should().BeTrue();
     }
 
     // ---- Complexidade ----

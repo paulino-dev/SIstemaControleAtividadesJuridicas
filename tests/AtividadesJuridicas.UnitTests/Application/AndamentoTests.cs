@@ -35,7 +35,7 @@ public class AndamentoTests
     {
         var resultado = await new SalvarAtividadeManipulador(
                 _c.Como(_c.Diretor), _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Relogio, _c.Unidade, _c.Documentos)
-            .ManipularAsync(new SalvarAtividade(null, titulo, "Texto.", Entrega, cliente?.Id, null, null, 1), default);
+            .ManipularAsync(new SalvarAtividade(null, titulo, "Texto.", Entrega, cliente?.Id, null, null, 1, false), default);
         resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
         return resultado.Valor;
     }
