@@ -55,7 +55,9 @@ else
             <label class="aj-opcao aj-opcao--solta"><input type="checkbox" class="aj-opcao__caixa" @bind="_filtro.SomenteUrgentes" />Só urgentes</label>
             @if (_ator.EhDiretoria)
             {
-                <label class="aj-opcao aj-opcao--solta" title="@AjudaDeMinhas"><input type="checkbox" class="aj-opcao__caixa" @bind="_filtro.SomenteMinhas" />Só as minhas</label>
+                @* O title mostra a ajuda ao passar o mouse; o leitor de tela a recebe pelo aria-describedby. *@
+                <label class="aj-opcao aj-opcao--solta" title="@AjudaDeMinhas"><input type="checkbox" class="aj-opcao__caixa" aria-describedby="ajuda-de-minhas-na-barra" @bind="_filtro.SomenteMinhas" />Só as minhas</label>
+                <span class="aj-so-leitor" id="ajuda-de-minhas-na-barra">@AjudaDeMinhas</span>
             }
             <button type="submit" class="aj-botao aj-botao--secundario">Buscar</button>
         </form>
@@ -92,10 +94,11 @@ else
     </div>
 
     @* O que a lista está mostrando, nas três visões: o total filtrado e os filtros aplicados (no mobile, a paginação não
-       mostra o total). Só com algum filtro, e com a consulta respondida. *@
-    @if (_erro is null && _aplicado.TemAlgumFiltro)
+       mostra o total). Só com algum filtro, e com a consulta respondida: os filtros são os da página à vista, para o
+       total não se misturar com os filtros de uma consulta ainda em curso. *@
+    @if (_erro is null && _filtroDaPagina is { TemAlgumFiltro: true } daPagina)
     {
-        <p class="aj-ajuda">@TextosDeAtividade.FiltrosAplicados(_pagina.Total, _aplicado, NomeDoUsuario)</p>
+        <p class="aj-ajuda">@TextosDeAtividade.FiltrosAplicados(_pagina.Total, daPagina, NomeDoUsuario)</p>
     }
 
     <EstadoDaLista Erro="@_erro" Vazio="@(_pagina.Itens.Count == 0)" TextoDeVazio="Nenhuma atividade." TentarDeNovo="() => CarregarAsync(_paginaPedida)">
@@ -180,6 +183,9 @@ else
     private Filtro _filtro = new();
     private FiltroDaLista _aplicado = FiltroDaLista.Nenhum;
     private PaginaDeAtividades _pagina = Vazia;
+
+    // O filtro com que a página à vista foi consultada (nulo sem página).
+    private FiltroDaLista? _filtroDaPagina;
     private int _paginaPedida = 1;
     private string? _erro;
     private string? _erroDosUsuarios;
@@ -299,7 +305,8 @@ else
     {
         _paginaPedida = pagina;
         Guardado.Guardar(new ListaGuardada(_aplicado, pagina, _chaveDeOrigem));
-        var resultado = await Despachante.EnviarAsync(_aplicado.Consulta(pagina));
+        var consultado = _aplicado;
+        var resultado = await Despachante.EnviarAsync(consultado.Consulta(pagina));
 
         if (resultado.Erro == TipoErro.AcessoNegado)
         {
@@ -312,11 +319,13 @@ else
         {
             _erro = resultado.Mensagem ?? "Não foi possível consultar as atividades.";
             _pagina = Vazia;
+            _filtroDaPagina = null;
             return;
         }
 
         _erro = null;
         _pagina = resultado.Valor;
+        _filtroDaPagina = consultado;
 
         // Depois de mudar um filtro, a página pedida pode ter deixado de existir: volta à última.
         if (_pagina.Itens.Count == 0 && _pagina.Total > 0 && pagina > _pagina.TotalDePaginas)
@@ -394,6 +403,7 @@ else
     {
         _ator = null;
         _pagina = Vazia;
+        _filtroDaPagina = null;
         _responsaveis = [];
         _revisores = [];
         _erro = null;

@@ -244,6 +244,25 @@ public class QuadrosDeAtividadesInterativosTests : TelaInterativa
     }
 
     [Fact]
+    public void Producao_tenta_de_novo_pelo_botao_do_aviso()
+    {
+        var chamadas = 0;
+        Despachante.Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(_ => ++chamadas == 1
+            ? Resultado<QuadrosDoInicio>.Falha(TipoErro.Validacao, "O banco não respondeu.")
+            : Resultado<QuadrosDoInicio>.Ok(DaProducao));
+        var bloco = Bloco(AtorDaProducao);
+
+        var tentar = bloco.Find(".aj-aviso--erro").QuerySelectorAll("button").Single(b => b.TextContent == "Tentar de novo");
+        tentar.ClassList.Should().Contain("aj-botao--secundario");
+        tentar.Click();
+
+        bloco.WaitForAssertion(() => Quadros(bloco)[0].Nome.Should().Be("Atividades em aberto 7"));
+        bloco.FindAll(".aj-aviso--erro").Should().BeEmpty();
+        Consultas.Select(c => c.SomenteMinhas).Should().Equal(false, false);
+        Status(bloco).Should().BeEmpty("tentar de novo não troca o modo");
+    }
+
+    [Fact]
     public void Acesso_negado_chama_AoPerderAcesso()
     {
         Despachante.Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(

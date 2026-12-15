@@ -601,6 +601,26 @@ public class AtividadesInterativosTests : TelaInterativa
         Caixa(diretoria, "form.aj-barra-filtros", "Só as minhas").Should().NotBeNull();
         Caixa(diretoria, Painel, "Só as minhas").GetAttribute("aria-describedby").Should().Be("ajuda-de-minhas");
         diretoria.Find("#ajuda-de-minhas").TextContent.Should().Be("Em que você é responsável ou revisora, e as sem responsável.");
+        // Na barra do desktop, além do title, o texto vai ao leitor de tela pelo aria-describedby.
+        Caixa(diretoria, "form.aj-barra-filtros", "Só as minhas").GetAttribute("aria-describedby").Should().Be("ajuda-de-minhas-na-barra");
+        diretoria.Find("#ajuda-de-minhas-na-barra").TextContent.Should().Be("Em que você é responsável ou revisora, e as sem responsável.");
+    }
+
+    // Enquanto a consulta de um filtro novo roda, a linha continua a da página à vista: o total antigo não se junta aos
+    // filtros novos.
+    [Fact]
+    public void Linha_de_filtros_fica_com_a_pagina_a_vista_durante_a_consulta()
+    {
+        var tela = ListaEm("/atividades?urgentes=sim", AtorDaDiretoria);
+        Texto(LinhaDeFiltros(tela)!).Should().Be("1 atividade · Só urgentes");
+        var resposta = new TaskCompletionSource<Resultado<PaginaDeAtividades>>();
+        Despachante.RespondeDepois<ListarAtividades, Resultado<PaginaDeAtividades>>(resposta.Task);
+
+        Chip(tela, "Feitas").Click();
+
+        Texto(LinhaDeFiltros(tela)!).Should().Be("1 atividade · Só urgentes");
+        resposta.SetResult(Resultado<PaginaDeAtividades>.Ok(new([Contestacao], 3, 1, 20, 8, 1)));
+        tela.WaitForAssertion(() => Texto(LinhaDeFiltros(tela)!).Should().StartWith("3 atividades · Feit"));
     }
 
     [Theory]

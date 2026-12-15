@@ -22,7 +22,11 @@
 
     @if (_erro is not null)
     {
-        <Aviso Tipo="TipoDeAviso.Erro">@_erro</Aviso>
+        @* "Tentar de novo" repete o modo à vista: a Produção não tem a troca para tentar por ela. *@
+        <Aviso Tipo="TipoDeAviso.Erro">
+            <ChildContent>@_erro</ChildContent>
+            <Acoes><button type="button" class="aj-botao aj-botao--secundario" aria-disabled="@Ocupado" @onclick="TentarDeNovoAsync">Tentar de novo</button></Acoes>
+        </Aviso>
     }
     else if (_quadros is not { } quadros)
     {
@@ -75,6 +79,12 @@
 
         _minhas = minhas;
         await ConsultarAsync(anunciar: true);
+    }
+
+    private async Task TentarDeNovoAsync()
+    {
+        if (_consultando) return;
+        await ConsultarAsync(anunciar: false);
     }
 
     private async Task ConsultarAsync(bool anunciar)
