@@ -168,8 +168,9 @@ public class RelatorioDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
         (await _app.ExecutarAsync(_diana, new DefinirResponsaveisDaAtividade(
             atividade, [new ResponsavelEntrada(rafael, "SENTINELA-DIRECIONAMENTO")], _diana))).Sucesso.Should().BeTrue();
         (await _app.ExecutarAsync(_diana, new CancelarAtividade(atividade, "SENTINELA-MOTIVO"))).Sucesso.Should().BeTrue();
+        var inicioDaAudiencia = DateTime.UtcNow.AddDays(3);
         (await _app.ExecutarAsync(_diana, new SalvarEvento(
-            null, "Audiência Sentinela", null, null, TipoEvento.Audiencia, DateTime.UtcNow.AddDays(3), 60, _ana, null, null,
+            null, "Audiência Sentinela", null, null, TipoEvento.Audiencia, inicioDaAudiencia, 60, _ana, null, null,
             [rafael]))).Sucesso.Should().BeTrue();
         (await _app.ExecutarAsync(_diana, new RegistrarConsultaDoProcesso(
             processo.Valor, DateTime.UtcNow.AddMinutes(-5), null, "Andamento Sentinela."))).Sucesso.Should().BeTrue();
@@ -196,5 +197,10 @@ public class RelatorioDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
                 .And.Contain("Andamento Sentinela.").And.Contain("Processo Sentinela").And.Contain("285.741.963-55");
             texto.Should().NotContain("SENTINELA-DESCRICAO").And.NotContain("SENTINELA-DIRECIONAMENTO").And.NotContain("SENTINELA-MOTIVO");
         }
+
+        // O número do processo e as datas cabem nas colunas do PDF interno, sem quebrar no meio (a extração devolve cada
+        // linha da célula separada).
+        pdfInterno.Should().Contain(Cnj).And.Contain(Hoje().AddDays(10).ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture))
+            .And.Contain(_fuso.Formatar(inicioDaAudiencia)).And.NotContain("8.02.00 ");
     }
 }

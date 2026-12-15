@@ -159,20 +159,20 @@ public static class MontadorDoRelatorioDoCliente
     {
         List<ColunaDoRelatorio> colunas =
         [
-            new("Título", TipoDeColuna.Texto, 3),
-            new("Área", TipoDeColuna.Texto, 1.5f),
-            new("Processo", TipoDeColuna.Texto, 2.5f),
+            new("Título", TipoDeColuna.Texto, 2.2f),
+            new("Área", TipoDeColuna.Texto, 1.3f),
+            new("Processo", TipoDeColuna.Texto, 3),
             new(rotuloDaSituacao, TipoDeColuna.Texto, 1.5f),
-            new("Concluída em", TipoDeColuna.Data, 1.2f),
+            new("Concluída em", TipoDeColuna.Data, 1.4f),
         ];
         if (interna)
             colunas.AddRange(
             [
-                new("Criada em", TipoDeColuna.DataHora, 1.4f),
-                new("Entrega", TipoDeColuna.Data, 1.2f),
-                new("Responsáveis", TipoDeColuna.Texto, 2),
-                new("Revisor", TipoDeColuna.Texto, 1.5f),
-                new("Origem", TipoDeColuna.Texto, 1.6f),
+                new("Criada em", TipoDeColuna.DataHora, 1.5f),
+                new("Entrega", TipoDeColuna.Data, 1.4f),
+                new("Responsáveis", TipoDeColuna.Texto, 1.8f),
+                new("Revisor", TipoDeColuna.Texto, 1.6f),
+                new("Origem", TipoDeColuna.Texto, 1.5f),
             ]);
 
         var linhas = atividades.Select(x =>
@@ -345,9 +345,9 @@ public static class MontadorDoRelatorioDoCliente
     {
         ColunaDoRelatorio[] colunas =
         [
-            new("Data e hora", TipoDeColuna.DataHora, 1.3f),
+            new("Data e hora", TipoDeColuna.DataHora, 1.6f),
             new("Tipo", TipoDeColuna.Texto, 1),
-            new("Título", TipoDeColuna.Texto, 2.5f),
+            new("Título", TipoDeColuna.Texto, 2.4f),
             new("Local", TipoDeColuna.Texto, 2),
             new("Processo", TipoDeColuna.Texto, 2.2f),
             new("Participantes", TipoDeColuna.Texto, 2.2f),
