@@ -19,10 +19,14 @@ public class CalendarioGuardadoTests : TelaInterativa
 
     private CalendarioDeAtividadesGuardado Guardado => Services.GetRequiredService<CalendarioDeAtividadesGuardado>();
 
+    private static readonly ListaGuardada Lista =
+        new(FiltroDaLista.Nenhum with { SomenteUrgentes = true }, 2, "situacao=em-aberto&urgentes=sim");
+
     private void Guardar()
     {
         Guardado.Guardar(Filtro);
         Guardado.Guardar(Periodo);
+        Guardado.Guardar(Lista);
     }
 
     [Fact]
@@ -40,6 +44,7 @@ public class CalendarioGuardadoTests : TelaInterativa
             Navegacao.NavigateTo(endereco);
             Guardado.Filtro.Should().Be(Filtro, endereco);
             Guardado.Periodo.Should().Be(Periodo, endereco);
+            Guardado.Lista.Should().Be(Lista, endereco);
         }
     }
 
@@ -56,6 +61,17 @@ public class CalendarioGuardadoTests : TelaInterativa
 
         Guardado.Filtro.Should().BeNull();
         Guardado.Periodo.Should().BeNull();
+        Guardado.Lista.Should().BeNull();
+    }
+
+    [Fact]
+    public void Limpar_apaga_tambem_a_lista()
+    {
+        Guardar();
+
+        Guardado.Limpar();
+
+        Guardado.Lista.Should().BeNull();
     }
 
     [Fact]

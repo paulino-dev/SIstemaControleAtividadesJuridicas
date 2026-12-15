@@ -12,9 +12,16 @@ public sealed record FiltroDoCalendarioAplicado(
     Guid? AreaAtuacaoId, bool SemArea, PessoasDoCalendario? Pessoas, bool IncluirEncerradasESuspensas);
 
 /// <summary>
-/// O filtro e o último período do calendário de atividades, guardados na conexão enquanto o usuário está na seção
-/// Atividades (a lista, o calendário, a ficha e as telas da atividade). Sair da seção, ou clicar no item "Atividades"
-/// do menu, apaga os dois. Vive no escopo do circuito, como <see cref="Recados"/>: o F5 começa vazio.
+/// A lista de atividades como ficou: o filtro aplicado, a página e a chave dos parâmetros do endereço com que ela foi
+/// aberta (<see cref="FiltroDaUrl.Chave"/>).
+/// </summary>
+public sealed record ListaGuardada(FiltroDaLista Filtro, int Pagina, string ChaveDaUrl);
+
+/// <summary>
+/// O filtro e o último período do calendário de atividades, e a lista de atividades como ficou, guardados na conexão
+/// enquanto o usuário está na seção Atividades (a lista, o calendário, a ficha e as telas da atividade). Sair da
+/// seção, ou clicar no item "Atividades" do menu, apaga tudo. Vive no escopo do circuito, como <see cref="Recados"/>:
+/// o F5 começa vazio.
 /// </summary>
 public sealed class CalendarioDeAtividadesGuardado : IDisposable
 {
@@ -34,10 +41,16 @@ public sealed class CalendarioDeAtividadesGuardado : IDisposable
 
     public void Guardar(PeriodoDoCalendario periodo) => Periodo = periodo;
 
+    /// <summary>A lista de atividades da última consulta: o "← Atividades" da ficha volta a ela.</summary>
+    public ListaGuardada? Lista { get; private set; }
+
+    public void Guardar(ListaGuardada lista) => Lista = lista;
+
     public void Limpar()
     {
         Filtro = null;
         Periodo = null;
+        Lista = null;
     }
 
     /// <summary>O endereço do botão "Calendário": o do último período guardado, ou o mês de hoje.</summary>

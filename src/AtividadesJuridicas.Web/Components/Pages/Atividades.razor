@@ -1,6 +1,7 @@
 @page "/atividades"
 @inject IDespachante Despachante
 @inject Recados Recados
+@inject CalendarioDeAtividadesGuardado Guardado
 
 <PageTitle>Atividades</PageTitle>
 
@@ -190,6 +191,9 @@ else
     private bool _urlAplicada;
     private string _chaveDaUrl = "";
 
+    // A chave do endereço com que a lista foi aberta, a que vai guardada: a da lista restaurada, quando houve restauração.
+    private string _chaveDeOrigem = "";
+
     // O acesso e os usuários já chegaram. Antes disso, outro endereço não decide nada: a carga do fim de
     // OnInitializedAsync lê o endereço mais recente.
     private bool _iniciado;
@@ -214,15 +218,30 @@ else
         if (_ator is not null && (!_urlAplicada || !string.Equals(chave, _chaveDaUrl, StringComparison.Ordinal)))
         {
             // O recado de outra tela vale para a chegada; trocar de endereço com a tela aberta o tira.
-            _recado = _urlAplicada ? null : Recados.Retirar();
+            var primeiraCarga = !_urlAplicada;
+            _recado = primeiraCarga ? Recados.Retirar() : null;
             _urlAplicada = true;
             _chaveDaUrl = chave;
-            var doEndereco = FiltroDaUrl.Ler(Situacao, Prazo, Urgentes, Minhas);
-            // "Só as minhas" é da Diretoria: para a Produção o parâmetro não vale (e a caixa não aparece).
-            _aplicado = _ator.EhDiretoria ? doEndereco : doEndereco with { SomenteMinhas = false };
-            _filtro = Filtro.Do(_aplicado);
             _filtrosAbertos = false;
-            await CarregarAsync(1);
+
+            // Na abertura, a lista guardada na seção volta quando o endereço não traz filtro (o "← Atividades" da ficha)
+            // ou traz o mesmo com que ela foi aberta (o "Voltar" do navegador ao endereço do atalho).
+            if (primeiraCarga && Guardado.Lista is { } guardada && (chave.Length == 0 || chave == guardada.ChaveDaUrl))
+            {
+                _chaveDeOrigem = guardada.ChaveDaUrl;
+                _aplicado = guardada.Filtro;
+                _filtro = Filtro.Do(_aplicado);
+                await CarregarAsync(guardada.Pagina);
+            }
+            else
+            {
+                _chaveDeOrigem = chave;
+                var doEndereco = FiltroDaUrl.Ler(Situacao, Prazo, Urgentes, Minhas);
+                // "Só as minhas" é da Diretoria: para a Produção o parâmetro não vale (e a caixa não aparece).
+                _aplicado = _ator.EhDiretoria ? doEndereco : doEndereco with { SomenteMinhas = false };
+                _filtro = Filtro.Do(_aplicado);
+                await CarregarAsync(1);
+            }
         }
 
         _carregado = true;
@@ -279,6 +298,7 @@ else
     private async Task ConsultarAsync(int pagina)
     {
         _paginaPedida = pagina;
+        Guardado.Guardar(new ListaGuardada(_aplicado, pagina, _chaveDeOrigem));
         var resultado = await Despachante.EnviarAsync(_aplicado.Consulta(pagina));
 
         if (resultado.Erro == TipoErro.AcessoNegado)

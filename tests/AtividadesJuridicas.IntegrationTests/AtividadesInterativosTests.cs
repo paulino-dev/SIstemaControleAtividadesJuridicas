@@ -724,4 +724,72 @@ public class AtividadesInterativosTests : TelaInterativa
         cartoes[0].QuerySelectorAll(".aj-cartao__etiquetas .aj-etiqueta--urgente").Should().ContainSingle();
         cartoes[1].QuerySelectorAll(".aj-etiqueta--urgente").Should().BeEmpty();
     }
+
+    // ---- Volta da ficha para a lista filtrada (#12) ----
+
+    // A lista aberta num endereço e levada à página 2; depois a tela é desmontada (vai-se à ficha).
+    private async Task ListaDeixadaNaFicha(string endereco, Action<IRenderedComponent<Atividades>>? mudar = null)
+    {
+        Navegacao.NavigateTo(endereco);
+        var tela = ListaDeTresPaginas(AtorDaDiretoria);
+        mudar?.Invoke(tela);
+        tela.Find(".aj-so-tablet .aj-paginacao__proxima").Click();
+        await DisposeComponentsAsync();
+        Navegacao.NavigateTo($"/atividades/{Contestacao.Id}");
+    }
+
+    [Fact]
+    public async Task Volta_sem_parametros_restaura_o_guardado()
+    {
+        await ListaDeixadaNaFicha("/atividades?situacao=em-aberto&urgentes=sim");
+        Navegacao.NavigateTo("/atividades");
+        var antes = Consultas.Count;
+
+        var tela = Desenhar<Atividades>();
+
+        Consultas.Should().HaveCount(antes + 1);
+        UltimaConsulta.Should().Be(new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto, SomenteUrgentes: true, Pagina: 2));
+        Caixa(tela, "form.aj-barra-filtros", "Só urgentes").HasAttribute("checked").Should().BeTrue();
+        Escolhida(CampoDaBarra(tela, "Situação")).Should().Be("em-aberto");
+
+        // O mesmo endereço, com a tela aberta, não consulta de novo.
+        Navegacao.NavigateTo("/atividades");
+        tela.Render();
+        Consultas.Should().HaveCount(antes + 1);
+    }
+
+    [Fact]
+    public async Task Volta_com_os_mesmos_parametros_restaura_o_guardado()
+    {
+        // Aberta pelo atalho das atrasadas, o usuário trocou para "Feitas" depois.
+        await ListaDeixadaNaFicha("/atividades?prazo=atrasadas", tela => Chip(tela, "Feitas").Click());
+        Navegacao.NavigateTo("/atividades?prazo=atrasadas");
+
+        Desenhar<Atividades>();
+
+        UltimaConsulta.Should().Be(new ListarAtividades(StatusAtividade.Feita, Pagina: 2));
+    }
+
+    [Fact]
+    public async Task Parametros_diferentes_aplicam_a_url()
+    {
+        await ListaDeixadaNaFicha("/atividades?prazo=atrasadas", tela => Chip(tela, "Feitas").Click());
+        Navegacao.NavigateTo("/atividades?situacao=em-aberto");
+
+        Desenhar<Atividades>();
+
+        UltimaConsulta.Should().Be(new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto));
+    }
+
+    [Fact]
+    public async Task Entrar_de_fora_da_secao_nao_restaura()
+    {
+        await ListaDeixadaNaFicha("/atividades?situacao=em-aberto&urgentes=sim");
+        Navegacao.NavigateTo("/");
+        Navegacao.NavigateTo("/atividades");
+
+        Desenhar<Atividades>();
+
+        UltimaConsulta.Should().Be(new ListarAtividades());
+    }
 }
