@@ -52,6 +52,7 @@ builder.Services.AddScoped<Recados>();
 builder.Services.AddScoped<CalendarioDeAtividadesGuardado>();
 builder.Services.AddScoped<Foco>();
 builder.Services.AddScoped<MenuDeAcoesAberto>();
+builder.Services.AddScoped<ContadorDeLembretes>();
 builder.Services.AddSingleton(new FusoDoEscritorio(fusoHorarioDoEscritorio));
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

@@ -8,6 +8,8 @@
 @inject Foco Foco
 @inject IJSRuntime JS
 @inject CalendarioDeAtividadesGuardado CalendarioGuardado
+@inject ContadorDeLembretes Contador
+@using AtividadesJuridicas.Web.Components.Notificacoes
 
 @* Três navegações, uma por visão; o CSS mostra a da largura atual (menu no desktop, trilho no tablet, barra
    inferior no mobile). Em tablet e mobile, "Mais" abre o menu completo por cima da tela; aberto, o resto (trilho,
@@ -20,7 +22,10 @@
    usuário, o avatar do trilho, o da barra superior do layout e o da barra da tela (CabecalhoDePagina, pelo contexto).
    Os cinco continuam links para /minha-senha: abrir em outra aba (pelo botão do meio ou pelo menu de contexto; o clique
    com Ctrl ou Shift abre o diálogo, como o clique simples) leva ao Início com o pedido ?abrir=minha-senha, que o layout
-   atende e tira do endereço. *@
+   atende e tira do endereço.
+   Notificações (só a equipe): item do menu lateral logo depois de Início, com a pílula das novas; no trilho e na barra
+   inferior não há item, e o selo das novas fica sobre o ícone do Início, onde está o quadro de notificações. O número
+   vem do ContadorDeLembretes e fica escondido do leitor de tela, que ouve o texto ao lado (", 3 notificações novas"). *@
 <div class="aj-app @(_menuEscondido ? "aj-app--menu-escondido" : null) @(_menuAberto ? "aj-app--menu-aberto" : null)">
     <aside class="aj-menu" id="menu-principal" @onkeydown="AoTeclarNoMenu">
         <div class="aj-menu__topo">
@@ -44,6 +49,7 @@
                 }
                 else
                 {
+                    <NavLink class="aj-menu__item" href="/notificacoes"><Icone Nome="sino" />Notificações@(PilulaDasNovas)</NavLink>
                     <NavLink class="aj-menu__item" href="/atividades" @onclick="CalendarioGuardado.Limpar"><Icone Nome="atividades" />Atividades</NavLink>
                     @if (_ator is { EhDiretoria: true })
                     {
@@ -92,7 +98,7 @@
 
     <nav class="aj-trilho" aria-label="Principal" inert="@_menuAberto">
         <img src="img/logo-horizontal-compacta-escuro.svg" alt="Araújo Advocacia" width="68" height="16" />
-        <a class="aj-trilho__item" href="/" aria-current="@Atual("")"><Icone Nome="inicio" />Início</a>
+        <a class="aj-trilho__item" href="/" aria-current="@Atual("")"><span class="aj-trilho__icone"><Icone Nome="inicio" />@(SeloDasNovas)</span>Início@(LeitorDasNovas)</a>
         @if (EhCliente)
         {
             <a class="aj-trilho__item" href="/andamento" aria-current="@Atual("andamento")"><Icone Nome="atividades" />Andamento</a>
@@ -148,7 +154,7 @@
     </div>
 
     <nav class="aj-nav-inferior" aria-label="Principal" inert="@_menuAberto">
-        <a class="aj-nav-inferior__item" href="/" aria-current="@Atual("")"><span><Icone Nome="inicio" /></span>Início</a>
+        <a class="aj-nav-inferior__item" href="/" aria-current="@Atual("")"><span><Icone Nome="inicio" />@(SeloDasNovas)</span>Início@(LeitorDasNovas)</a>
         @if (EhCliente)
         {
             <a class="aj-nav-inferior__item" href="/andamento" aria-current="@Atual("andamento")"><span><Icone Nome="atividades" /></span>Andamento</a>
@@ -239,7 +245,7 @@
     // acima: destino novo entra nos dois lugares. "Mais" acende quando a tela está no menu e fora da barra da visão.
     private static readonly string[] MenuDoCliente =
         ["", "andamento", "minhas-solicitacoes", "meus-documentos", "documentos-comuns"];
-    private static readonly string[] MenuDaProducao = ["", "atividades", "agenda", "clientes", "processos"];
+    private static readonly string[] MenuDaProducao = ["", "notificacoes", "atividades", "agenda", "clientes", "processos"];
     private static readonly string[] MenuDaDiretoria =
         [.. MenuDaProducao, "solicitacoes", "documentos-comuns", "areas", "usuarios", "produtores", "perfis", "auditoria"];
     private static readonly string[] TrilhoDaEquipe = ["", "atividades", "agenda", "clientes", "processos"];
@@ -275,6 +281,21 @@
         EventCallback.Factory.Create(this, () => AbrirMinhaSenha(SeletorDoAvatarDaBarra)));
 
     private string? Perfil => _ator is null ? null : RotulosDePerfil.DoTipo(_ator.TipoPerfil);
+
+    // ---- Notificações novas ----
+
+    /// <summary>As notificações novas, só para a equipe e só com alguma: zero, falha ou cliente não mostram nada.</summary>
+    private int? NovasNotificacoes => !EhCliente && Contador.Novos is { } novos && novos > 0 ? novos : null;
+
+    // A pílula do item do menu lateral, e o selo sobre o ícone do Início no trilho e na barra inferior. O número fica
+    // escondido do leitor de tela, que ouve o texto ao lado: "Notificações, 3 notificações novas".
+    private RenderFragment PilulaDasNovas => @<text>@if (NovasNotificacoes is { } novas){<span class="aj-menu__contador" aria-hidden="true">@RotulosDeLembrete.Contador(novas)</span><span class="aj-so-leitor">@RotulosDeLembrete.ParaLeitor(novas)</span>}</text>;
+
+    private RenderFragment SeloDasNovas => @<text>@if (NovasNotificacoes is { } novas){<span class="aj-selo" aria-hidden="true">@RotulosDeLembrete.Contador(novas)</span>}</text>;
+
+    private RenderFragment LeitorDasNovas => @<text>@if (NovasNotificacoes is { } novas){<span class="aj-so-leitor">@RotulosDeLembrete.ParaLeitor(novas)</span>}</text>;
+
+    private void AoMudarContador() => _ = InvokeAsync(StateHasChanged);
 
     /// <summary>As iniciais do primeiro e do último nome ("Marina Couto" → "MC").</summary>
     private string Iniciais
@@ -333,7 +354,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) await VigiarDesktopAsync();
+        if (firstRender)
+        {
+            await VigiarDesktopAsync();
+            // Só no circuito (a pré-renderização não chega aqui): o contador aparece sem número que pisca.
+            Contador.Mudou += AoMudarContador;
+            Contador.ConhecerAtor(_ator);
+            await Contador.AtualizarAsync();
+        }
 
         AtenderOPedidoDeSenha();
 
@@ -467,6 +495,9 @@
         _caminho = caminho;
         var redesenhar = false;
 
+        // Outra tela reconsulta as notificações novas; só a consulta do endereço mudar, não.
+        if (!mesmaTela) _ = InvokeAsync(Contador.AtualizarAsync);
+
         // A volta no histórico que consome a entrada do diálogo de Minha senha, na mesma tela, não é uma escolha no
         // menu: o menu aberto por baixo continua aberto. Ela chega com o diálogo ainda aberto (o voltar do aparelho, antes
         // de o diálogo fechar) ou logo depois de ele fechar (o history.back() do Dialogo, ou o voltar do aparelho que
@@ -505,6 +536,7 @@
     public async ValueTask DisposeAsync()
     {
         Navegacao.LocationChanged -= AoNavegar;
+        Contador.Mudou -= AoMudarContador;
         _persistencia.Dispose();
         try
         {
