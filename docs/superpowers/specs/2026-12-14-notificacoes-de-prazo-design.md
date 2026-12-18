@@ -256,14 +256,15 @@ Um serviço com escopo do circuito (`ContadorDeLembretes`, em `Web/Infra`) é o 
 
 ### 6.3 Página `/notificacoes`
 
-- **Cabeçalho:** "Notificações", com o subtítulo "5 lembretes · 2 novos" (ou "Nenhum lembrete").
+- **Cabeçalho:** "Notificações", com o subtítulo "5 lembretes · 2 novos" (ou "Nenhum lembrete"; com lembretes e nenhum novo, "3 lembretes · nenhum novo").
 - **Três grupos**, cada um com um `h2`: "Vencidas", "Vencem hoje", "Próximos prazos". O grupo vazio não aparece.
 - **Desktop:** uma tabela por grupo, com as colunas Atividade (o título é o link para
   `/atividades/{id}?de=notificacoes`, cujo "voltar" traz de volta a esta página), Cliente,
   Entrega, Prazo (o texto do tipo; em vencida, com a classe de data atrasada) e Razão. A marca "Novo" vai na célula
   do título.
-- **Tablet e mobile:** cartões no padrão das listas, com o título, a marca "Novo", o texto do tipo e, na linha de
-  baixo, cliente, data e razão.
+- **Tablet e mobile:** dentro do mesmo painel de cada grupo, uma lista de linhas (`aj-linhas` / `aj-linha--link`, como o
+  quadro do Início), com o título e a marca "Novo", o texto do tipo e, embaixo, cliente, data e razão. (Ajuste da
+  implementação: a primeira versão desta spec previa cartões; a linha no painel mantém os três grupos com o seu `h2`.)
 - **"Marcar todos como vistos":** botão secundário no cabeçalho, só quando há novos. Depois de marcar, aparece um
   `Aviso` de sucesso com `role="status"` ("Os lembretes foram marcados como vistos."), o botão some e o foco vai ao
   título da página (`h1`).
@@ -319,13 +320,13 @@ essa seção é copiada para o `componentes.css`. Nada provisório entra no `app
 | Ícone `sino` | `Icone.razor` e grupo Ícones do design system | Traço da grade de 24px, como os demais |
 | Pílula de contador | Dentro de `.aj-menu__item` | Alinhada à direita do item; contraste sobre o verde do menu, normal e ativo |
 | Selo sobre o ícone | `.aj-trilho__item` e `.aj-nav-inferior__item` | O trilho não tem `<span>` em volta do ícone: a marcação muda (o ícone ganha um invólucro, como na barra inferior), e o design system define esse invólucro |
-| Marca "Novo" | Linha de tabela, cartão e quadro | Pequena, ao lado do título; não depende só da cor |
+| Marca "Novo" | Linha de tabela, linha da lista e quadro | Pequena, ao lado do título; não depende só da cor. Publicadas como `aj-menu__contador`, `aj-selo` (com o invólucro `aj-trilho__icone`) e `aj-marca-novo` |
 
 O quadro compacto do Início não pede classe nova: é um `aj-painel` com `aj-painel__cabecalho` e a lista em `aj-linhas`
 / `aj-linha`, como o bloco da semana da #13.
 
 **Reaproveitadas:** `aj-painel` (e `aj-painel__cabecalho`), `aj-linhas`, `aj-tabela` com `aj-tabela__data--atrasada`,
-`aj-cartao` com `aj-cartao__data--atrasada`, `aj-so-leitor`, `aj-botao--secundario`, `Aviso`, `CabecalhoDePagina`.
+`aj-so-leitor`, `aj-botao--secundario`, `Aviso`, `CabecalhoDePagina`.
 
 ## 8. Testes
 

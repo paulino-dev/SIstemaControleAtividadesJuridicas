@@ -98,6 +98,7 @@ Outras mudanças no layout:
 - "Mais" continua sendo o botão que abre o menu. Leva `aria-current="page"` só pela rota: quando a rota atual não está entre os destinos da barra daquela visão. Com o menu aberto, ele acende pelo `aria-expanded="true"`, e os destinos mantêm o `aria-current` da rota sem o desenho de ativo (emenda de 2026-10-16; até a 9F, o "Mais" levava `aria-current` também enquanto o menu estava aberto).
 - Com o menu aberto por "Mais" no tablet e no mobile, o resto da coluna (trilho, conteúdo e barra inferior) fica `inert`: só um `nav "Principal"` fica acessível. O foco vai ao primeiro destino; Esc, o "Fechar menu" e o véu fecham o menu, e o foco volta ao "Mais". (Emenda de 2026-10-16.)
 - Com o menu escondido no desktop, o botão "Exibir menu" e o símbolo ficam na linha do título, como no quadro `AgendaMenuEscondido`. Tela sem cabeçalho de página (as ainda não migradas e a página não encontrada) recebe do layout uma faixa com o mesmo botão acima do conteúdo, para o menu sempre poder voltar. Depois do clique em "Exibir menu" ou "Esconder menu", o foco vai ao par visível (emenda de 2026-10-16).
+- Emenda de 2026-12-14 (#11): o menu da equipe ganha "Notificações", depois de "Início", com a pílula de contador; no trilho e na barra inferior, o contador vai num selo sobre o ícone do "Início", e o ícone do trilho passa a ter invólucro, como o da barra inferior.
 - Mensagem que atravessa uma navegação ("Evento salvo." mostrado na agenda depois de salvar o formulário) passa por um serviço de escopo do circuito: a tela de origem deixa a mensagem, a de destino mostra uma vez.
 
 ### 4.4 Componentes Razor compartilhados
@@ -194,7 +195,7 @@ O inventário abaixo vem do levantamento de 2026-10-10. O plano de cada fase rel
 | Tela | Quadros | Razor | Mudança principal |
 |---|---|---|---|
 | Entrar | `Main`, `LoginTablet`, `LoginMobile` | `Pages/Conta/Entrar.razor` | Medidas do quadro por visão; rodapé fora do cartão em tablet e mobile; seta no botão; classes no lugar das regras `.entrar` do `app.css` |
-| Início | `Inicio*`, `PortalInicio*` | `Pages/Home.razor` | Cabeçalho com saudação; cartões-atalho; no portal, dois painéis de total e três atalhos |
+| Início | `Inicio*`, `PortalInicio*` | `Pages/Home.razor` | Cabeçalho com saudação; cartões-atalho; no portal, dois painéis de total e três atalhos. Emenda de 2026-12-14 (#11): a tela inicial da equipe ganha no topo o quadro de notificações (`Inicio/QuadroDeNotificacoes`) |
 | Minha senha | `MinhaSenha*` | `Pages/MinhaSenha.razor` | Painel estreito; no mobile, barra de voltar e botão na barra fixa; erro por campo. Modal (`Layout/TrocaDeSenha.razor`) aberto pelos links "Minha senha" e pelo avatar; `/minha-senha` só redireciona ao Início com o modal aberto (emenda de 2026-12-14, issue #15) |
 | Não encontrada | `NaoEncontrada*` | `Pages/NaoEncontrada.razor` | Bloco centralizado com símbolo e botão secundário |
 | Menu aberto por "Mais" | `MaisTablet`, `MaisMobile` | `Layout/MainLayout.razor` | Já corresponde; ganha "Mais" ativo |
