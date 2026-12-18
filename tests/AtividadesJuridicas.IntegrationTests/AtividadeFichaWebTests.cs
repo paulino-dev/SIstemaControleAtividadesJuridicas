@@ -297,7 +297,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
             .And.Contain("<button type=\"button\" class=\"aj-menu-acoes__item\">Cancelar atividade</button>");
         faixa.Should()
             .MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--primario aj-botao--com-icone\"[^>]*><svg[^>]*>.*?</svg>Aprovar</button>")
-            .And.MatchRegex($"<a href=\"/atividades/{_minuta}/devolver\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\"><svg[^>]*>.*?</svg>Devolver</a>")
+            .And.MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\" id=\"devolver-faixa\"[^>]*><svg[^>]*>.*?</svg>Devolver</button>")
             .And.Contain("<span class=\"aj-so-desktop\"><span class=\"aj-painel__divisor\" aria-hidden=\"true\"></span></span>")
             .And.Contain($"<a href=\"/atividades/{_minuta}/editar\" class=\"aj-botao aj-botao--fantasma\">Editar</a>")
             .And.MatchRegex("<span class=\"aj-so-desktop\"><button type=\"button\" class=\"aj-botao aj-botao--perigo aj-botao--com-icone-menor aj-botao--ao-fim\"[^>]*><svg[^>]*>.*?</svg>Excluir</button></span>")
@@ -310,6 +310,8 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         Textos(MaisAcoes(html)).Should().Equal("Editar", "Suspender", "Cancelar atividade", "Excluir");
         MaisAcoes(html).Should().Contain("<button type=\"button\" class=\"aj-menu-acoes__item aj-menu-acoes__item--perigo\"");
         Textos(BarraFixa(html)).Should().Equal("Devolver", "Aprovar");
+        // Devolver abre um diálogo sobre a ficha: nem link para a tela antiga, nem o diálogo desenhado de antemão.
+        html.Should().NotContain($"/atividades/{_minuta}/devolver").And.NotContain("<dialog class=\"aj-dialogo\"");
     }
 
     [Fact]
@@ -354,11 +356,12 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
 
         var faixa = Faixa(html);
         Textos(faixa).Should().Equal("Reabrir", "Editar", "Excluir");
-        faixa.Should().Contain($"<a href=\"/atividades/{concluida}/reabrir\" class=\"aj-botao aj-botao--secundario\">Reabrir</a>")
+        faixa.Should().MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--secundario\" id=\"reabrir-faixa\"[^>]*>Reabrir</button>")
             .And.Contain("aj-painel__divisor");
         faixa.Should().NotContain("Trocar revisor").And.NotContain("Aprovar").And.NotContain("Devolver");
         Textos(MaisAcoes(html)).Should().Equal("Editar", "Excluir");
         Textos(BarraFixa(html)).Should().Equal("Reabrir");
+        html.Should().NotContain($"/atividades/{concluida}/reabrir").And.NotContain("<dialog class=\"aj-dialogo\"");
     }
 
     /// <summary>

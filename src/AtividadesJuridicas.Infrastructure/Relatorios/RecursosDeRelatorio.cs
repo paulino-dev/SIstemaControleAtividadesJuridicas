@@ -11,6 +11,9 @@ internal static class RecursosDeRelatorio
 
     public static readonly string[] Fontes = [HankenRegular, HankenSemiBold, HankenBold, NewsreaderMedium];
 
+    /// <summary>O autor nos metadados dos arquivos. O nome de quem emitiu nunca vai para os metadados.</summary>
+    public const string Autor = "Araújo Advocacia";
+
     public static Stream Abrir(string nome) =>
         typeof(RecursosDeRelatorio).Assembly.GetManifestResourceStream(nome)
         ?? throw new InvalidOperationException($"Recurso embutido ausente: {nome}.");

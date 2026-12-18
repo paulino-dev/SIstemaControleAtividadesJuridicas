@@ -93,7 +93,13 @@ public sealed class GeradorDePdf
                 });
                 if (relatorio.Aviso is { } avisoNoPe) rodape.Item().Element(c => Faixa(c, avisoNoPe));
             });
-        })).GeneratePdf();
+        }))
+        .WithMetadata(new DocumentMetadata
+        {
+            Title = relatorio.Titulo, Author = RecursosDeRelatorio.Autor, Creator = RecursosDeRelatorio.Autor,
+            Language = "pt-BR",
+        })
+        .GeneratePdf();
     }
 
     /// <summary>"Emitido em 05/11/2026 14:07 por Diana": sem quem emitiu, só a data.</summary>

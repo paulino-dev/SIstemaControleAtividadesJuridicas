@@ -61,6 +61,7 @@ public static class DependencyInjection
         servicos.AddScoped<IPendenciasDoUsuario, ContadorDePendencias>();
         servicos.AddScoped<IResponsaveisDeAtividade, ResponsaveisDeAtividade>();
         servicos.AddScoped<IConsultaDeAuditoria, ConsultaDeAuditoria>();
+        servicos.AddScoped<Application.Relatorios.Cliente.IDadosDoRelatorioDoCliente, LeituraDoRelatorioDoCliente>();
         servicos.AddScoped<SemeadorInicial>();
 
         // Os geradores não guardam estado: um só serve todas as requisições.

@@ -3,8 +3,8 @@ using AtividadesJuridicas.Web.Components.Produtores;
 namespace AtividadesJuridicas.Web.Components.Atividades;
 
 /// <summary>
-/// De onde a ficha da atividade foi aberta e como as telas de ação (editar, responsáveis, devolver, reabrir) devolvem
-/// essa origem à ficha: nos links que saem dela e no voltar de volta. Duas origens: a tela do produtor
+/// De onde a ficha da atividade foi aberta e como a tela de editar e os endereços antigos (responsáveis, devolver,
+/// reabrir) devolvem essa origem à ficha: nos links que saem dela e no voltar de volta. Duas origens: a tela do produtor
 /// (<c>?de=produtores&amp;produtor=&amp;mes=</c>) e o calendário de atividades (<c>?de=calendario&amp;visao=&amp;data=</c>).
 /// </summary>
 public static class OrigemDaAtividade

@@ -691,9 +691,9 @@ nenhuma decisão de produto:
 
 ## 15. O que mudou na implementação
 
-- **Reabrir.** A tela de reabrir usa o cabeçalho genérico (`CabecalhoDeDetalhe`), não o da ficha. Em vez de um
-  parâmetro novo nesse cabeçalho, a etiqueta vai numa linha no topo do formulário: "Volta com a marca [Urgente]", só
-  ao reabrir e só com a marca guardada. Devolver não mostra a marca.
+- **Reabrir.** Com a #15 (`main` 12e3b07), devolver e reabrir viraram diálogo sobre a ficha (`MotivoComResponsaveis`),
+  e `/atividades/{id}/reabrir` só leva à ficha. A etiqueta vai numa linha no topo do formulário do diálogo: "Volta com
+  a marca [Urgente]", só ao reabrir e só com a marca guardada. Devolver não mostra a marca.
 - **Retomar e reativar.** A etiqueta vai na mesma linha do "Volta para: …", depois da situação.
 - **Etiqueta.** A marcação da etiqueta ficou num componente próprio, `EtiquetaUrgente`, usado pela
   `EtiquetaDeSituacao` e pelas telas de volta.

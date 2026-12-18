@@ -335,6 +335,7 @@ Desfechos da releitura:
   responsáveis): a edição não abre.
   - A ficha mostra a atividade relida e o aviso de atenção "Esta atividade não permite mais essa ação." (o texto da
     tela antiga).
+    Devolver e reabrir (#15) usam o mesmo aviso, pelo mesmo caminho da ficha (emenda de 2026-12-14, issue #15).
   - Se a atividade relida ainda permite trocar o revisor, o botão do cabeçalho já aparece como "Trocar revisor".
 - **Falha na consulta:** o quadro mostra o erro com "Tentar de novo" (o `EstadoDaLista` com `Erro`) e o botão
   Cancelar. "Tentar de novo" repete as duas consultas.
@@ -411,7 +412,8 @@ Resposta do dono do produto: as outras ações ficam travadas até Salvar ou Can
 - **Como se trava:**
   - Botões recebem `disabled`. A ficha já faz isso com `_ocupado`.
   - Links (`<a class="aj-botao …">`) são desenhados sem `href` e com `aria-disabled="true"`. O design system já
-    desenha `.aj-botao[aria-disabled="true"]` como desabilitado.
+    desenha `.aj-botao[aria-disabled="true"]` como desabilitado. Devolver e Reabrir deixaram de ser links: são
+    `<button>` com `disabled` pelo estado combinado (`Travada`) e saem desta regra (emenda de 2026-12-14, issue #15).
   - O "Mais ações" (`MenuDeAcoes`) ganha o parâmetro `Desabilitado`, que desabilita o botão de três pontos. O
     `.aj-botao:disabled` já cobre o desenho.
 - **Não ficam travados:**
@@ -606,7 +608,7 @@ Cada emenda leva a nota "(emenda de 2026-12-14, issue #10)".
 - **Linha 624:** acrescentar que o modo do revisor passou ao quadro da ficha, sem painel médio nem subtítulo. Os
   rótulos de perfil entre parênteses continuam.
 - **Linha 649:** acrescentar que a tela de `/responsaveis` deixou de existir. A barra `aj-acoes--medio` continua só no
-  devolver e no reabrir.
+  devolver e no reabrir. Superada pela #15: o devolver e o reabrir também deixaram de ser tela (emenda de 2026-12-14, issue #15).
 - **Linha 803:** o mesmo da linha 615.
 
 ### `2026-11-12-barra-de-acoes-como-rodape-design.md`

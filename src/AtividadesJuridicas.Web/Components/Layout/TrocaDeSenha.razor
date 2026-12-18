@@ -1,0 +1,126 @@
+@using System.ComponentModel.DataAnnotations
+@inject IDespachante Despachante
+@inject NavigationManager Navegacao
+
+@* Minha senha em diálogo, aberto pelo layout sobre a tela atual (princípio 1 de docs/principios-da-aplicacao.md): a
+   senha atual, a nova e a confirmação. O layout desenha o componente só enquanto o diálogo está aberto: fechar o tira da
+   página, e as senhas digitadas vão junto. O layout também decide para onde o foco volta. *@
+<Dialogo Id="minha-senha" Titulo="Minha senha" DescritoPor="minha-senha-ajuda" Aberto="true" Ocupado="_enviando" AoFechar="AoFechar">
+    <ChildContent>
+        @if (_mensagem is not null)
+        {
+            <Aviso @key="_versaoDoErro" Tipo="TipoDeAviso.Erro" Revelar="true">@_mensagem</Aviso>
+        }
+        <span class="aj-ajuda" id="minha-senha-ajuda">Depois de alterar, você entra de novo com a nova senha.</span>
+        <EditForm Model="_form" OnValidSubmit="SalvarAsync" FormName="minha-senha" id="formulario-da-senha">
+            <DataAnnotationsValidator />
+            <RotuloDeCampo Texto="Senha atual" Para="() => _form.SenhaAtual">
+                <InputText @ref="_campoDaSenhaAtual" @bind-Value="_form.SenhaAtual" type="password" autocomplete="current-password" disabled="@_enviando" class="aj-campo" />
+            </RotuloDeCampo>
+            <RotuloDeCampo Texto="Nova senha" Para="() => _form.NovaSenha">
+                <InputText @bind-Value="_form.NovaSenha" type="password" autocomplete="new-password" disabled="@_enviando" class="aj-campo" />
+            </RotuloDeCampo>
+            <RotuloDeCampo Texto="Confirme a nova senha" Para="() => _form.Confirmacao">
+                <InputText @bind-Value="_form.Confirmacao" type="password" autocomplete="new-password" disabled="@_enviando" class="aj-campo" />
+            </RotuloDeCampo>
+        </EditForm>
+    </ChildContent>
+    @* O rodapé fica fora do formulário e o envia pelo atributo form. *@
+    <Rodape><button type="button" class="aj-botao aj-botao--secundario" disabled="@_enviando" @onclick="VoltarAsync">Voltar</button><button type="submit" class="aj-botao aj-botao--primario" form="formulario-da-senha" disabled="@_enviando">Alterar senha</button></Rodape>
+</Dialogo>
+
+@code {
+    /// <summary>Voltar, Esc, o botão de fechar ou o voltar do aparelho, sem gravar: o layout fecha e devolve o foco.</summary>
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private Formulario _form = new();
+    private InputText? _campoDaSenhaAtual;
+    private string? _mensagem;
+    private bool _enviando;
+
+    // A geração do aviso de erro: cada mensagem nova recria o Aviso (a chave muda), que se revela de novo, mesmo que a
+    // frase seja a mesma da tentativa anterior.
+    private int _versaoDoErro;
+
+    private void MostrarErro(string? mensagem)
+    {
+        _mensagem = mensagem;
+        _versaoDoErro++;
+    }
+
+    // O foco na senha atual depois de ela ser recusada. O aviso que aparece leva o foco a si no desenho em que surge
+    // (e o Blazor avisa o aviso depois deste componente): o campo pede o foco no desenho seguinte, para ficar com ele.
+    private enum FocoNaSenhaAtual { Nenhum, NoProximoDesenho, Agora }
+
+    private FocoNaSenhaAtual _focoNaSenhaAtual;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focoNaSenhaAtual == FocoNaSenhaAtual.NoProximoDesenho)
+        {
+            _focoNaSenhaAtual = FocoNaSenhaAtual.Agora;
+            StateHasChanged();
+            return;
+        }
+
+        if (_focoNaSenhaAtual != FocoNaSenhaAtual.Agora) return;
+
+        _focoNaSenhaAtual = FocoNaSenhaAtual.Nenhum;
+        if (_campoDaSenhaAtual?.Element is not { } campo) return;
+        try
+        {
+            await campo.FocusAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException)
+        {
+            // Sem foco (circuito caindo, por exemplo) o aviso continua visível.
+        }
+    }
+
+    private Task VoltarAsync() => AoFechar.InvokeAsync();
+
+    private async Task SalvarAsync()
+    {
+        if (_enviando) return;
+
+        _enviando = true;
+        var navegou = false;
+        try
+        {
+            var resultado = await Despachante.EnviarAsync(new AlterarMinhaSenha(_form.SenhaAtual, _form.NovaSenha));
+
+            if (resultado.Sucesso)
+            {
+                // A troca renovou as sessões do usuário, inclusive esta: volta ao login, com a página carregada de novo.
+                navegou = true;
+                Navegacao.NavigateTo("/conta/entrar?aviso=senha-alterada", forceLoad: true);
+                return;
+            }
+
+            MostrarErro(resultado.Mensagem ?? "Não foi possível alterar a senha.");
+            if (resultado.Mensagem == AlterarMinhaSenha.SenhaAtualNaoConfere)
+            {
+                // Só a senha atual sai: a nova e a confirmação ficam, e o foco vai para onde a pessoa vai digitar.
+                _form.SenhaAtual = string.Empty;
+                _focoNaSenhaAtual = FocoNaSenhaAtual.NoProximoDesenho;
+            }
+        }
+        finally
+        {
+            // Depois do sucesso a página vai embora: os botões ficam travados para um clique tardio não enviar de novo.
+            if (!navegou) _enviando = false;
+        }
+    }
+
+    private sealed class Formulario
+    {
+        [Required(ErrorMessage = "Informe a senha atual.")]
+        public string SenhaAtual { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Informe a nova senha.")]
+        public string NovaSenha { get; set; } = string.Empty;
+
+        [Compare(nameof(NovaSenha), ErrorMessage = "A confirmação não confere com a nova senha.")]
+        public string Confirmacao { get; set; } = string.Empty;
+    }
+}

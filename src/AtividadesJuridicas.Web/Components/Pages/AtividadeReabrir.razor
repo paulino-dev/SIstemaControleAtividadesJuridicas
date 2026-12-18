@@ -1,17 +1,29 @@
 @page "/atividades/{Id:guid}/reabrir"
+@inject NavigationManager Navegacao
 
-<MotivoComResponsaveis Id="Id" Reabrir="true" De="@De" Produtor="@Produtor" Mes="@Mes" Visao="@Visao" Data="@Data" />
+@* O endereço antigo da tela de reabrir: a ação abre um diálogo sobre a ficha da atividade (princípio 1 de
+   docs/principios-da-aplicacao.md), e o endereço só leva a ela (com a origem de Produtores e o mês, ou a do calendário
+   com a visão e a data, se houver), substituindo a entrada no histórico. Para qualquer perfil: quem não pode a ação
+   cai na ficha como ela é para ele. *@
 
 @code {
     [Parameter] public Guid Id { get; set; }
 
+    /// <summary>De onde a ficha foi aberta (<c>?de=produtores</c> ou <c>?de=calendario</c>): segue adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "de")] public string? De { get; set; }
 
+    /// <summary>O produtor da tela de onde se veio (<c>?produtor=</c>).</summary>
     [SupplyParameterFromQuery(Name = "produtor")] public string? Produtor { get; set; }
 
+    /// <summary>O mês da tela do produtor de onde se veio (<c>?mes=AAAA-MM</c>), levado adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "mes")] public string? Mes { get; set; }
 
+    /// <summary>A visão do calendário de onde se veio (<c>?visao=</c>), levada adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "visao")] public string? Visao { get; set; }
 
+    /// <summary>A data do calendário de onde se veio (<c>?data=</c>), levada adiante para a ficha.</summary>
     [SupplyParameterFromQuery(Name = "data")] public string? Data { get; set; }
+
+    protected override void OnInitialized() =>
+        Navegacao.NavigateTo(OrigemDaAtividade.Ficha(Id, De, Produtor, Mes, Visao, Data), replace: true);
 }

@@ -67,6 +67,21 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         html.Should().MatchRegex("</header>(?:\\s|<!--.*?-->)*<header class=\"aj-barra-superior aj-barra-superior--padrao\">");
     }
 
+    // O pedido de abrir Minha senha é atendido só no circuito: a pré-renderização não desenha o diálogo (nem campos de
+    // senha), e os pontos que o abrem dizem que abrem um diálogo.
+    [Fact]
+    public async Task Inicio_com_o_pedido_nao_pre_renderiza_o_dialogo()
+    {
+        var admin = await _app.ClienteAutenticadoAsync();
+
+        var html = await PaginaAsync(admin, "/?abrir=minha-senha");
+
+        html.Should().NotContain("<dialog class=\"aj-dialogo\"").And.NotContain("type=\"password\"");
+        BarraDaTela(html).Should().MatchRegex("<a href=\"/minha-senha\" class=\"aj-avatar\" aria-label=\"Minha conta\" aria-haspopup=\"dialog\"[^>]*>DD</a>");
+        Regex.Matches(html, "<a [^>]*href=\"/minha-senha\"[^>]*>").Should().NotBeEmpty()
+            .And.OnlyContain(m => m.Value.Contains("aria-haspopup=\"dialog\""));
+    }
+
     [Fact]
     public async Task Inicio_do_cliente_nao_fala_do_perfil()
     {

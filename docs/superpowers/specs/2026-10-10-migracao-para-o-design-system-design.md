@@ -33,7 +33,7 @@ Hoje as páginas Razor usam a marcação antiga (`h1`, `table`, `.filtros`, `.fi
 | Backend | Só os contadores que o canvas mostra e as listagens não devolvem |
 | Entrega | Uma spec, sete fases (9A a 9G), um plano por fase, um worktree por fase |
 
-Emenda de 2026-12-14: a linha "Ficha e formulário" vale para a ficha e para cadastros amplos e específicos. A ação simples (confirmar, pedir um motivo, escolher uma data, mudar a situação) abre um modal sobre a tela atual, pelo componente Diálogo (`aj-dialogo`). É o princípio 1 da [Constituição da aplicação](../../principios-da-aplicacao.md), declarado pelo usuário em 14/12/2026. As telas de motivo que já existem (devolver, reabrir) seguem como estão até serem mexidas.
+Emenda de 2026-12-14: a linha "Ficha e formulário" vale para a ficha e para cadastros amplos e específicos. A ação simples (confirmar, pedir um motivo, escolher uma data, mudar a situação) abre um modal sobre a tela atual, pelo componente Diálogo (`aj-dialogo`). É o princípio 1 da [Constituição da aplicação](../../principios-da-aplicacao.md), declarado pelo usuário em 14/12/2026. As telas de motivo que já existem (devolver, reabrir) seguem como estão até serem mexidas. Passaram a modal na issue #15, e Minha senha também (emenda de 2026-12-14, issue #15).
 
 Alternativas descartadas para as três visões:
 
@@ -154,8 +154,8 @@ O que a fase 9G estabeleceu (emenda de 2026-10-16):
 | Ficha da atividade | `/atividades/{id}` |
 | Editar atividade | `/atividades/{id}/editar` |
 | Responsáveis e revisor | no quadro Responsáveis da ficha; `/atividades/{id}/responsaveis` só redireciona para a ficha (emenda de 2026-12-14, issue #10) |
-| Devolver para correção | `/atividades/{id}/devolver` |
-| Reabrir atividade | `/atividades/{id}/reabrir` |
+| Devolver para correção | modal na ficha; `/atividades/{id}/devolver` só redireciona para a ficha (emenda de 2026-12-14, issue #15) |
+| Reabrir atividade | modal na ficha; `/atividades/{id}/reabrir` só redireciona para a ficha (emenda de 2026-12-14, issue #15) |
 | Novo evento | `/agenda/novo` |
 | Ficha do evento | `/agenda/{id}` |
 | Editar evento | `/agenda/{id}/editar` |
@@ -195,7 +195,7 @@ O inventário abaixo vem do levantamento de 2026-10-10. O plano de cada fase rel
 |---|---|---|---|
 | Entrar | `Main`, `LoginTablet`, `LoginMobile` | `Pages/Conta/Entrar.razor` | Medidas do quadro por visão; rodapé fora do cartão em tablet e mobile; seta no botão; classes no lugar das regras `.entrar` do `app.css` |
 | Início | `Inicio*`, `PortalInicio*` | `Pages/Home.razor` | Cabeçalho com saudação; cartões-atalho; no portal, dois painéis de total e três atalhos |
-| Minha senha | `MinhaSenha*` | `Pages/MinhaSenha.razor` | Painel estreito; no mobile, barra de voltar e botão na barra fixa; erro por campo |
+| Minha senha | `MinhaSenha*` | `Pages/MinhaSenha.razor` | Painel estreito; no mobile, barra de voltar e botão na barra fixa; erro por campo. Modal (`Layout/TrocaDeSenha.razor`) aberto pelos links "Minha senha" e pelo avatar; `/minha-senha` só redireciona ao Início com o modal aberto (emenda de 2026-12-14, issue #15) |
 | Não encontrada | `NaoEncontrada*` | `Pages/NaoEncontrada.razor` | Bloco centralizado com símbolo e botão secundário |
 | Menu aberto por "Mais" | `MaisTablet`, `MaisMobile` | `Layout/MainLayout.razor` | Já corresponde; ganha "Mais" ativo |
 
@@ -248,7 +248,7 @@ A Diretoria passa pela ficha de leitura antes de editar, como no canvas.
 | Ficha da atividade | `FichaDaAtividade`, `FichaTablet`, `FichaMobile` | `Atividades/FichaDaAtividade.razor` e filhos | Tela com rota; cabeçalho em cartão com faixa de ações; histórico em linha do tempo; comentários em balões; abas no mobile |
 | Nova atividade | `AtividadeFormulario*` | `Atividades/FormularioDeAtividade.razor` | Tela com rota; painéis "Atividade" e "Vínculos"; complexidade em controle segmentado |
 | Responsáveis | `Responsaveis*` | `Atividades/EditorDeResponsaveis.razor` | Tela com rota; painel "Revisor" ao lado. Substituída pelo quadro aberto da ficha (`Atividades/ResponsaveisDaAtividade.razor`); o canvas ainda mostra a tela antiga (emenda de 2026-12-14, issue #10) |
-| Devolver | `Devolver*` | painel da ficha | Tela com rota; painel único |
+| Devolver | `Devolver*` | painel da ficha | Tela com rota; painel único. Modal sobre a ficha (`Atividades/MotivoComResponsaveis.razor`); o canvas ainda mostra a tela antiga (emenda de 2026-12-14, issue #15) |
 
 ### 7.6 Agenda (fase 9F)
 
@@ -276,7 +276,7 @@ A consulta `ListarEventos` já aceita o intervalo de um mês. Sem endereço de v
 | Paginação em tablet e mobile | A linha de paginação do desktop, ao fim dos cartões | Quadros de desktop |
 | Envio e renomeação de documento | O botão do quadro abre o formulário num painel na própria tela, com arquivo (até 50 MB) e nome opcional | Painel "Nova área" |
 | "Quem acessa" do documento geral | Painel sob a linha do documento | O mesmo |
-| Reabrir atividade | A tela de devolver, com título e botão "Reabrir" | `Devolver*` |
+| Reabrir atividade | A tela de devolver, com título e botão "Reabrir". O modal de devolver, com título e botão "Reabrir" (emenda de 2026-12-14, issue #15) | `Devolver*` |
 | Trocar revisor | O botão "Trocar revisor" do quadro Responsáveis da ficha, que abre a edição só do revisor (emenda de 2026-12-14, issue #10) | `Responsaveis*` |
 | Complexidade (posterior aos quadros) | Coluna na tabela do desktop, linha em "Detalhes" da ficha e controle no formulário, que o quadro já desenha | `AtividadeFormulario*` |
 | Histórico e ações de documento na ficha do tablet | Mantidos, como no desktop | `FichaDaAtividade` |
@@ -438,7 +438,7 @@ Como a fase 9G fez a conferência (emenda de 2026-10-16), além do que está aci
 - Acrescentar ao canvas os quadros das lacunas completadas por analogia.
 - Função nova: recorrência e lembrete de evento, filtro da agenda por cliente, substituir documento, matriz de permissões.
 - Tema escuro.
-- A tarefa de segurança do login e de Minha senha (emenda de 2026-10-16; anotada na 9A, seção 15): o login devolve a senha digitada no HTML da resposta quando a credencial é recusada, e os botões de envio do login e de Minha senha não se desabilitam durante o envio. Fica como tarefa própria, depois da migração.
+- A tarefa de segurança do login e de Minha senha (emenda de 2026-10-16; anotada na 9A, seção 15): o login devolve a senha digitada no HTML da resposta quando a credencial é recusada, e os botões de envio do login e de Minha senha não se desabilitam durante o envio. Fica como tarefa própria, depois da migração. O botão de Minha senha passou a travar durante o envio, no modal; o login continua na tarefa (emenda de 2026-12-14, issue #15).
 
 ## 14. Riscos
 
@@ -477,7 +477,7 @@ Da revisão final do branch da fase 9A:
   - a rolagem do conteúdo é preservada entre navegações; — feito na 9G: o `main` volta ao topo quando muda a página (seção 4.5);
   - "Mais", o nome e o grupo Administração piscam ao conectar o circuito, porque o ator chega depois da primeira renderização interativa; — feito na 9G: o ator passa da pré-renderização ao circuito pelo estado persistente do .NET 10 (só o layout; o "Carregando…" das páginas ficou);
   - entre 1199 e 1200 px (largura fracionária, com zoom) nenhuma das duas consultas de mídia vale; no design system, `(width < 1200px)` e `(width >= 1200px)`. — Feito na 9G, sem a sintaxe de intervalo (que pediria Safari 16.4): `max-width:1199.98px` e `max-width:760.98px`.
-- Fora da migração, como tarefa de segurança própria: o login devolve a senha digitada no HTML da resposta quando a credencial é recusada, e os botões de envio do login e de Minha senha não se desabilitam durante o envio. — Continua fora (seção 13).
+- Fora da migração, como tarefa de segurança própria: o login devolve a senha digitada no HTML da resposta quando a credencial é recusada, e os botões de envio do login e de Minha senha não se desabilitam durante o envio. — Continua fora (seção 13). O botão de Minha senha passou a travar durante o envio, no modal; o login continua na tarefa (emenda de 2026-12-14, issue #15).
 
 ### Da fase 9B (emenda de 2026-10-11)
 
@@ -631,7 +631,7 @@ Decidido na execução, sem quadro ou contra o quadro, para o usuário rever:
 - Concluir minha parte, Aprovar e Excluir pedem confirmação num aviso de atenção no topo da ficha, com o foco nele.
 - O terceiro estado das telas de ação (a atividade já não permite a ação) é um aviso de atenção, sem formulário e sem barras. Quando a atividade carregou, o voltar mostra o título dela e leva à ficha com a origem; o plano dizia "Atividade", que fica só antes da carga e na Produção.
 - O modo do revisor da tela de responsáveis tem o painel médio, o título da atividade no subtítulo e "Salvar" no mobile; a opção de responsável traz o nome do perfil entre parênteses (com os perfis semeados, `(Diretor)`; o quadro mostra `(Diretoria)`). O modo do revisor passou ao quadro Responsáveis da ficha, sem painel médio nem subtítulo; os rótulos de perfil entre parênteses continuam (emenda de 2026-12-14, issue #10).
-- Devolver e reabrir: o `form` é o painel; os erros de motivo e de responsáveis aparecem juntos, cada um no seu campo; o motivo vai aparado e os responsáveis na ordem da atividade.
+- Devolver e reabrir: o `form` é o painel; os erros de motivo e de responsáveis aparecem juntos, cada um no seu campo; o motivo vai aparado e os responsáveis na ordem da atividade. Desde a issue #15, o `form` fica no corpo do diálogo, com os mesmos erros juntos (emenda de 2026-12-14, issue #15).
 - Divergências dos quadros antigos mantidas para todas as telas ficarem iguais entre si: o `Aviso` com o ícone solto (o quadro desenha um selo), o `h1` da barra de voltar do mobile, o voltar do tablet e o respiro de cima pelas variáveis, a barra fixa do mobile com 46px (o quadro tem 50), o hover do perigo, o `letter-spacing` do título, o nome no título da ficha do mobile com 26px (o quadro tem 27), o respiro do "Buscar", a sombra do primário no tablet e também na barra fixa do mobile, o vão de 12px entre os cartões do mobile.
 - As outras decisões de redação estão no fim do plano da fase (`docs/superpowers/plans/2026-10-14-fase-9e-atividades.md`, "Decisões tomadas na redação").
 
@@ -655,7 +655,7 @@ Para a 9G, junto da revisão de teclado e de leitor de tela:
 - O "Mais ações" da ficha no mobile e o "⋯" dos documentos têm o mesmo problema do `MenuDeAcoes` da 9D: o Tab depois do último item tira o foco do menu e o menu continua aberto, o Esc com o foco fora não fecha, e o fundo cobre a tela até um toque. — Feito na 9G, no próprio `MenuDeAcoes`.
 - ~~Regras do `app.css` já sem uso que a 9E não apagou: `strong.erro`, `.validation-message` e a parte `.cartao` do seletor `.cartao, form.formulario:not(.filtros)`.~~ Feito na 9F, na Tarefa 10.
 - Regras de elemento que alcançam as telas desta fase, medidas pela conferência: `label { … }` pinta o rótulo do campo com ícone e do campo compacto da lista e do formulário, sem efeito visível; `fieldset` dá o raio ao `aj-conjunto`, sem efeito (borda 0). `label:has(> input[type="checkbox"])`, `legend`, `input[type="checkbox"]`, `input.invalid`/`textarea.invalid` sobre `aj-campo` e `button:disabled` não mudaram nada. — Feito na 9G: todas saíram.
-- No desktop, o modo do revisor de `/responsaveis` tem o painel médio e a barra de ações de largura inteira; no devolver e no reabrir a barra acompanha o painel (`aj-acoes--medio`). — Feito na 9G: a barra da troca de revisor ganhou `aj-acoes--medio` (680px) e continua fixa ao pé. A tela de `/responsaveis` deixou de existir; a barra `aj-acoes--medio` continua só no devolver e no reabrir (emenda de 2026-12-14, issue #10).
+- No desktop, o modo do revisor de `/responsaveis` tem o painel médio e a barra de ações de largura inteira; no devolver e no reabrir a barra acompanha o painel (`aj-acoes--medio`). — Feito na 9G: a barra da troca de revisor ganhou `aj-acoes--medio` (680px) e continua fixa ao pé. A tela de `/responsaveis` deixou de existir; a barra `aj-acoes--medio` continua só no devolver e no reabrir (emenda de 2026-12-14, issue #10). O devolver e o reabrir deixaram de ser tela: a barra `aj-acoes--medio` deles não existe mais (emenda de 2026-12-14, issue #15).
 
 Observações de desenho, sem ação nesta fase:
 
@@ -795,7 +795,7 @@ Registrado e não feito:
 
 Correção da nota da 9F sobre a margem das caixas ("Para a 9G", regras de elemento que ficaram no `app.css`): a nota diz que, sem o `app.css`, as caixas de marcar dos participantes do desktop (`aj-opcao__caixa`) ganham 3px em cima e embaixo. Pelas coletas da 9F, as caixas que ganhavam margem eram as escondidas: os quatro rádios dos ladrilhos do tipo e as dez caixas dos dois grupos de chips de pessoa, com `opacity:0`. As cinco caixas visíveis dos participantes já tinham tamanho, margem e cor pelo `.aj-opcao input`, desde a 9D. A 9G deu `margin:0` às escondidas no design system, e a medida não achou diferença visível.
 
-Fora da migração (seção 13): a tarefa de segurança do login e de Minha senha (senha devolvida no HTML da resposta, campo de senha preenchido depois do erro, botões de envio sem trava); recorrência e lembrete de evento, filtro da agenda por cliente, substituir documento, matriz de permissões; tema escuro.
+Fora da migração (seção 13): a tarefa de segurança do login e de Minha senha (senha devolvida no HTML da resposta, campo de senha preenchido depois do erro, botões de envio sem trava). A parte de Minha senha foi resolvida na #15: o botão trava durante o envio; depois de "A senha atual não confere.", o campo "Senha atual" volta vazio e recebe o foco, e "Nova senha" e "Confirme a nova senha" ficam preenchidas (decisão do usuário de 14/12); nas outras recusas, os campos ficam. O login continua na tarefa (emenda de 2026-12-14, issue #15); recorrência e lembrete de evento, filtro da agenda por cliente, substituir documento, matriz de permissões; tema escuro.
 
 #### Decisões de execução para o usuário rever
 
@@ -848,7 +848,7 @@ Decididas na execução, sem quadro ou contra o quadro, das fases 9B a 9G, num l
 - (9G) No Andamento, a troca de página mantém a lista à vista; o chip troca a lista por "Carregando…".
 - (9G) Na lista de usuários, o resultado de uma inativação que chega com a confirmação de outro usuário aberta é calado; a lista recarrega e mostra a situação.
 - (9G) Na Auditoria, a paginação some durante a carga da aba nova e depois de uma falha.
-- (9G) A barra do desktop da troca de revisor fica com 680px e fixa ao pé; a do devolver não é fixa.
+- (9G) A barra do desktop da troca de revisor fica com 680px e fixa ao pé; a do devolver não é fixa. O devolver deixou de ser tela, e a barra não fixa dele não existe mais (emenda de 2026-12-14, issue #15).
 - (9G) A grade compacta do Mês fica à vista durante a carga, sem os pontos.
 - (9G) O "+N" leva o foco ao título do Dia, e o período não é anunciado de novo nessa troca.
 - (9G) A primeira página do circuito não volta ao topo; só as trocas de página seguintes.

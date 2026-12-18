@@ -391,6 +391,54 @@ public class SolicitacoesPersistenciaTests(BancoFixture banco) : TesteComBanco(b
             .ObterAtividadeAsync(daVinculada, default))).Should().BeNull("só a atividade viva é devolvida");
     }
 
+    /// <summary>
+    /// A expressão em SQL da lista e a função pura que o relatório do cliente usa dão a mesma situação, nos cinco casos
+    /// da precedência (spec do relatório do cliente, seção 4).
+    /// </summary>
+    [Fact]
+    public async Task A_lista_do_portal_e_a_funcao_pura_concordam()
+    {
+        var agora = new DateTime(2026, 11, 13, 15, 30, 0, DateTimeKind.Utc);
+        var aguardando = await AbrirAsync(_maria, _carla, "Aguardando.");
+        var cancelada = await AbrirAsync(_maria, _carla, "Cancelada.");
+        await MudarAsync(cancelada, _carla, s => s.Cancelar(agora));
+
+        async Task<Guid> ComAtividadeAsync(string titulo, bool canceladaPeloCliente)
+        {
+            var solicitacao = await AbrirAsync(_maria, _carla, titulo);
+            if (canceladaPeloCliente) await MudarAsync(solicitacao, _carla, s => s.Cancelar(agora));
+            var atividade = await AtividadeDaAsync(solicitacao, titulo);
+            await MudarAsync(solicitacao, _admin, s => s.VincularAtividade(atividade, confirmouCancelada: canceladaPeloCliente));
+            return solicitacao;
+        }
+
+        var suspensa = await ComAtividadeAsync("Suspensa", canceladaPeloCliente: true);
+        var concluida = await ComAtividadeAsync("Concluída", canceladaPeloCliente: true);
+        var canceladaPeloEscritorio = await ComAtividadeAsync("Cancelada pelo escritório", canceladaPeloCliente: false);
+        (await ExecutarAsync(_admin, new SuspenderAtividade((await LerAsync(suspensa)).AtividadeId!.Value, "Aguardando o cliente.")))
+            .Sucesso.Should().BeTrue();
+        await ConcluirAtividadeAsync((await LerAsync(concluida)).AtividadeId!.Value);
+        (await ExecutarAsync(_admin, new CancelarAtividade((await LerAsync(canceladaPeloEscritorio)).AtividadeId!.Value, "Desistência.")))
+            .Sucesso.Should().BeTrue();
+
+        var lista = (await DoClienteAsync(_maria)).Itens.ToDictionary(s => s.Id, s => s.Situacao);
+
+        foreach (var id in new[] { aguardando, cancelada, suspensa, concluida, canceladaPeloEscritorio })
+        {
+            var solicitacao = await LerAsync(id);
+            var atividade = solicitacao.AtividadeId is { } atividadeId
+                ? await EmEscopoAsync(null, sp => sp.GetRequiredService<ISolicitacaoRepositorio>().ObterAtividadeAsync(atividadeId, default))
+                : null;
+            lista[id].Should().Be(SituacaoDaSolicitacaoParaOCliente.De(atividade?.Status, solicitacao.CanceladaEm is not null));
+        }
+
+        lista[aguardando].Should().Be(SituacaoParaOCliente.AguardandoAnalise);
+        lista[cancelada].Should().Be(SituacaoParaOCliente.Cancelada);
+        lista[suspensa].Should().Be(SituacaoParaOCliente.EmAndamento);
+        lista[concluida].Should().Be(SituacaoParaOCliente.Concluida);
+        lista[canceladaPeloEscritorio].Should().Be(SituacaoParaOCliente.Cancelada);
+    }
+
     [Fact]
     public async Task Solicitacao_do_cliente_acompanha_a_atividade()
     {

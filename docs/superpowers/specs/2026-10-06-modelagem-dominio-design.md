@@ -191,6 +191,7 @@ Perfil Cliente e portão:
 | Usuários e perfis | Tudo | Sem acesso | Sem acesso |
 | Áreas de atuação | Tudo | Lê os nomes ao consultar cadastros; não gerencia | Sem acesso |
 | Clientes e processos | Tudo | Somente leitura | Sem acesso |
+| Relatório do cliente | Gera as duas versões, em PDF ou Excel | Sem acesso | Sem acesso |
 | Consultas processuais | Registra, lê e corrige todas | Registra e lê todas; corrige as que registrou | Sem acesso |
 | Documentos Gerais | Tudo | Leitura conforme lista de acesso | Sem acesso |
 | Contratos de Honorários | Tudo | Sem acesso | Sem acesso |
@@ -662,6 +663,7 @@ Registra consultas.
 - Na agenda: listar eventos registra `Listou`; abrir um evento registra `Visualizou`.
 - Nas consultas processuais (`ProcessoConsulta`; aqui "consulta" é a consulta processual, não a leitura auditada que esta seção registra): listar as consultas processuais de um processo registra `Listou` no recurso `ProcessoConsulta`, com `{ ProcessoId, Todas }` em `Detalhe`; listar as versões anteriores de uma consulta processual registra `Listou` no recurso `ProcessoConsultaVersao`, com `{ ConsultaId }` em `Detalhe`. A correção recusada a quem não é o autor nem da Diretoria registra o evento `acesso_negado`.
 - Na produtividade: consultar a produtividade de um produtor registra `Visualizou` (recurso `Produtividade`), com o produtor em `RecursoId` e o período em `Detalhe`. A lista de produtores fica registrada pela listagem de usuários, que a tela reutiliza. Baixar o relatório de produtividade (emenda de 2026-12-14, `2026-12-14-exportacao-da-produtividade-design.md`) registra `Baixou` no mesmo recurso, com o produtor em `RecursoId` e o mês e o formato pedidos em `Detalhe`.
+- No relatório do cliente (emenda de 2026-12-14, `2026-12-14-relatorio-do-cliente-design.md`): o resumo do diálogo registra `Visualizou` e o download registra `Baixou`, no recurso `RelatorioDoCliente`, com o cliente em `RecursoId` e o período e a versão em `Detalhe`; o download leva também o formato.
 
 ### Regras comuns
 

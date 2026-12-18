@@ -549,13 +549,13 @@ public class ComponentesDoDesignSystemTests
             new() { ["Titulo"] = "Agenda" }));
 
         BarraDaTela(comAcao).Should().MatchRegex(
-            "(?s)<div class=\"aj-barra-superior__titulo\">\\s*<h1 class=\"aj-titulo\">Agenda</h1>\\s*</div>\\s*<button type=\"button\" class=\"aj-botao aj-botao--fantasma aj-botao--icone aj-barra-superior__acao\" aria-label=\"Filtrar agenda\">funil</button>\\s*<a href=\"/minha-senha\" class=\"aj-avatar\" aria-label=\"Minha conta\">");
+            "(?s)<div class=\"aj-barra-superior__titulo\">\\s*<h1 class=\"aj-titulo\">Agenda</h1>\\s*</div>\\s*<button type=\"button\" class=\"aj-botao aj-botao--fantasma aj-botao--icone aj-barra-superior__acao\" aria-label=\"Filtrar agenda\">funil</button>\\s*<a href=\"/minha-senha\" class=\"aj-avatar\" aria-label=\"Minha conta\" aria-haspopup=\"dialog\">");
         // O botão é só da barra do mobile: o cabeçalho do desktop e do tablet não o tem.
         BlocoDeVisao.De(comAcao, "aj-desktop-tablet").Should().Contain("<h1 class=\"aj-titulo\">Agenda</h1>")
             .And.NotContain("Filtrar agenda");
         // Sem ela, o título e o avatar seguidos, como hoje.
         BarraDaTela(semAcao).Should().MatchRegex(
-            "(?s)<h1 class=\"aj-titulo\">Agenda</h1>\\s*</div>\\s*<a href=\"/minha-senha\" class=\"aj-avatar\" aria-label=\"Minha conta\">")
+            "(?s)<h1 class=\"aj-titulo\">Agenda</h1>\\s*</div>\\s*<a href=\"/minha-senha\" class=\"aj-avatar\" aria-label=\"Minha conta\" aria-haspopup=\"dialog\">")
             .And.NotContain("aj-barra-superior__acao");
     }
 

@@ -627,18 +627,26 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         var ficha = Ficha();
 
         var consulta = $"?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10";
-        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar{consulta}", $"/atividades/{Id}/devolver{consulta}"]);
+        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar{consulta}"]);
     }
 
+    // Reabrir abre um diálogo sobre a ficha: depois de gravar, o endereço (com a origem) fica como estava.
     [Fact]
-    public void Vindo_de_produtores_o_reabrir_leva_a_origem_adiante()
+    public void Reabrir_de_produtores_mantem_a_origem_no_endereco()
     {
         Combinar(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true)));
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
-
+        Despachante.Responde<ReabrirAtividade, Resultado>(Resultado.Ok());
+        var navegacao = Services.GetRequiredService<NavigationManager>();
+        navegacao.NavigateTo($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
         var ficha = Ficha();
+        LinksDeAcao(ficha).Should().NotContain(l => l.Contains("/reabrir"));
 
-        LinksDeAcao(ficha).Should().Contain($"/atividades/{Id}/reabrir?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
+        ficha.Find("#reabrir-faixa").Click();
+        ficha.Find("dialog textarea").Change("O cliente pediu uma nova versão.");
+        ficha.Find("form#formulario-do-motivo").Submit();
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade reaberta."));
+        navegacao.Uri.Should().EndWith($"/atividades/{Id}?de=produtores&produtor={ProdutorDeOrigem}&mes=2026-10");
     }
 
     [Theory]
@@ -676,7 +684,7 @@ public class AtividadeFichaInterativaTests : TelaInterativa
 
         var ficha = Ficha();
 
-        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar", $"/atividades/{Id}/devolver"]);
+        LinksDeAcao(ficha).Should().BeEquivalentTo([$"/atividades/{Id}/editar"]);
     }
 
     // ---- Origem "calendario" (#6) ----
@@ -694,18 +702,24 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         ficha.FindAll("a.aj-voltar").Should().NotBeEmpty().And.OnlyContain(a =>
             a.GetAttribute("href") == "/atividades/calendario?visao=mes&data=2026-12-10" && a.TextContent.Contains("Calendário"));
         LinksDeAcao(ficha).Should().BeEquivalentTo(
-            [$"/atividades/{Id}/editar{DoCalendario}", $"/atividades/{Id}/devolver{DoCalendario}"]);
+            [$"/atividades/{Id}/editar{DoCalendario}"]);
     }
 
     [Fact]
-    public void Ficha_do_calendario_leva_a_origem_ao_reabrir()
+    public void Devolver_da_ficha_do_calendario_mantem_a_origem_no_endereco()
     {
-        Combinar(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true)));
-        Services.GetRequiredService<NavigationManager>().NavigateTo($"/atividades/{Id}{DoCalendario}");
-
+        Combinar(Detalhe(acoes: Acoes(editar: true, aprovar: true)));
+        Despachante.Responde<DevolverAtividade, Resultado>(Resultado.Ok());
+        var navegacao = Services.GetRequiredService<NavigationManager>();
+        navegacao.NavigateTo($"/atividades/{Id}{DoCalendario}");
         var ficha = Ficha();
 
-        LinksDeAcao(ficha).Should().Contain($"/atividades/{Id}/reabrir{DoCalendario}");
+        ficha.Find("#devolver-faixa").Click();
+        ficha.Find("dialog textarea").Change("Conferir a cláusula de quitação.");
+        ficha.Find("form#formulario-do-motivo").Submit();
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade devolvida para correção."));
+        navegacao.Uri.Should().EndWith($"/atividades/{Id}{DoCalendario}");
     }
 
     [Fact]
@@ -997,17 +1011,25 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         ficha.Find(".aj-barra-superior button[aria-label='Mais ações']").HasAttribute("disabled").Should().BeFalse();
     }
 
-    [Fact]
-    public void Com_a_edicao_aberta_os_links_de_devolver_e_reabrir_nao_navegam()
+    [Theory]
+    [InlineData("devolver")]
+    [InlineData("reabrir")]
+    public void Com_a_edicao_de_responsaveis_aberta_devolver_e_reabrir_ficam_travados(string acao)
     {
-        Combinar(Detalhe(acoes: Acoes(editar: true, responsaveis: true, aprovar: true)));
+        Combinar(acao == "devolver"
+            ? Detalhe(acoes: Acoes(editar: true, responsaveis: true, aprovar: true))
+            : Detalhe(StatusAtividade.Concluida, Acoes(editar: true, responsaveis: true, reabrir: true)));
         CombinarEdicao();
         var ficha = Ficha();
-
         AbrirResponsaveis(ficha);
+        var leituras = Despachante.Recebidas.OfType<ObterAtividade>().Count();
 
-        ficha.FindAll("a.aj-botao").Where(a => a.TextContent == "Devolver").Should().NotBeEmpty()
-            .And.OnlyContain(a => !a.HasAttribute("href") && a.GetAttribute("aria-disabled") == "true");
+        var botoes = ficha.FindAll($"#{acao}-faixa, #{acao}-barra");
+        botoes.Should().HaveCount(2).And.OnlyContain(b => b.HasAttribute("disabled"));
+        ficha.Find($"#{acao}-faixa").Click();
+
+        Despachante.Recebidas.OfType<ObterAtividade>().Should().HaveCount(leituras);
+        ficha.FindAll("dialog").Should().BeEmpty();
         ficha.FindAll($"a[href^='/atividades/{Id}/']").Should().BeEmpty();
     }
 
@@ -1214,5 +1236,311 @@ public class AtividadeFichaInterativaTests : TelaInterativa
             if (etiquetas > 0)
                 ficha.Find(".aj-titulo-da-ficha__situacao").TextContent.Should().StartWith("FeitaUrgente");
         }
+    }
+
+    // ---- Devolver e reabrir em diálogo (#15) ----
+
+    private static readonly Guid Helena = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000b3");
+
+    private static readonly AcoesDaAtividade DaFeitaParaDevolver = Acoes(editar: true, responsaveis: true, aprovar: true);
+
+    /// <summary>A ficha com a atividade de cada leitura: a primeira, a releitura ao abrir, e as de depois.</summary>
+    private IRenderedComponent<ComBarraSuperior<AtividadeFicha>> FichaQueRele(params Resultado<AtividadeDetalhe>[] leituras)
+    {
+        var lidas = 0;
+        Combinar();
+        Despachante
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(_ => leituras[Math.Min(lidas++, leituras.Length - 1)])
+            .Responde<DevolverAtividade, Resultado>(Resultado.Ok())
+            .Responde<ReabrirAtividade, Resultado>(Resultado.Ok());
+        return FichaComBarra();
+    }
+
+    private static Resultado<AtividadeDetalhe> Lida(AtividadeDetalhe detalhe) => Resultado<AtividadeDetalhe>.Ok(detalhe);
+
+    private static Resultado<AtividadeDetalhe> Feita() => Lida(Detalhe(acoes: DaFeitaParaDevolver));
+
+    private int Leituras => Despachante.Recebidas.OfType<ObterAtividade>().Count();
+
+    private static bool DialogoAberto<T>(IRenderedComponent<T> ficha) where T : IComponent => ficha.FindAll("dialog").Count > 0;
+
+    private static void EnviarMotivo<T>(IRenderedComponent<T> ficha, string motivo) where T : IComponent
+    {
+        ficha.Find("dialog textarea").Change(motivo);
+        ficha.Find("form#formulario-do-motivo").Submit();
+    }
+
+    [Fact]
+    public void Devolver_e_reabrir_sao_botoes_por_visao_sem_aria_haspopup()
+    {
+        Combinar(Detalhe(acoes: DaFeitaParaDevolver));
+        var feita = Ficha();
+        var devolver = feita.FindAll("#devolver-faixa, #devolver-barra");
+        devolver.Should().HaveCount(2).And.OnlyContain(b => b.TagName == "BUTTON" && b.GetAttribute("type") == "button"
+            && b.ClassName == "aj-botao aj-botao--secundario aj-botao--com-icone" && b.TextContent == "Devolver"
+            && !b.HasAttribute("aria-haspopup") && !b.HasAttribute("disabled"));
+        feita.FindAll("a[href$='/devolver'], a[href$='/reabrir']").Should().BeEmpty();
+
+        Combinar(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true)));
+        var concluida = Ficha();
+        concluida.FindAll("#reabrir-faixa, #reabrir-barra").Should().HaveCount(2).And.OnlyContain(b => b.TagName == "BUTTON"
+            && b.ClassName == "aj-botao aj-botao--secundario" && b.TextContent == "Reabrir" && !b.HasAttribute("aria-haspopup"));
+        concluida.FindAll("a[href$='/devolver'], a[href$='/reabrir']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Abrir_devolver_rele_a_atividade_e_abre_o_dialogo()
+    {
+        var ficha = FichaQueRele(Feita());
+        Leituras.Should().Be(1);
+        DialogoAberto(ficha).Should().BeFalse();
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => ficha.Find("dialog#devolver").Should().NotBeNull());
+        Leituras.Should().Be(2);
+        ficha.Find("#devolver-titulo").TextContent.Should().Be("Devolver para correção");
+    }
+
+    [Fact]
+    public void Abrir_reabrir_pela_barra_rele_e_abre_o_dialogo_de_reabrir()
+    {
+        var ficha = FichaQueRele(Lida(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true))));
+
+        ficha.Find("#reabrir-barra").Click();
+
+        ficha.WaitForAssertion(() => ficha.Find("#reabrir-titulo").TextContent.Should().Be("Reabrir atividade"));
+        Leituras.Should().Be(2);
+    }
+
+    [Fact]
+    public void Abrir_relida_mostra_marcado_o_responsavel_acrescentado_depois()
+    {
+        var relida = Detalhe(acoes: DaFeitaParaDevolver) with
+        {
+            Responsaveis =
+            [
+                .. Detalhe().Responsaveis,
+                new ResponsavelDetalhe(Helena, "Helena Prado", false, null, null),
+            ],
+        };
+        var ficha = FichaQueRele(Feita(), Lida(relida));
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => ficha.FindAll("dialog fieldset.aj-conjunto label.aj-opcao").Select(l => l.TextContent)
+            .Should().Equal("Beatriz Lins", "Otávio Brandão", "Helena Prado"));
+        ficha.FindAll("dialog fieldset.aj-conjunto input").Should().OnlyContain(c => c.HasAttribute("checked"));
+    }
+
+    [Fact]
+    public void Dois_cliques_fazem_uma_releitura_so()
+    {
+        var ficha = FichaQueRele(Feita());
+        var releitura = new TaskCompletionSource<Resultado<AtividadeDetalhe>>();
+        Despachante.RespondeDepois<ObterAtividade, Resultado<AtividadeDetalhe>>(releitura.Task);
+
+        ficha.Find("#devolver-faixa").Click();
+        ficha.Find("#devolver-faixa").HasAttribute("disabled").Should().BeTrue("enquanto relê, a ficha fica travada");
+        ficha.Find("#devolver-faixa").Click();
+
+        Leituras.Should().Be(2);
+        ficha.InvokeAsync(() => releitura.SetResult(Feita()));
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+        Leituras.Should().Be(2);
+    }
+
+    [Fact]
+    public void Abrir_fecha_a_confirmacao_aberta_e_tira_o_recado()
+    {
+        Services.GetRequiredService<Recados>().Deixar("Atividade salva.");
+        var ficha = FichaQueRele(Feita());
+        ficha.Markup.Should().Contain("Atividade salva.");
+        Clicar(ficha, NaFaixa, "Aprovar");
+        ficha.FindAll("[role=alertdialog]").Should().ContainSingle();
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+        ficha.FindAll("[role=alertdialog]").Should().BeEmpty();
+        ficha.Markup.Should().NotContain("Atividade salva.");
+    }
+
+    [Fact]
+    public void Releitura_que_tira_a_permissao_avisa_e_nao_abre()
+    {
+        var ficha = FichaQueRele(Feita(), Lida(Detalhe(StatusAtividade.ParaCorrecao, Acoes(editar: true, responsaveis: true))));
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--atencao").TextContent.Should().Be("Esta atividade não permite mais essa ação."));
+        DialogoAberto(ficha).Should().BeFalse();
+        ficha.FindAll("#devolver-faixa, #devolver-barra").Should().BeEmpty();
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(ficha.Find("p.aj-aviso--atencao"));
+    }
+
+    [Fact]
+    public void Releitura_que_falha_mostra_o_erro_com_tentar_de_novo_e_nao_abre()
+    {
+        var ficha = FichaQueRele(Feita(), Resultado<AtividadeDetalhe>.Falha(TipoErro.Validacao, "Falha de teste."));
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => ficha.Markup.Should().Contain("Falha de teste."));
+        ficha.FindAll("button").Should().Contain(b => b.TextContent == "Tentar de novo");
+        DialogoAberto(ficha).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Releitura_nao_encontrada_mostra_nao_encontrada()
+    {
+        var ficha = FichaQueRele(Feita(), Resultado<AtividadeDetalhe>.Falha(TipoErro.NaoEncontrado, "Atividade não encontrada."));
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => ficha.Markup.Should().Contain("Atividade não encontrada."));
+        DialogoAberto(ficha).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Releitura_com_acesso_negado_encerra()
+    {
+        var ficha = FichaQueRele(Feita(), Resultado<AtividadeDetalhe>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => ficha.Markup.Should().Contain("Seu acesso foi encerrado. Entre novamente."));
+        DialogoAberto(ficha).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Com_o_dialogo_de_motivo_aberto_o_quadro_de_responsaveis_fica_bloqueado()
+    {
+        var ficha = FichaQueRele(Feita());
+        ficha.Find("#alterar-responsaveis").HasAttribute("disabled").Should().BeFalse();
+
+        ficha.Find("#devolver-faixa").Click();
+
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+        ficha.Find("#alterar-responsaveis").HasAttribute("disabled").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Devolver_com_sucesso_fecha_rele_e_avisa()
+    {
+        var ficha = FichaQueRele(Feita(), Feita(), Lida(Detalhe(StatusAtividade.ParaCorrecao, Acoes(editar: true))));
+        var endereco = Services.GetRequiredService<NavigationManager>().Uri;
+        ficha.Find("#devolver-faixa").Click();
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+
+        EnviarMotivo(ficha, "Conferir a cláusula de quitação.");
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--sucesso").TextContent.Should().Be("Atividade devolvida para correção."));
+        DialogoAberto(ficha).Should().BeFalse();
+        Leituras.Should().Be(3);
+        UltimoFocoPedido().Arguments[0].ShouldBeElementReferenceTo(ficha.Find("p.aj-aviso--sucesso"));
+        Services.GetRequiredService<NavigationManager>().Uri.Should().Be(endereco);
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().ContainSingle()
+            .Which.Responsaveis.Should().Equal(Beatriz, Otavio);
+    }
+
+    [Fact]
+    public void Sucesso_com_releitura_que_falha_avisa_que_nao_atualizou()
+    {
+        var ficha = FichaQueRele(Feita(), Feita(), Resultado<AtividadeDetalhe>.Falha(TipoErro.Validacao, "Falha de teste."));
+        ficha.Find("#devolver-faixa").Click();
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+
+        EnviarMotivo(ficha, "Conferir a cláusula de quitação.");
+
+        ficha.WaitForAssertion(() => ficha.Find("p.aj-aviso--erro").TextContent
+            .Should().Be("Atividade devolvida para correção, mas não foi possível atualizar a ficha."));
+        DialogoAberto(ficha).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("devolver", "Voltar")]
+    [InlineData("devolver", "Esc")]
+    [InlineData("devolver", "Voltar do aparelho")]
+    [InlineData("reabrir", "Fechar")]
+    public void Fechar_sem_recusa_devolve_o_foco_e_nao_rele(string acao, string como)
+    {
+        var ficha = acao == "devolver"
+            ? FichaQueRele(Feita())
+            : FichaQueRele(Lida(Detalhe(StatusAtividade.Concluida, Acoes(editar: true, reabrir: true))));
+        ficha.Find($"#{acao}-faixa").Click();
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+
+        switch (como)
+        {
+            case "Voltar":
+                ficha.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+                break;
+            case "Fechar":
+                ficha.Find("dialog button[aria-label='Fechar']").Click();
+                break;
+            case "Esc":
+                ficha.InvokeAsync(() => ficha.FindComponent<MotivoComResponsaveis>().FindComponent<Dialogo>().Instance.PedirParaFecharAsync());
+                break;
+            default:
+                ficha.InvokeAsync(() => ficha.FindComponent<MotivoComResponsaveis>().FindComponent<Dialogo>().Instance.VoltouPeloHistoricoAsync());
+                break;
+        }
+
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeFalse());
+        Leituras.Should().Be(2, "fechar sem recusa não relê de novo");
+        ficha.WaitForAssertion(() => UltimoSeletorFocado().Should().Be($"#{acao}-faixa, #{acao}-barra"));
+        Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
+        Despachante.Recebidas.OfType<ReabrirAtividade>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Fechar_depois_de_recusa_rele_a_ficha()
+    {
+        var ficha = FichaQueRele(Feita());
+        Despachante.Responde<DevolverAtividade, Resultado>(Resultado.Falha(TipoErro.Validacao, "Não deu."));
+        ficha.Find("#devolver-faixa").Click();
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+        EnviarMotivo(ficha, "Conferir a cláusula de quitação.");
+        ficha.WaitForAssertion(() => ficha.Find("dialog p.aj-aviso--erro").TextContent.Should().Contain("Não deu."));
+        Leituras.Should().Be(2);
+
+        ficha.FindAll("dialog .aj-dialogo__rodape button").Single(b => b.TextContent == "Voltar").Click();
+
+        ficha.WaitForAssertion(() => Leituras.Should().Be(3));
+        DialogoAberto(ficha).Should().BeFalse();
+        ficha.WaitForAssertion(() => UltimoSeletorFocado().Should().Be("#devolver-faixa, #devolver-barra"));
+    }
+
+    [Fact]
+    public void Acesso_negado_no_envio_encerra_e_fecha_o_dialogo()
+    {
+        var ficha = FichaQueRele(Feita());
+        Despachante.Responde<DevolverAtividade, Resultado>(Resultado.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+        ficha.Find("#devolver-faixa").Click();
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+
+        EnviarMotivo(ficha, "Conferir a cláusula de quitação.");
+
+        ficha.WaitForAssertion(() => ficha.Markup.Should().Contain("Seu acesso foi encerrado. Entre novamente."));
+        DialogoAberto(ficha).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Trocar_de_atividade_fecha_o_dialogo()
+    {
+        Combinar();
+        Despachante.Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(r =>
+            Lida(Detalhe(acoes: DaFeitaParaDevolver) with { Id = r.Id }));
+        var ficha = Ficha();
+        ficha.Find("#devolver-faixa").Click();
+        ficha.WaitForAssertion(() => DialogoAberto(ficha).Should().BeTrue());
+        var focos = SeletoresFocados.Count;
+
+        ficha.Render(p => p.Add(f => f.Id, OutraAtividade));
+
+        ficha.WaitForAssertion(() => ficha.Find("#devolver-faixa").Should().NotBeNull());
+        DialogoAberto(ficha).Should().BeFalse();
+        SeletoresFocados.Skip(focos).Should().NotContain(s => s.Contains("#devolver-faixa"));
     }
 }
