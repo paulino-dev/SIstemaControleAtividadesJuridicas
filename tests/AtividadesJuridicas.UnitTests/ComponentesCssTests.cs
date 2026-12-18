@@ -121,4 +121,21 @@ public class ComponentesCssTests
     [InlineData(".aj-etiqueta--urgente{")]
     [InlineData(".aj-etiqueta--urgente::before{display:none}")]
     public void Quadros_do_inicio_e_etiqueta_urgente(string regra) => Componentes().Should().Contain(regra);
+
+    // As notificações (2026-12-18, issue #11): a pílula à direita do item do menu, o selo posicionado sobre o ícone do
+    // Início (o invólucro do trilho e o span do ícone da barra inferior são a referência; o texto do leitor ao lado fica
+    // de fora), a marca "Novo" e a tabela de cada grupo, com as colunas alinhadas entre os grupos.
+    [Theory]
+    [InlineData(".aj-menu__contador{flex:0 0 auto;")]
+    [InlineData("margin-left:auto;")]
+    [InlineData(".aj-trilho__icone{position:relative;display:inline-flex}")]
+    [InlineData(".aj-nav-inferior__item>span:not(.aj-so-leitor){position:relative}")]
+    [InlineData(".aj-tabela--lembretes{table-layout:fixed}")]
+    [InlineData(".aj-tabela--lembretes td:nth-child(4){white-space:normal}")]
+    [InlineData(".aj-selo{position:absolute;")]
+    [InlineData(".aj-trilho .aj-selo{")]
+    [InlineData(".aj-marca-novo{display:inline-block;")]
+    public void Notificacoes(string regra) =>
+        Componentes()[Componentes().IndexOf("/* ---------- Notificações (dez/2026) ---------- */", StringComparison.Ordinal)..]
+            .Should().Contain(regra);
 }

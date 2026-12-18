@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Auditoria;
 using AtividadesJuridicas.Application.Cadastros;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Application.Solicitacoes;
 using AtividadesJuridicas.Domain.Cadastros;
 using AtividadesJuridicas.Domain.Solicitacoes;
@@ -167,6 +168,19 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         var negados = (await _app.EventosAsync(EventosDeSeguranca.AcessoNegado)).Skip(antes)
             .Select(e => (string?)JsonNode.Parse(e.Dados!)!["requisicao"]).ToList();
         negados.Should().NotBeEmpty().And.OnlyContain(r => r == nameof(ObterAtividade));
+    }
+
+    // Abrir a ficha marca o lembrete de hoje só no circuito: a pré-renderização (o GET) não grava visto. A interna,
+    // vencida e sem responsáveis, é lembrete da Diretoria.
+    [Fact]
+    public async Task Prerenderizacao_nao_marca_o_lembrete_como_visto()
+    {
+        var html = await PaginaAsync($"/atividades/{_interna}");
+
+        html.Should().Contain("<h1 class=\"aj-titulo\">Recurso interno</h1>");
+        var lembretes = await _app.ExecutarAsync(_admin, new ListarMeusLembretes());
+        lembretes.Sucesso.Should().BeTrue(lembretes.Mensagem);
+        lembretes.Valor!.Itens.Should().ContainSingle(l => l.AtividadeId == _interna).Which.Novo.Should().BeTrue();
     }
 
     [Fact]

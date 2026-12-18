@@ -5,8 +5,10 @@ using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Application.Solicitacoes;
+using AtividadesJuridicas.Domain.Comum;
 using AtividadesJuridicas.Infrastructure.Armazenamento;
 using AtividadesJuridicas.Infrastructure.Comum;
 using AtividadesJuridicas.Infrastructure.Persistencia;
@@ -26,7 +28,8 @@ public static class DependencyInjection
         Func<IServiceProvider, string> obterStringDeConexao,
         Func<IServiceProvider, string> obterPastaDeArquivos,
         bool criarPastaDeArquivos,
-        string fusoDoEscritorio = "America/Sao_Paulo")
+        string fusoDoEscritorio = "America/Sao_Paulo",
+        DiasUteis? diasUteis = null)
     {
         servicos.AddScoped<CarimbosInterceptor>();
         servicos.AddScoped<AuditoriaInterceptor>();
@@ -42,6 +45,8 @@ public static class DependencyInjection
         servicos.AddSingleton<IHasherDeSenha, HasherDeSenhaPbkdf2>();
         servicos.AddSingleton<ICalendarioDoEscritorio>(sp => new CalendarioDoEscritorio(
             TimeZoneInfo.FindSystemTimeZoneById(fusoDoEscritorio), sp.GetRequiredService<IRelogio>()));
+        // Sem a lista da configuração, valem só os feriados nacionais.
+        servicos.AddSingleton(diasUteis ?? new DiasUteis(null));
         servicos.AddScoped<IAuditoria, RegistradorDeAuditoria>();
         servicos.AddScoped<IUnidadeDeTrabalho, UnidadeDeTrabalho>();
         servicos.AddScoped<IUsuarioRepositorio, UsuarioRepositorio>();
@@ -60,6 +65,7 @@ public static class DependencyInjection
         servicos.AddScoped<IAtividadesDoProcesso, AtividadesDoProcesso>();
         servicos.AddScoped<IPendenciasDoUsuario, ContadorDePendencias>();
         servicos.AddScoped<IResponsaveisDeAtividade, ResponsaveisDeAtividade>();
+        servicos.AddScoped<ILembretesDePrazo, LembretesDePrazo>();
         servicos.AddScoped<IConsultaDeAuditoria, ConsultaDeAuditoria>();
         servicos.AddScoped<Application.Relatorios.Cliente.IDadosDoRelatorioDoCliente, LeituraDoRelatorioDoCliente>();
         servicos.AddScoped<SemeadorInicial>();

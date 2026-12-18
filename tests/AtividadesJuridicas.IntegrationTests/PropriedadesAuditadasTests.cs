@@ -1,3 +1,4 @@
+using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Auditoria;
 using AtividadesJuridicas.Domain.Comum;
 using AtividadesJuridicas.Infrastructure.Persistencia;
@@ -91,8 +92,9 @@ public class PropriedadesAuditadasTests
     [Fact]
     public void Todo_tipo_mapeado_deriva_de_Entidade_e_nenhum_e_dependente()
     {
-        // Os registros de auditoria e de acesso são de inserção e gravam a própria trilha: ficam de fora.
-        var permitidos = new[] { typeof(RegistroAuditoria), typeof(RegistroAcesso) };
+        // Os registros de auditoria e de acesso são de inserção e gravam a própria trilha: ficam de fora. O lembrete
+        // visto é estado de leitura (quem já viu o lembrete do dia), não fato de negócio: também fica de fora.
+        var permitidos = new[] { typeof(RegistroAuditoria), typeof(RegistroAcesso), typeof(LembreteVisto) };
 
         using var db = new AppDbContextFabrica().CreateDbContext([]);
         var tipos = db.Model.GetEntityTypes().ToList();

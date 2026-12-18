@@ -693,7 +693,7 @@ Registra consultas.
 
 ## 13. Fora do escopo
 
-Recursos de IA; notificações por e-mail ou mensagem; recorrência de eventos e de atividades; controle de horas e financeiro; permissões granulares por ação; versionamento de documentos; múltiplos escritórios; pontuação ponderada, metas e fechamento mensal de produtividade; complexidade configurável.
+Recursos de IA; notificações por e-mail ou mensagem; recorrência de eventos e de atividades; controle de horas e financeiro; permissões granulares por ação; versionamento de documentos; múltiplos escritórios; pontuação ponderada, metas e fechamento mensal de produtividade; complexidade configurável. Os lembretes de prazo dentro do sistema existem desde a issue #11 (`2026-12-14-notificacoes-de-prazo-design.md`); o aviso por e-mail ou mensagem continua fora.
 
 Do portal do cliente, ficam de fora, por decisão registrada em `2026-10-08-portal-do-cliente-design.md` (seção 12): aviso ao cliente por e-mail ou mensagem; cadastro do usuário pelo próprio cliente e recuperação de senha por e-mail; um usuário representando mais de um cliente; ocultar uma atividade do cliente; ficha, comentários ou anexos de atividade para o cliente; processos e agenda para o cliente; consultas processuais; publicar um Documento Geral existente na área do cliente.
 

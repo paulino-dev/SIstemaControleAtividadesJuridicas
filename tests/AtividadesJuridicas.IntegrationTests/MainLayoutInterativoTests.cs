@@ -1,5 +1,7 @@
 using System.Reflection;
+using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Web.Components.Atividades;
 using AtividadesJuridicas.Web.Components.Layout;
@@ -705,6 +707,150 @@ public class MainLayoutInterativoTests : TelaInterativa
 
         tela.FindAll("dialog input[type=password]").Should().HaveCount(3)
             .And.OnlyContain(c => string.IsNullOrEmpty(c.GetAttribute("value")));
+    }
+
+    // ---- Notificações (issue #11) ----
+
+    private void NovasNotificacoes(int novas) =>
+        Despachante.Responde<ContarMeusLembretesNovos, Resultado<int>>(Resultado<int>.Ok(novas));
+
+    private int ConsultasDoContador => Despachante.Recebidas.OfType<ContarMeusLembretesNovos>().Count();
+
+    private static string Texto(AngleSharp.Dom.IElement elemento) =>
+        System.Text.RegularExpressions.Regex.Replace(elemento.TextContent, "\\s+", " ").Trim();
+
+    [Fact]
+    public void Menu_da_equipe_tem_Notificacoes_depois_de_Inicio_com_o_contador()
+    {
+        NovasNotificacoes(3);
+
+        var tela = Layout("/clientes");
+
+        var itens = tela.FindAll("#menu-principal .aj-menu__grupo:first-of-type .aj-menu__item");
+        itens.Select(i => i.GetAttribute("href")).Take(3).Should().Equal("/", "/notificacoes", "/atividades");
+        var notificacoes = itens[1];
+        notificacoes.QuerySelector("svg").Should().NotBeNull();
+        var pilula = notificacoes.QuerySelector(".aj-menu__contador")!;
+        pilula.TextContent.Should().Be("3");
+        pilula.GetAttribute("aria-hidden").Should().Be("true");
+        notificacoes.QuerySelector(".aj-so-leitor")!.TextContent.Should().Be(", 3 notificações novas");
+        Texto(notificacoes).Should().Be("Notificações3, 3 notificações novas");
+        ConsultasDoContador.Should().Be(1);
+    }
+
+    // Sem o ator persistido, o layout consulta quem entrou e o primeiro desenho sai sem ator: o contador espera a
+    // resposta e aparece quando ela chega, em vez de ficar escondido no circuito inteiro.
+    [Fact]
+    public void Contador_espera_o_ator_que_chega_depois_do_primeiro_desenho()
+    {
+        var ator = new TaskCompletionSource<UsuarioAutenticado?>();
+        Despachante.RespondeDepois<ObterMeuAcesso, UsuarioAutenticado?>(ator.Task);
+        NovasNotificacoes(4);
+
+        var tela = Layout("/clientes");
+        tela.FindAll(".aj-menu__contador").Should().BeEmpty();
+        ConsultasDoContador.Should().Be(0);
+
+        tela.InvokeAsync(() => ator.SetResult(AtorDaProducao));
+
+        tela.WaitForAssertion(() => tela.Find(".aj-trilho .aj-selo").TextContent.Should().Be("4"));
+        tela.Find("#menu-principal a[href='/notificacoes'] .aj-menu__contador").TextContent.Should().Be("4");
+        ConsultasDoContador.Should().Be(1);
+    }
+
+    [Fact]
+    public void Contador_acima_de_99()
+    {
+        NovasNotificacoes(120);
+
+        var tela = Layout("/clientes");
+
+        tela.Find("#menu-principal a[href='/notificacoes'] .aj-menu__contador").TextContent.Should().Be("99+");
+        tela.Find(".aj-trilho .aj-selo").TextContent.Should().Be("99+");
+        tela.Find("#menu-principal a[href='/notificacoes'] .aj-so-leitor").TextContent.Should().Be(", 120 notificações novas");
+    }
+
+    [Fact]
+    public void Selo_no_Inicio_do_trilho_e_da_barra_inferior()
+    {
+        NovasNotificacoes(2);
+
+        var tela = Layout("/clientes");
+
+        var trilho = tela.Find(".aj-trilho a.aj-trilho__item[href='/']");
+        var involucro = trilho.QuerySelector("span.aj-trilho__icone")!;
+        involucro.QuerySelector("svg").Should().NotBeNull();
+        involucro.QuerySelector(".aj-selo")!.TextContent.Should().Be("2");
+        involucro.QuerySelector(".aj-selo")!.GetAttribute("aria-hidden").Should().Be("true");
+        trilho.QuerySelector(":scope > .aj-so-leitor")!.TextContent.Should().Be(", 2 notificações novas");
+
+        var barra = tela.Find(".aj-nav-inferior a.aj-nav-inferior__item[href='/']");
+        barra.QuerySelector("span > .aj-selo")!.TextContent.Should().Be("2");
+        Texto(barra).Should().Be("2Início, 2 notificações novas");
+
+        // Nem o trilho nem a barra ganham item de notificações.
+        tela.FindAll(".aj-trilho a[href='/notificacoes'], .aj-nav-inferior a[href='/notificacoes']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Sem_contador_quando_a_consulta_falha()
+    {
+        Despachante.Responde<ContarMeusLembretesNovos, Resultado<int>>(Resultado<int>.Falha(TipoErro.Validacao, "Falhou."));
+
+        var tela = Layout("/clientes");
+
+        tela.Find("#menu-principal a[href='/notificacoes']").TextContent.Trim().Should().Be("Notificações");
+        tela.FindAll(".aj-menu__contador, .aj-selo").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Sem_contador_com_zero()
+    {
+        NovasNotificacoes(0);
+
+        var tela = Layout("/clientes");
+
+        tela.FindAll(".aj-menu__contador, .aj-selo, a[href='/'] .aj-so-leitor").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Mais_acende_em_notificacoes()
+    {
+        NovasNotificacoes(0);
+
+        var tela = Layout("/notificacoes");
+
+        foreach (var barra in new[] { ".aj-trilho", ".aj-nav-inferior" })
+            tela.Find($"{barra} button[aria-controls='menu-principal']").GetAttribute("aria-current").Should().Be("page", barra);
+    }
+
+    [Fact]
+    public void Cliente_nao_consulta_o_contador()
+    {
+        Despachante.Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDoCliente);
+        NovasNotificacoes(3);
+
+        var tela = Layout("/");
+        tela.InvokeAsync(() => Navegacao.NavigateTo("/andamento"));
+
+        ConsultasDoContador.Should().Be(0);
+        tela.FindAll("a[href='/notificacoes'], .aj-menu__contador, .aj-selo").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Troca_so_de_consulta_nao_reconsulta()
+    {
+        NovasNotificacoes(3);
+        var tela = Layout("/atividades");
+        ConsultasDoContador.Should().Be(1);
+
+        tela.InvokeAsync(() => Navegacao.NavigateTo("/atividades?pagina=2"));
+        ConsultasDoContador.Should().Be(1);
+
+        NovasNotificacoes(5);
+        tela.InvokeAsync(() => Navegacao.NavigateTo("/agenda"));
+        tela.WaitForAssertion(() => ConsultasDoContador.Should().Be(2));
+        tela.WaitForAssertion(() => tela.Find(".aj-menu__contador").TextContent.Should().Be("5"));
     }
 
     // O formulário de sair do bloco do usuário tem o AntiforgeryToken; no teste não há token a emitir.

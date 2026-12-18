@@ -1,0 +1,187 @@
+@page "/notificacoes"
+@using AtividadesJuridicas.Application.Lembretes
+@using AtividadesJuridicas.Web.Components.Notificacoes
+@inject IDespachante Despachante
+@inject ContadorDeLembretes Contador
+@inject Foco Foco
+
+@* Os lembretes de prazo de hoje de quem entrou, em três grupos (vencidas, de hoje e próximos prazos), sem paginação:
+   a lista é de uma pessoa e só tem prazos vencidos, de hoje e da véspera. Abrir a página não marca nada como visto;
+   abrir a ficha marca o lembrete dela, e "Marcar todos como vistos" marca os mostrados. O cliente nem chega aqui: a
+   rota não é do portal, e o layout mostra "não encontrada". *@
+
+<PageTitle>Notificações</PageTitle>
+
+<CabecalhoDePagina Titulo="Notificações" Subtitulo="@Subtitulo">
+    <Complemento>@if (PodeMarcar) { @BotaoDeMarcar }</Complemento>
+</CabecalhoDePagina>
+
+@if (_semAcesso)
+{
+    <Aviso Tipo="TipoDeAviso.Erro">Seu acesso foi encerrado. Entre novamente.</Aviso>
+}
+else if (_lista is null && _erro is null)
+{
+    <p class="aj-subtitulo" role="status">Carregando…</p>
+}
+else
+{
+    @if (_aviso is not null)
+    {
+        <Aviso @key="_versaoDoAviso" Tipo="@_tipoDoAviso">@_aviso</Aviso>
+    }
+    @if (PodeMarcar)
+    {
+        @* No mobile, o cabeçalho é a barra superior, sem lugar para a ação: o botão vem antes da lista. *@
+        <div class="aj-so-mobile">@BotaoDeMarcar</div>
+    }
+
+    <EstadoDaLista Erro="@_erro" Vazio="@(_lista is { Total: 0 })" TextoDeVazio="@RotulosDeLembrete.Vazio" TentarDeNovo="() => CarregarAsync()">
+        @foreach (var (titulo, itens) in Grupos)
+        {
+            <section class="aj-painel" @key="titulo">
+                <h2>@titulo</h2>
+                <div class="aj-so-desktop">
+                    <div class="aj-tabela-caixa aj-tabela-caixa--plana">
+                        <table class="aj-tabela aj-tabela--lembretes">
+                            <thead><tr><th scope="col">Atividade</th><th scope="col">Cliente</th><th scope="col">Entrega</th><th scope="col">Prazo</th><th scope="col">Razão</th></tr></thead>
+                            <tbody>
+                                @foreach (var lembrete in itens)
+                                {
+                                    <tr @key="lembrete.AtividadeId">
+                                        <td class="aj-tabela__principal"><a href="@Ficha(lembrete)">@lembrete.Titulo</a>@MarcaNovo(lembrete)</td>
+                                        <td class="@(string.IsNullOrWhiteSpace(lembrete.ClienteNome) ? "aj-tabela__vazia" : null)">@Ou(lembrete.ClienteNome)</td>
+                                        <td class="aj-tabela__data">@RotulosDeAtividade.Data(lembrete.DataEntrega)</td>
+                                        <td class="@(lembrete.Tipo == TipoDeLembrete.Vencida ? "aj-tabela__data aj-tabela__data--atrasada" : "aj-tabela__data")">@RotulosDeLembrete.Prazo(lembrete, _lista!.Dia)</td>
+                                        <td>@RotulosDeLembrete.Razao(lembrete.Razao)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="aj-tablet-mobile">
+                    <div class="aj-linhas">
+                        @foreach (var lembrete in itens)
+                        {
+                            <a href="@Ficha(lembrete)" class="aj-linha aj-linha--link" @key="lembrete.AtividadeId"><span class="aj-linha__texto"><span class="aj-linha__titulo">@lembrete.Titulo@MarcaNovo(lembrete)</span><span class="aj-ajuda">@RotulosDeLembrete.Prazo(lembrete, _lista!.Dia)</span><span class="aj-ajuda">@Detalhe(lembrete)</span></span></a>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+    </EstadoDaLista>
+}
+
+@code {
+
+    private LembretesDoDia? _lista;
+    private string? _erro;
+    private bool _semAcesso;
+    private bool _marcando;
+    private string? _aviso;
+    private TipoDeAviso _tipoDoAviso;
+    private int _versaoDoAviso;
+    private bool _focarTitulo;
+
+    private string? Subtitulo => _lista is { } lista ? RotulosDeLembrete.Subtitulo(lista.Total, lista.Novos) : null;
+
+    private bool PodeMarcar => _lista is { Novos: > 0 } && _erro is null && !_semAcesso;
+
+    private IEnumerable<(string Titulo, IReadOnlyList<LembreteDoDia> Itens)> Grupos =>
+        _lista is not { } lista
+            ? []
+            : new (string, TipoDeLembrete)[] { ("Vencidas", TipoDeLembrete.Vencida), ("Vencem hoje", TipoDeLembrete.VenceHoje), ("Próximos prazos", TipoDeLembrete.Vespera) }
+                .Select(g => (g.Item1, (IReadOnlyList<LembreteDoDia>)[.. lista.Itens.Where(l => l.Tipo == g.Item2)]))
+                .Where(g => g.Item2.Count > 0);
+
+    private RenderFragment BotaoDeMarcar =>
+        @<button type="button" class="aj-botao aj-botao--secundario" disabled="@_marcando" @onclick="MarcarTodosAsync">Marcar todos como vistos</button>;
+
+    private static RenderFragment MarcaNovo(LembreteDoDia lembrete) =>
+        @<text>@if (lembrete.Novo){<text>@(" ")<span class="aj-marca-novo">Novo</span></text>}</text>;
+
+    private static string Ficha(LembreteDoDia lembrete) => OrigemDaAtividade.Ficha(lembrete.AtividadeId, "notificacoes", null, null);
+
+    private static string Ou(string? valor) => string.IsNullOrWhiteSpace(valor) ? "—" : valor;
+
+    private static string Detalhe(LembreteDoDia lembrete) => string.Join(" · ", new[]
+    {
+        string.IsNullOrWhiteSpace(lembrete.ClienteNome) ? "Sem cliente" : lembrete.ClienteNome,
+        RotulosDeAtividade.Data(lembrete.DataEntrega),
+        RotulosDeLembrete.Razao(lembrete.Razao),
+    });
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focarTitulo) return;
+        _focarTitulo = false;
+        await Foco.FocarTituloVisivelAsync();
+    }
+
+    /// <summary>Lê os lembretes. <paramref name="recarga"/>: depois de marcar, a lista antiga fica à vista até a nova chegar.</summary>
+    private async Task CarregarAsync(bool recarga = false)
+    {
+        _erro = null;
+        if (!recarga) _lista = null;
+        var resultado = await Despachante.EnviarAsync(new ListarMeusLembretes());
+        if (resultado.Erro == TipoErro.AcessoNegado)
+        {
+            _semAcesso = true;
+            return;
+        }
+
+        if (!resultado.Sucesso || resultado.Valor is not { } lista)
+        {
+            // Falha na consulta não é "nenhum lembrete": o erro ocupa o lugar da lista, com "Tentar de novo".
+            _erro = resultado.Mensagem ?? "Não foi possível consultar as notificações.";
+            return;
+        }
+
+        _lista = lista;
+    }
+
+    private async Task MarcarTodosAsync()
+    {
+        if (_lista is not { } lista || _marcando) return;
+
+        _marcando = true;
+        try
+        {
+            var mostrados = lista.Itens.Select(l => new LembreteMostrado(l.AtividadeId, l.DataEntrega)).ToList();
+            var resultado = await Despachante.EnviarAsync(new MarcarLembretesVistos(lista.Dia, mostrados));
+            if (resultado.Erro == TipoErro.AcessoNegado)
+            {
+                _semAcesso = true;
+                return;
+            }
+
+            _versaoDoAviso++;
+            if (!resultado.Sucesso)
+            {
+                _aviso = resultado.Mensagem ?? "Não foi possível marcar os lembretes como vistos.";
+                _tipoDoAviso = TipoDeAviso.Erro;
+                return;
+            }
+
+            _aviso = "Os lembretes foram marcados como vistos.";
+            _tipoDoAviso = TipoDeAviso.Sucesso;
+            // O botão some com os novos: o foco vai ao título da tela, e o contador do menu se atualiza.
+            _focarTitulo = true;
+            await CarregarAsync(recarga: true);
+            // A lista era de outro dia (a tela ficou aberta na virada): nada foi marcado, e a de hoje já está à vista.
+            if (_lista is { } nova && nova.Dia != lista.Dia)
+            {
+                _aviso = RotulosDeLembrete.OutroDia;
+                _tipoDoAviso = TipoDeAviso.Atencao;
+            }
+            await Contador.AtualizarAsync();
+        }
+        finally
+        {
+            _marcando = false;
+        }
+    }
+}

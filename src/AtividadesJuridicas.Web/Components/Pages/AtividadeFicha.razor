@@ -5,6 +5,8 @@
 @inject Recados Recados
 @inject NavigationManager Navegacao
 @inject Foco Foco
+@inject ContadorDeLembretes Contador
+@using AtividadesJuridicas.Application.Lembretes
 
 <PageTitle>@(_detalhe?.Titulo ?? "Atividade")</PageTitle>
 
@@ -596,8 +598,36 @@ else
         Avisar(atualizada ? resultado : $"{resultado.TrimEnd('.')}, mas não foi possível atualizar a ficha.", falhou: !atualizada);
     }
 
+    // A atividade cujo lembrete de hoje já foi marcado como visto por esta ficha: uma vez por atividade aberta.
+    private Guid? _vistoMarcado;
+
+    /// <summary>
+    /// Marca o lembrete de hoje desta atividade e atualiza o contador do menu. A falha não aparece: é um aceno, e a ficha
+    /// continua (o lembrete só segue como novo).
+    /// </summary>
+    private async Task MarcarLembreteVistoAsync()
+    {
+        try
+        {
+            var resultado = await Despachante.EnviarAsync(new MarcarLembreteDaAtividadeVisto(Id));
+            if (resultado.Sucesso) await Contador.AtualizarAsync();
+        }
+        catch (Exception)
+        {
+            // O despachante já registrou a falha.
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Abrir a ficha marca o lembrete de hoje dela, se houver, depois da primeira carga com sucesso. Só no circuito:
+        // a pré-renderização não chega aqui.
+        if (_detalhe is not null && _vistoMarcado != Id)
+        {
+            _vistoMarcado = Id;
+            await MarcarLembreteVistoAsync();
+        }
+
         if (_focoDeVolta is not { } seletor) return;
 
         _focoDeVolta = null;

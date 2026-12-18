@@ -1686,3 +1686,25 @@ button.aj-cartao--atalho{width:100%;margin:0;text-align:left;cursor:pointer;-web
    para não se confundir com "Para correção" (fundo dourado claro) nem com "Atrasada" (fundo vermelho cheio). */
 .aj-etiqueta--urgente{background:var(--superficie);color:var(--erro-texto);box-shadow:inset 0 0 0 1px var(--erro)}
 .aj-etiqueta--urgente::before{display:none}
+
+/* ---------- Notificações (dez/2026) ---------- */
+/* O contador de notificações novas: a pílula à direita do item "Notificações" do menu lateral (dourada sobre o verde,
+   igual no item normal e no atual) e o selo sobre o ícone do "Início" no trilho e na barra inferior. O ícone do trilho
+   ganha o invólucro aj-trilho__icone, onde o selo se posiciona; o da barra inferior já tem o span (o texto do leitor,
+   também filho do item, fica de fora, senão ocupa lugar e sobe o ícone). O número leva
+   aria-hidden, e o texto aj-so-leitor ao lado diz quantas são. A marca "Novo" vai ao lado do título do lembrete, na
+   tabela, na linha e no quadro do Início: a palavra diz, a cor só acompanha. */
+.aj-menu__contador{flex:0 0 auto;min-width:22px;height:20px;margin-left:auto;padding:0 6px;border-radius:var(--raio-pilula);background:var(--dourado);color:var(--menu-fundo);font:700 12px/20px var(--font-sans);font-variant-numeric:tabular-nums;text-align:center}
+.aj-trilho__icone{position:relative;display:inline-flex}
+.aj-nav-inferior__item>span:not(.aj-so-leitor){position:relative}
+.aj-selo{position:absolute;top:-6px;left:calc(50% + 4px);min-width:18px;height:18px;padding:0 5px;border-radius:var(--raio-pilula);background:var(--verde);color:var(--sobre-verde);box-shadow:0 0 0 2px var(--superficie);font:700 11px/18px var(--font-sans);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.aj-trilho .aj-selo{background:var(--dourado);color:var(--menu-fundo);box-shadow:0 0 0 2px var(--menu-fundo)}
+.aj-marca-novo{display:inline-block;padding:0 6px;border-radius:var(--raio-pilula);background:var(--aviso-fundo);color:var(--aviso-texto);box-shadow:inset 0 0 0 1px var(--aviso);font:700 11px/18px var(--font-sans);vertical-align:1px;white-space:nowrap}
+/* A tabela de cada grupo da página de notificações: colunas de largura fixa, para as tabelas dos grupos se alinharem
+   umas às outras (Atividade, Cliente, Entrega, Prazo e Razão, com o que sobra); o prazo pode quebrar a linha. */
+.aj-tabela--lembretes{table-layout:fixed}
+.aj-tabela--lembretes th:nth-child(1){width:30%}
+.aj-tabela--lembretes th:nth-child(2){width:18%}
+.aj-tabela--lembretes th:nth-child(3){width:11%}
+.aj-tabela--lembretes th:nth-child(4){width:21%}
+.aj-tabela--lembretes td:nth-child(4){white-space:normal}

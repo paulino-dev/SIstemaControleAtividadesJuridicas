@@ -1,6 +1,7 @@
 using AtividadesJuridicas.Application;
 using AtividadesJuridicas.Application.Auditoria;
 using AtividadesJuridicas.Application.Comum;
+using AtividadesJuridicas.Domain.Comum;
 using AtividadesJuridicas.Infrastructure;
 using AtividadesJuridicas.Infrastructure.Armazenamento;
 using AtividadesJuridicas.Infrastructure.Persistencia;
@@ -19,6 +20,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 var fusoHorarioDoEscritorio = builder.Configuration["Escritorio:FusoHorario"] ?? "America/Sao_Paulo";
+// Lidos na subida: uma entrada inválida derruba a aplicação aqui, com a entrada na mensagem.
+var diasUteis = new DiasUteis(builder.Configuration.GetSection("Escritorio:DiasSemExpediente").Get<string[]>());
 builder.Services.AddInfrastructure(
     sp => sp.GetRequiredService<IConfiguration>().GetConnectionString("Padrao")
           ?? throw new InvalidOperationException("ConnectionStrings:Padrao não configurada."),
@@ -37,7 +40,8 @@ builder.Services.AddInfrastructure(
     },
     // Fora do desenvolvimento a pasta já existe; criá-la esconderia uma implantação que perdeu os arquivos.
     criarPastaDeArquivos: builder.Environment.IsDevelopment(),
-    fusoDoEscritorio: fusoHorarioDoEscritorio);
+    fusoDoEscritorio: fusoHorarioDoEscritorio,
+    diasUteis: diasUteis);
 
 // Sem isto o HTML sai com acentos como entidades numéricas (&#xE1;).
 builder.Services.Configure<WebEncoderOptions>(opcoes =>
@@ -48,6 +52,7 @@ builder.Services.AddScoped<Recados>();
 builder.Services.AddScoped<CalendarioDeAtividadesGuardado>();
 builder.Services.AddScoped<Foco>();
 builder.Services.AddScoped<MenuDeAcoesAberto>();
+builder.Services.AddScoped<ContadorDeLembretes>();
 builder.Services.AddSingleton(new FusoDoEscritorio(fusoHorarioDoEscritorio));
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

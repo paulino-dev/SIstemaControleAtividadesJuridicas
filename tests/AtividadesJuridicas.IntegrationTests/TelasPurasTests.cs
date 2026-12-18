@@ -864,6 +864,21 @@ public class OrigemDaAtividadeTests
         OrigemDaAtividade.Voltar("produtores", "lixo", "2026-10").Should().Be(("/produtores", "Produtores"));
         OrigemDaAtividade.Voltar("produtores", null, null).Should().Be(("/produtores", "Produtores"));
     }
+
+    [Fact]
+    public void Notificacoes_e_inicio_levam_so_a_origem_e_voltam_a_tela_de_onde_se_veio()
+    {
+        var atividade = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000a1");
+
+        OrigemDaAtividade.Voltar("notificacoes", null, null).Should().Be(("/notificacoes", "Notificações"));
+        OrigemDaAtividade.Voltar("inicio", null, null).Should().Be(("/", "Início"));
+        // Sem outros parâmetros: o que vier junto é descartado.
+        OrigemDaAtividade.Consulta("notificacoes", Produtor.ToString(), "2026-10", "mes", "2026-12-10").Should().Be("?de=notificacoes");
+        OrigemDaAtividade.Consulta("inicio", null, null).Should().Be("?de=inicio");
+        OrigemDaAtividade.Ficha(atividade, "notificacoes", null, null).Should().Be($"/atividades/{atividade}?de=notificacoes");
+        OrigemDaAtividade.Ficha(atividade, "inicio", null, null).Should().Be($"/atividades/{atividade}?de=inicio");
+        OrigemDaAtividade.Consulta("Notificacoes", null, null).Should().BeEmpty("a origem é comparada exata, como as outras");
+    }
 }
 
 /// <summary>

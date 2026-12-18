@@ -37,6 +37,18 @@ else
 {
     @* A equipe vê blocos empilhados, na ordem combinada: notificações (#11), resumo de atividades (#12) e a semana
        (#13). Cada bloco fica num ErrorBoundary: o erro de um não derruba os outros nem a tela. *@
+    <ErrorBoundary @ref="_erroDasNotificacoes">
+        <ChildContent>
+            <QuadroDeNotificacoes Ator="_ator" AoPerderAcesso="EncerrarAcesso" />
+        </ChildContent>
+        <ErrorContent>
+            <Aviso Tipo="TipoDeAviso.Erro">
+                <ChildContent>Não foi possível carregar as notificações.</ChildContent>
+                <Acoes><button type="button" class="aj-botao aj-botao--secundario" @onclick="() => _erroDasNotificacoes?.Recover()">Tentar de novo</button></Acoes>
+            </Aviso>
+        </ErrorContent>
+    </ErrorBoundary>
+
     <ErrorBoundary @ref="_erroDosQuadros">
         <ChildContent>
             <QuadrosDeAtividades Ator="_ator" AoPerderAcesso="EncerrarAcesso" />
@@ -67,6 +79,7 @@ else
     private bool _carregado;
     private (int EmAndamento, int Concluidas)? _totais;
     private string? _erroDosTotais;
+    private ErrorBoundary? _erroDasNotificacoes;
     private ErrorBoundary? _erroDosQuadros;
     private ErrorBoundary? _erroDaSemana;
 

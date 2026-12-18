@@ -4,6 +4,7 @@ using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Domain.Atividades;
 using AtividadesJuridicas.Domain.Documentos;
 using AtividadesJuridicas.Domain.Identidade;
@@ -174,6 +175,60 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         // O recado da navegação não toma o foco: ele fica no título da página.
         ficha.Find("p.aj-aviso--sucesso").HasAttribute("tabindex").Should().BeFalse();
         Services.GetRequiredService<Recados>().Retirar().Should().BeNull();
+    }
+
+    /// <summary>O contador do menu, com o ator conhecido como o layout faria, e a resposta da contagem.</summary>
+    private ContadorDeLembretes ContadorComNovas(int novas)
+    {
+        Despachante.Responde<ContarMeusLembretesNovos, Resultado<int>>(Resultado<int>.Ok(novas));
+        var contador = Services.GetRequiredService<ContadorDeLembretes>();
+        contador.ConhecerAtor(AtorDaDiretoria);
+        return contador;
+    }
+
+    [Fact]
+    public void Ficha_marca_o_lembrete_como_visto_uma_vez_e_atualiza_o_contador()
+    {
+        Combinar();
+        Despachante.Responde<MarcarLembreteDaAtividadeVisto, Resultado>(Resultado.Ok());
+        var contador = ContadorComNovas(2);
+
+        var ficha = Ficha();
+        ficha.FindAll(".aj-abas button").Single(b => b.TextContent.StartsWith("Histórico")).Click();
+
+        ficha.WaitForAssertion(() => contador.Novos.Should().Be(2));
+        Despachante.Recebidas.OfType<MarcarLembreteDaAtividadeVisto>().Should().ContainSingle()
+            .Which.Should().Be(new MarcarLembreteDaAtividadeVisto(Id));
+    }
+
+    [Fact]
+    public void Falha_ao_marcar_o_visto_nao_aparece_e_nao_atualiza_o_contador()
+    {
+        Combinar();
+        Despachante.Responde<MarcarLembreteDaAtividadeVisto, Resultado>(_ => throw new InvalidOperationException("banco fora do ar"));
+        var contador = ContadorComNovas(2);
+
+        var ficha = Ficha();
+
+        ficha.WaitForAssertion(() => Despachante.Recebidas.OfType<MarcarLembreteDaAtividadeVisto>().Should().ContainSingle());
+        ficha.Find("h1.aj-titulo").TextContent.Should().Be("Minuta de acordo trabalhista");
+        ficha.Markup.Should().NotContain("banco fora do ar").And.NotContain("aj-aviso--erro");
+        Despachante.Recebidas.OfType<ContarMeusLembretesNovos>().Should().BeEmpty();
+        contador.Novos.Should().BeNull();
+    }
+
+    [Fact]
+    public void Ficha_que_nao_carrega_nao_marca_o_visto()
+    {
+        Combinar();
+        Despachante
+            .Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Falha(TipoErro.NaoEncontrado, "Atividade não encontrada."))
+            .Responde<MarcarLembreteDaAtividadeVisto, Resultado>(Resultado.Ok());
+
+        var ficha = Ficha();
+
+        ficha.Markup.Should().Contain("Atividade não encontrada.");
+        Despachante.Recebidas.OfType<MarcarLembreteDaAtividadeVisto>().Should().BeEmpty();
     }
 
     [Fact]
