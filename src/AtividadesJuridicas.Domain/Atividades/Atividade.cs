@@ -92,10 +92,9 @@ public sealed class Atividade : Entidade
 
     public bool PodeTrocarRevisor => !Status.EstaEncerrada();
 
-    private bool AguardaPartes => Status is
-        StatusAtividade.EmAndamento or StatusAtividade.ParaCorrecao or StatusAtividade.Reaberta;
+    private bool AguardaPartes => Status.AguardaPartes();
 
-    private bool AguardaRevisao => Status is StatusAtividade.Feita or StatusAtividade.Corrigida;
+    private bool AguardaRevisao => Status.AguardaRevisao();
 
     /// <param name="solicitacaoId">
     /// A solicitação do cliente de onde a atividade nasce; exige que o vínculo tenha cliente (o da solicitação).

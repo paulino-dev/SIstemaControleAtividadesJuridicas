@@ -18,6 +18,13 @@ public static class SituacoesDaAtividade
     /// <summary>Não encerrada: em aberto ou Suspensa (nem Concluída nem Cancelada).</summary>
     public static IReadOnlyList<StatusAtividade> NaoEncerradas { get; } = [.. EmAberto, StatusAtividade.Suspensa];
 
+    /// <summary>Aguarda partes: os responsáveis trabalham (em andamento, em correção ou reaberta).</summary>
+    public static IReadOnlyList<StatusAtividade> AguardamPartes { get; } =
+        [StatusAtividade.EmAndamento, StatusAtividade.ParaCorrecao, StatusAtividade.Reaberta];
+
+    /// <summary>Aguarda revisão: as partes foram entregues e o revisor aprova ou devolve (feita ou corrigida).</summary>
+    public static IReadOnlyList<StatusAtividade> AguardamRevisao { get; } = [StatusAtividade.Feita, StatusAtividade.Corrigida];
+
     /// <summary>As situações do grupo.</summary>
     public static IReadOnlyList<StatusAtividade> Do(GrupoDeSituacao grupo) => grupo switch
     {
@@ -30,6 +37,10 @@ public static class SituacoesDaAtividade
 
     /// <summary>Encerrada: Concluída ou Cancelada.</summary>
     public static bool EstaEncerrada(this StatusAtividade status) => !NaoEncerradas.Contains(status);
+
+    public static bool AguardaPartes(this StatusAtividade status) => AguardamPartes.Contains(status);
+
+    public static bool AguardaRevisao(this StatusAtividade status) => AguardamRevisao.Contains(status);
 }
 
 /// <summary>
