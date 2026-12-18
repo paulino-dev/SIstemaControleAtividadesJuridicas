@@ -12,6 +12,9 @@ public static class RotulosDeLembrete
 {
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
 
+    /// <summary>A lista sem lembretes, na página e no quadro do Início.</summary>
+    public const string Vazio = "Nenhum prazo vencido, para hoje ou para o próximo dia útil.";
+
     /// <summary>O texto do prazo, visto em <paramref name="hoje"/> (o dia da lista).</summary>
     public static string Prazo(LembreteDoDia lembrete, DateOnly hoje) => lembrete.Tipo switch
     {

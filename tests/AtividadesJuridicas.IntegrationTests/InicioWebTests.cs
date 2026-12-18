@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Domain.Identidade;
 using AtividadesJuridicas.Web.Components.Pages;
 using static AtividadesJuridicas.IntegrationTests.LayoutWebTests;
@@ -40,6 +41,12 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
             .And.NotContain("Agenda da semana").And.NotContain("Audiências, reuniões e prazos dos próximos dias.")
             .And.Contain("<h2>Audiências e reuniões da semana</h2>")
             .And.Contain("Abrir agenda");
+        // As notificações vêm primeiro; sem lembrete no banco do teste, o bloco diz que não há e não leva a "Ver todas".
+        Regex.Matches(corpo, "<h2[^>]*>([^<]*)</h2>").Select(m => m.Groups[1].Value).Should().StartWith(
+            ["Notificações", "Resumo das atividades", "Audiências e reuniões da semana"]);
+        corpo.Should().Contain("<h2 id=\"titulo-das-notificacoes\" tabindex=\"-1\">Notificações</h2>")
+            .And.Contain("Nenhum prazo vencido, para hoje ou para o próximo dia útil.")
+            .And.NotContain("href=\"/notificacoes\" class=\"aj-botao");
         // Os quadros da Diretoria, no modo "Minhas", e o bloco da semana, nessa ordem: o "Abrir agenda" e as duas
         // linhas levam a semana contada (a data depende do dia; a próxima audiência, se houver, vem depois).
         var enderecos = Regex.Matches(corpo, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
@@ -99,6 +106,8 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
             .And.NotContain("Seu perfil é de");
     }
 
+    private static readonly Resultado<LembretesDoDia> SemLembretes = Resultado<LembretesDoDia>.Ok(new(new DateOnly(2026, 12, 16), 0, 0, []));
+
     private static readonly UsuarioAutenticado Cliente =
         new(Guid.NewGuid(), "Carla Cliente", TipoPerfil.Cliente, Guid.NewGuid(), Guid.NewGuid());
 
@@ -111,7 +120,8 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
                 new UsuarioAutenticado(Guid.NewGuid(), "Pedro Produção", TipoPerfil.Producao, Guid.NewGuid()))
             .Responde<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana, Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>>(
                 _ => throw new InvalidOperationException("banco fora do ar"))
-            .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Ok(new(null, 4, 1, 0, 2, 5)));
+            .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Ok(new(null, 4, 1, 0, 2, 5)))
+            .Responde<ListarMeusLembretes, Resultado<LembretesDoDia>>(SemLembretes);
 
         var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
 
@@ -128,7 +138,8 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
                 new UsuarioAutenticado(Guid.NewGuid(), "Pedro Produção", TipoPerfil.Producao, Guid.NewGuid()))
             .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(_ => throw new InvalidOperationException("banco fora do ar"))
             .Responde<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana, Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>>(
-                Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>.Ok(new(new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 16), 3, 1, null)));
+                Resultado<AtividadesJuridicas.Application.Agenda.ResumoDaSemana>.Ok(new(new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 16), 3, 1, null)))
+            .Responde<ListarMeusLembretes, Resultado<LembretesDoDia>>(SemLembretes);
 
         var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
 
@@ -148,7 +159,8 @@ public class InicioWebTests(BancoFixture banco) : IAsyncLifetime
         var html = WebUtility.HtmlDecode(await TelaDeTeste.RenderizarComAsync<Home>(despachante, new()));
 
         html.Should().Contain("Olá, Carla Cliente.").And.NotContain("Audiências e reuniões da semana").And.NotContain("Abrir agenda")
-            .And.NotContain("Resumo das atividades");
+            .And.NotContain("Resumo das atividades").And.NotContain("Notificações");
+        despachante.Recebidas.OfType<ListarMeusLembretes>().Should().BeEmpty();
         despachante.Recebidas.OfType<AtividadesJuridicas.Application.Agenda.ObterResumoDaSemana>().Should().BeEmpty();
         despachante.Recebidas.OfType<ObterQuadrosDoInicio>().Should().BeEmpty();
     }

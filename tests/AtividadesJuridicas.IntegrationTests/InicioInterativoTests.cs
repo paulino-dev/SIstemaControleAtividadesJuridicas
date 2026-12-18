@@ -2,6 +2,7 @@ using AtividadesJuridicas.Application.Agenda;
 using AtividadesJuridicas.Application.Atividades;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Web.Components.Pages;
 using Bunit;
 
@@ -16,15 +17,19 @@ public class InicioInterativoTests : TelaInterativa
 
     private static readonly QuadrosDoInicio Quadros = new(null, 4, 1, 0, 2, 5);
 
-    // Os quadros de atividades (#12) respondem; cada teste combina o resto.
+    // Os quadros de atividades (#12) e as notificações (#11, sem lembretes) respondem; cada teste combina o resto.
     private IRenderedComponent<Home> Inicio()
     {
         if (!_quadrosCombinados)
             Despachante.Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Ok(Quadros));
+        if (!_notificacoesCombinadas)
+            Despachante.Responde<ListarMeusLembretes, Resultado<LembretesDoDia>>(
+                Resultado<LembretesDoDia>.Ok(new LembretesDoDia(new DateOnly(2026, 12, 16), 0, 0, [])));
         return Desenhar<Home>();
     }
 
     private bool _quadrosCombinados;
+    private bool _notificacoesCombinadas;
 
     private static List<string> Titulos(IRenderedComponent<Home> tela) => [.. tela.FindAll("h2").Select(h => h.TextContent)];
 
@@ -42,7 +47,7 @@ public class InicioInterativoTests : TelaInterativa
         tentar.ClassList.Should().Contain("aj-botao--secundario");
         tela.Find("h1.aj-titulo").TextContent.Should().Be("Início");
         tela.Markup.Should().Contain("Olá, Pedro Produção.");
-        Titulos(tela).Should().Equal("Resumo das atividades");
+        Titulos(tela).Should().Equal("Notificações", "Resumo das atividades");
     }
 
     [Fact]
@@ -57,7 +62,7 @@ public class InicioInterativoTests : TelaInterativa
 
         tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo").Click();
 
-        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana"));
+        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Notificações", "Resumo das atividades", "Audiências e reuniões da semana"));
         tela.WaitForAssertion(() => tela.FindAll(".aj-linha__lado strong").Select(s => s.TextContent).Should().Equal("3", "1"));
         tela.Markup.Should().NotContain(AvisoDoBloco);
         chamadas.Should().Be(2);
@@ -91,7 +96,7 @@ public class InicioInterativoTests : TelaInterativa
 
         var tela = Inicio();
 
-        Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana");
+        Titulos(tela).Should().Equal("Notificações", "Resumo das atividades", "Audiências e reuniões da semana");
         tela.Markup.Should().NotContain("Minhas atividades").And.NotContain("Prazos, situações e o que espera por você.");
     }
 
@@ -109,11 +114,11 @@ public class InicioInterativoTests : TelaInterativa
         var tela = Inicio();
 
         tela.Find(".aj-aviso--erro").TextContent.Should().Contain(AvisoDosQuadros).And.NotContain("banco fora do ar");
-        Titulos(tela).Should().Equal("Audiências e reuniões da semana");
+        Titulos(tela).Should().Equal("Notificações", "Audiências e reuniões da semana");
 
         tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo").Click();
 
-        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana"));
+        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Notificações", "Resumo das atividades", "Audiências e reuniões da semana"));
         tela.Markup.Should().NotContain(AvisoDosQuadros);
         chamadas.Should().Be(2);
     }
@@ -126,6 +131,62 @@ public class InicioInterativoTests : TelaInterativa
             .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao)
             .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo))
             .Responde<ObterQuadrosDoInicio, Resultado<QuadrosDoInicio>>(Resultado<QuadrosDoInicio>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
+
+        var tela = Inicio();
+
+        tela.WaitForAssertion(() => tela.Find(".aj-aviso--erro").TextContent.Should().Contain("Seu acesso foi encerrado. Entre novamente."));
+        tela.Markup.Should().NotContain("Resumo das atividades").And.NotContain("Acesso negado.");
+    }
+
+    // ---- O bloco das notificações (#11) ----
+
+    private const string AvisoDasNotificacoes = "Não foi possível carregar as notificações.";
+
+    [Fact]
+    public void Notificacoes_vem_antes_dos_outros_blocos()
+    {
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao)
+            .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo));
+
+        var tela = Inicio();
+
+        Titulos(tela).Should().Equal("Notificações", "Resumo das atividades", "Audiências e reuniões da semana");
+    }
+
+    [Fact]
+    public void Excecao_nas_notificacoes_e_contida_com_Tentar_de_novo()
+    {
+        var chamadas = 0;
+        _notificacoesCombinadas = true;
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao)
+            .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo))
+            .Responde<ListarMeusLembretes, Resultado<LembretesDoDia>>(_ =>
+                ++chamadas == 1
+                    ? throw new InvalidOperationException("banco fora do ar")
+                    : Resultado<LembretesDoDia>.Ok(new LembretesDoDia(new DateOnly(2026, 12, 16), 0, 0, [])));
+
+        var tela = Inicio();
+
+        tela.Find(".aj-aviso--erro").TextContent.Should().Contain(AvisoDasNotificacoes).And.NotContain("banco fora do ar");
+        Titulos(tela).Should().Equal("Resumo das atividades", "Audiências e reuniões da semana");
+
+        tela.FindAll("button").Single(b => b.TextContent == "Tentar de novo").Click();
+
+        tela.WaitForAssertion(() => Titulos(tela).Should().Equal("Notificações", "Resumo das atividades", "Audiências e reuniões da semana"));
+        tela.Markup.Should().NotContain(AvisoDasNotificacoes);
+        chamadas.Should().Be(2);
+    }
+
+    [Fact]
+    public void Perder_o_acesso_nas_notificacoes_encerra_a_tela()
+    {
+        _notificacoesCombinadas = true;
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaProducao)
+            .Responde<ObterResumoDaSemana, Resultado<ResumoDaSemana>>(Resultado<ResumoDaSemana>.Ok(Resumo))
+            .Responde<ListarMeusLembretes, Resultado<LembretesDoDia>>(Resultado<LembretesDoDia>.Falha(TipoErro.AcessoNegado, "Acesso negado."));
 
         var tela = Inicio();
 

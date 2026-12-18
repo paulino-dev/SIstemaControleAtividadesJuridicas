@@ -1,0 +1,145 @@
+@* O bloco "Notificações" da tela inicial da equipe, o primeiro: os até cinco primeiros lembretes de prazo de hoje, na
+   ordem da página de notificações, e "Ver todas (N)". "Marcar todos como vistos" só aparece quando todos os novos estão à
+   vista no bloco; senão, quem quer marcar vai à página. Abrir o Início não marca nada. *@
+@using AtividadesJuridicas.Application.Lembretes
+@using AtividadesJuridicas.Web.Components.Notificacoes
+@inject IDespachante Despachante
+@inject ContadorDeLembretes Contador
+@inject Foco Foco
+
+<section class="aj-painel aj-painel--medio" aria-labelledby="@IdDoTitulo">
+    <div class="aj-painel__cabecalho">
+        <h2 id="@IdDoTitulo" tabindex="-1">Notificações</h2>
+        @if (_lista is { Total: > 0 } cabecalho)
+        {
+            <a href="/notificacoes" class="aj-botao aj-botao--fantasma aj-botao--seta">Ver todas (@cabecalho.Total)<Icone Nome="avancar" /></a>
+        }
+    </div>
+
+    @if (_erro is not null)
+    {
+        <EstadoDaLista Erro="@_erro" TextoDeVazio="" TentarDeNovo="() => ConsultarAsync()" />
+    }
+    else if (_lista is not { } lista)
+    {
+        @* Sem role="status": o único "Carregando…" anunciado é o da tela inicial, enquanto ela lê quem entrou. *@
+        <p class="aj-subtitulo">Carregando…</p>
+    }
+    else
+    {
+        @if (_aviso is not null)
+        {
+            <Aviso @key="_versaoDoAviso" Tipo="@(_avisoDeErro ? TipoDeAviso.Erro : TipoDeAviso.Sucesso)">@_aviso</Aviso>
+        }
+        <EstadoDaLista Vazio="@(lista.Total == 0)" TextoDeVazio="@RotulosDeLembrete.Vazio">
+            <div class="aj-linhas">
+                @foreach (var lembrete in lista.Itens.Take(Maximo))
+                {
+                    <a href="@OrigemDaAtividade.Ficha(lembrete.AtividadeId, "inicio", null, null)" class="aj-linha aj-linha--link" @key="lembrete.AtividadeId"><span class="aj-linha__texto"><span class="aj-linha__titulo">@lembrete.Titulo@if (lembrete.Novo){<text> </text><span class="aj-marca-novo">Novo</span>}</span><span class="aj-ajuda">@Detalhe(lembrete, lista.Dia)</span></span></a>
+                }
+            </div>
+            @if (PodeMarcar)
+            {
+                <div class="aj-painel__acoes">
+                    <button type="button" class="aj-botao aj-botao--secundario" disabled="@_marcando" @onclick="MarcarTodosAsync">Marcar todos como vistos</button>
+                </div>
+            }
+        </EstadoDaLista>
+    }
+</section>
+
+@code {
+    private const string IdDoTitulo = "titulo-das-notificacoes";
+
+    /// <summary>Quantos lembretes o bloco mostra; o resto fica na página.</summary>
+    public const int Maximo = 5;
+
+    /// <summary>Quem entrou, como a tela inicial já leu.</summary>
+    [Parameter, EditorRequired] public UsuarioAutenticado Ator { get; set; } = default!;
+
+    /// <summary>O servidor negou o acesso: a tela inicial encerra a tela inteira, não só o bloco.</summary>
+    [Parameter] public EventCallback AoPerderAcesso { get; set; }
+
+    private LembretesDoDia? _lista;
+    private string? _erro;
+    private bool _marcando;
+    private string? _aviso;
+    private bool _avisoDeErro;
+    private int _versaoDoAviso;
+    private bool _focarTitulo;
+
+    /// <summary>Há novos, e todos eles estão entre os mostrados: marcar não esconde nada que não se viu.</summary>
+    private bool PodeMarcar => _lista is { Novos: > 0 } lista && lista.Itens.Skip(Maximo).All(l => !l.Novo);
+
+    private static string Detalhe(LembreteDoDia lembrete, DateOnly hoje) =>
+        string.IsNullOrWhiteSpace(lembrete.ClienteNome)
+            ? RotulosDeLembrete.Prazo(lembrete, hoje)
+            : $"{RotulosDeLembrete.Prazo(lembrete, hoje)} · {lembrete.ClienteNome}";
+
+    protected override Task OnInitializedAsync() => ConsultarAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focarTitulo) return;
+        _focarTitulo = false;
+        await Foco.FocarPrimeiroVisivelAsync("#" + IdDoTitulo);
+    }
+
+    /// <summary>Lê os lembretes. <paramref name="recarga"/>: depois de marcar, a lista antiga fica à vista até a nova chegar.</summary>
+    private async Task ConsultarAsync(bool recarga = false)
+    {
+        _erro = null;
+        if (!recarga) _lista = null;
+        var resultado = await Despachante.EnviarAsync(new ListarMeusLembretes());
+        if (resultado.Erro == TipoErro.AcessoNegado)
+        {
+            await AoPerderAcesso.InvokeAsync();
+            return;
+        }
+
+        if (!resultado.Sucesso || resultado.Valor is not { } lista)
+        {
+            // Falha na consulta não é "nenhum lembrete": o erro ocupa o lugar da lista, com "Tentar de novo".
+            _erro = resultado.Mensagem ?? "Não foi possível consultar as notificações.";
+            return;
+        }
+
+        _lista = lista;
+    }
+
+    private async Task MarcarTodosAsync()
+    {
+        if (_lista is not { } lista || _marcando) return;
+
+        _marcando = true;
+        try
+        {
+            var mostrados = lista.Itens.Take(Maximo).Select(l => new LembreteMostrado(l.AtividadeId, l.DataEntrega)).ToList();
+            var resultado = await Despachante.EnviarAsync(new MarcarLembretesVistos(lista.Dia, mostrados));
+            if (resultado.Erro == TipoErro.AcessoNegado)
+            {
+                await AoPerderAcesso.InvokeAsync();
+                return;
+            }
+
+            _versaoDoAviso++;
+            if (!resultado.Sucesso)
+            {
+                _aviso = resultado.Mensagem ?? "Não foi possível marcar os lembretes como vistos.";
+                _avisoDeErro = true;
+                return;
+            }
+
+            _aviso = "Os lembretes foram marcados como vistos.";
+            _avisoDeErro = false;
+            // O botão some com os novos: o foco vai ao título do bloco, e o contador do menu se atualiza.
+            _focarTitulo = true;
+            await ConsultarAsync(recarga: true);
+            await Contador.AtualizarAsync();
+        }
+        finally
+        {
+            _marcando = false;
+        }
+    }
+}

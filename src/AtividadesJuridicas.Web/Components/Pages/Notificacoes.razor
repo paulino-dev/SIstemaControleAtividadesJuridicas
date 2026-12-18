@@ -36,7 +36,7 @@ else
         <div class="aj-so-mobile">@BotaoDeMarcar</div>
     }
 
-    <EstadoDaLista Erro="@_erro" Vazio="@(_lista is { Total: 0 })" TextoDeVazio="@TextoDeVazio" TentarDeNovo="() => CarregarAsync()">
+    <EstadoDaLista Erro="@_erro" Vazio="@(_lista is { Total: 0 })" TextoDeVazio="@RotulosDeLembrete.Vazio" TentarDeNovo="() => CarregarAsync()">
         @foreach (var (titulo, itens) in Grupos)
         {
             <section class="aj-painel" @key="titulo">
@@ -74,8 +74,6 @@ else
 }
 
 @code {
-    /// <summary>O texto da lista vazia; o quadro do Início usa o mesmo.</summary>
-    public const string TextoDeVazio = "Nenhum prazo vencido, para hoje ou para o próximo dia útil.";
 
     private LembretesDoDia? _lista;
     private string? _erro;

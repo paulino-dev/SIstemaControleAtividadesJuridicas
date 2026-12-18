@@ -46,6 +46,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Documentos/DocumentosDaFicha.razor",
         "Components/Documentos/DocumentosParaBaixar.razor",
         "Components/Inicio/AudienciasDaSemana.razor",
+        "Components/Inicio/QuadroDeNotificacoes.razor",
         "Components/Inicio/QuadrosDeAtividades.razor",
         "Components/Layout/Abas.razor",
         "Components/Layout/Aviso.razor",
