@@ -5,6 +5,7 @@ using AtividadesJuridicas.Application.Cadastros;
 using AtividadesJuridicas.Application.Comum;
 using AtividadesJuridicas.Application.Documentos;
 using AtividadesJuridicas.Application.Identidade;
+using AtividadesJuridicas.Application.Lembretes;
 using AtividadesJuridicas.Application.Relatorios;
 using AtividadesJuridicas.Application.Solicitacoes;
 using AtividadesJuridicas.Domain.Comum;
@@ -64,6 +65,7 @@ public static class DependencyInjection
         servicos.AddScoped<IAtividadesDoProcesso, AtividadesDoProcesso>();
         servicos.AddScoped<IPendenciasDoUsuario, ContadorDePendencias>();
         servicos.AddScoped<IResponsaveisDeAtividade, ResponsaveisDeAtividade>();
+        servicos.AddScoped<ILembretesDePrazo, LembretesDePrazo>();
         servicos.AddScoped<IConsultaDeAuditoria, ConsultaDeAuditoria>();
         servicos.AddScoped<Application.Relatorios.Cliente.IDadosDoRelatorioDoCliente, LeituraDoRelatorioDoCliente>();
         servicos.AddScoped<SemeadorInicial>();
