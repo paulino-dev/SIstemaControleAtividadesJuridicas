@@ -175,7 +175,7 @@ public class ProdutoresWebTests(BancoFixture banco) : IAsyncLifetime
     private async Task<Guid> ConcluidaAgoraAsync(string titulo, int complexidade)
     {
         var criada = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, titulo, "Descrição.", new DateOnly(2090, 6, 15), null, null, null, complexidade));
+            null, titulo, "Descrição.", new DateOnly(2090, 6, 15), null, null, null, complexidade, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         (await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
             criada.Valor, [new ResponsavelEntrada(_pedro, null)], _admin))).Sucesso.Should().BeTrue();

@@ -268,6 +268,10 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("titulo");
 
+                    b.Property<bool>("Urgente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("urgente");
+
                     b.Property<uint>("Versao")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()

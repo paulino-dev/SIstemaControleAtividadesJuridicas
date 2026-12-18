@@ -1217,6 +1217,27 @@ public class AtividadeFichaInterativaTests : TelaInterativa
         ficha.FindComponents<ResponsaveisDaAtividade>().Should().BeEmpty();
     }
 
+    // ---- Marca Urgente (#12) ----
+
+    // A etiqueta segue MostraUrgente (a marca ligada e a atividade não encerrada), para quem vê a ficha.
+    [Theory]
+    [InlineData(true, true, 2)]
+    [InlineData(true, false, 0)]
+    [InlineData(false, false, 0)]
+    public void Ficha_mostra_Urgente_so_com_MostraUrgente(bool urgente, bool mostra, int etiquetas)
+    {
+        foreach (var ator in new[] { AtorDaDiretoria, AtorDaProducao })
+        {
+            Combinar(Detalhe() with { Urgente = urgente, MostraUrgente = mostra }, ator);
+            var ficha = Ficha();
+
+            // Uma no cabeçalho do desktop e do tablet, outra no do mobile, depois da situação.
+            ficha.FindAll(".aj-titulo-da-ficha__situacao .aj-etiqueta--urgente").Should().HaveCount(etiquetas, ator.Nome);
+            if (etiquetas > 0)
+                ficha.Find(".aj-titulo-da-ficha__situacao").TextContent.Should().StartWith("FeitaUrgente");
+        }
+    }
+
     // ---- Devolver e reabrir em diálogo (#15) ----
 
     private static readonly Guid Helena = Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000b3");

@@ -17,22 +17,7 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
     public async Task<Pagina<AtividadeResumo>> ListarAsync(
         FiltroDeAtividades filtro, int pagina, int tamanho, CancellationToken ct)
     {
-        var consulta = db.Atividades.AsNoTracking();
-
-        if (filtro.Status is { } status) consulta = consulta.Where(a => a.Status == status);
-        if (filtro.ResponsavelId is { } responsavelId) consulta = DoResponsavel(consulta, responsavelId);
-        if (filtro.RevisorId is { } revisorId) consulta = consulta.Where(a => a.RevisorId == revisorId);
-        if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(a => a.ClienteId == clienteId);
-        if (filtro.ProcessoId is { } processoId) consulta = consulta.Where(a => a.ProcessoId == processoId);
-        if (filtro.SomenteAtrasadas) consulta = SoAtrasadas(consulta, filtro.Hoje);
-        if (filtro.Grupo is { } grupo) consulta = DoGrupo(consulta, grupo);
-
-        if (!string.IsNullOrWhiteSpace(filtro.Busca))
-        {
-            // % e _ digitados pelo usuário são texto, não curingas.
-            var padrao = "%" + filtro.Busca.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            consulta = consulta.Where(a => EF.Functions.ILike(EF.Functions.Unaccent(a.Titulo), EF.Functions.Unaccent(padrao), "\\"));
-        }
+        var consulta = Filtrar(db.Atividades.AsNoTracking(), filtro);
 
         var total = await consulta.CountAsync(ct);
         var atividades = await consulta
@@ -67,17 +52,56 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
             Nome(clientes, a.ClienteId), Nome(processos, a.ProcessoId), Nome(areas, a.AreaAtuacaoId),
             [.. a.Responsaveis.Select(r => Nome(usuarios, r.UsuarioId) ?? string.Empty)
                 .Order(StringComparer.CurrentCultureIgnoreCase)],
-            Nome(usuarios, a.RevisorId), a.Complexidade)).ToList();
+            Nome(usuarios, a.RevisorId), a.Complexidade, a.MostraUrgente)).ToList();
 
         return new Pagina<AtividadeResumo>(itens, total, pagina, tamanho);
     }
 
-    public async Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct)
+    public async Task<IReadOnlyList<int>> ContarPorFiltrosAsync(IReadOnlyList<FiltroDeAtividades> filtros, CancellationToken ct)
+    {
+        // Uma contagem por filtro, em sequência (o contexto não aceita consultas simultâneas), cada uma pelo mesmo
+        // Filtrar da lista.
+        var numeros = new List<int>(filtros.Count);
+        foreach (var filtro in filtros)
+            numeros.Add(await Filtrar(db.Atividades.AsNoTracking(), filtro).CountAsync(ct));
+        return numeros;
+    }
+
+    /// <summary>
+    /// Todos os filtros da lista sobre uma consulta, num lugar só: a lista e a contagem dos quadros partem daqui, e por
+    /// isso o número de um quadro é o total da lista do seu link. Pelas entidades mapeadas: a atividade excluída e a
+    /// entrada de responsável excluída ficam de fora pelo filtro de exclusão lógica.
+    /// </summary>
+    private static IQueryable<Atividade> Filtrar(IQueryable<Atividade> consulta, FiltroDeAtividades filtro)
+    {
+        if (filtro.MinhasDe is { } minhasDe) consulta = DasMinhas(consulta, minhasDe);
+        if (filtro.Status is { } status) consulta = consulta.Where(a => a.Status == status);
+        if (filtro.ResponsavelId is { } responsavelId) consulta = DoResponsavel(consulta, responsavelId);
+        if (filtro.RevisorId is { } revisorId) consulta = consulta.Where(a => a.RevisorId == revisorId);
+        if (filtro.ClienteId is { } clienteId) consulta = consulta.Where(a => a.ClienteId == clienteId);
+        if (filtro.ProcessoId is { } processoId) consulta = consulta.Where(a => a.ProcessoId == processoId);
+        if (filtro.Prazo == PrazoDoFiltro.Atrasadas) consulta = SoAtrasadas(consulta, filtro.Hoje);
+        if (filtro.Prazo == PrazoDoFiltro.Hoje) consulta = SoVenceHoje(consulta, filtro.Hoje);
+        if (filtro.Grupo is { } grupo) consulta = DoGrupo(consulta, grupo);
+        if (filtro.SomenteUrgentes) consulta = consulta.Where(a => a.Urgente);
+
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
+        {
+            // % e _ digitados pelo usuário são texto, não curingas.
+            var padrao = "%" + filtro.Busca.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            consulta = consulta.Where(a => EF.Functions.ILike(EF.Functions.Unaccent(a.Titulo), EF.Functions.Unaccent(padrao), "\\"));
+        }
+
+        return consulta;
+    }
+
+    public async Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, Guid? minhasDe, DateOnly hoje, CancellationToken ct)
     {
         // Só o escopo de acesso, nenhum filtro da tela. Pelas entidades mapeadas: a atividade excluída e a entrada de
         // responsável excluída ficam de fora pelo filtro de exclusão lógica, como na listagem.
         var noEscopo = db.Atividades.AsNoTracking();
         if (responsavelId is { } id) noEscopo = DoResponsavel(noEscopo, id);
+        if (minhasDe is { } minhas) noEscopo = DasMinhas(noEscopo, minhas);
 
         return new ContagemDeAtividades(await noEscopo.CountAsync(ct), await SoAtrasadas(noEscopo, hoje).CountAsync(ct));
     }
@@ -141,8 +165,16 @@ public sealed class AtividadeRepositorio(AppDbContext db) : IAtividadeRepositori
     private static IQueryable<Atividade> DoResponsavel(IQueryable<Atividade> consulta, Guid responsavelId) =>
         consulta.Where(a => a.Responsaveis.Any(r => r.UsuarioId == responsavelId));
 
+    /// <summary>O "Minhas" de um diretor: responsável, revisor, ou a atividade sem nenhum responsável vivo.</summary>
+    private static IQueryable<Atividade> DasMinhas(IQueryable<Atividade> consulta, Guid usuarioId) =>
+        consulta.Where(a => a.Responsaveis.Any(r => r.UsuarioId == usuarioId) || a.RevisorId == usuarioId || !a.Responsaveis.Any());
+
     private static IQueryable<Atividade> SoAtrasadas(IQueryable<Atividade> consulta, DateOnly hoje) =>
         SoEmAberto(consulta).Where(a => a.DataEntrega < hoje);
+
+    /// <summary>A mesma regra de <see cref="Atividade.VenceHoje"/>, traduzível pelo EF.</summary>
+    private static IQueryable<Atividade> SoVenceHoje(IQueryable<Atividade> consulta, DateOnly hoje) =>
+        SoEmAberto(consulta).Where(a => a.DataEntrega == hoje);
 
     private static IQueryable<Atividade> SoEmAberto(IQueryable<Atividade> consulta) =>
         consulta.Where(a => SituacoesDaAtividade.EmAberto.Contains(a.Status));

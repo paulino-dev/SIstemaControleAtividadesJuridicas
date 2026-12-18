@@ -39,7 +39,7 @@ public class EventoFormularioInterativoTests : TelaInterativa
 
     private static readonly AtividadeResumo Minuta = new(
         AtividadeId, "Minuta de acordo trabalhista", StatusAtividade.Criada, new DateOnly(2026, 10, 9), false,
-        "Transportes Litoral Ltda.", "Litoral — reclamação trabalhista", "Trabalhista", ["Pedro Produção"], null, 2);
+        "Transportes Litoral Ltda.", "Litoral — reclamação trabalhista", "Trabalhista", ["Pedro Produção"], null, 2, false);
 
     // Audiência de 45 minutos (fora das quatro durações), com os três vínculos; participam a diretora (quem criou), a
     // Iara, inativa, e um usuário que não é mais encontrado.

@@ -406,16 +406,7 @@ public sealed class AtividadeRepositorioFalso(
     public Task<Pagina<AtividadeResumo>> ListarAsync(FiltroDeAtividades filtro, int pagina, int tamanho, CancellationToken ct)
     {
         // Mesma regra da consulta real. A ordem de inserção faz o papel de "mais recentes primeiro".
-        var todos = Enumerable.Reverse(Itens)
-            .Where(a => filtro.Status is null || a.Status == filtro.Status)
-            .Where(a => filtro.ResponsavelId is null || a.EhResponsavel(filtro.ResponsavelId.Value))
-            .Where(a => filtro.RevisorId is null || a.RevisorId == filtro.RevisorId)
-            .Where(a => filtro.ClienteId is null || a.ClienteId == filtro.ClienteId)
-            .Where(a => filtro.ProcessoId is null || a.ProcessoId == filtro.ProcessoId)
-            .Where(a => !filtro.SomenteAtrasadas || a.EstaAtrasada(filtro.Hoje))
-            .Where(a => filtro.Grupo is null || SituacoesDaAtividade.Do(filtro.Grupo.Value).Contains(a.Status))
-            .Where(a => string.IsNullOrWhiteSpace(filtro.Busca) ||
-                        a.Titulo.Contains(filtro.Busca.Trim(), StringComparison.OrdinalIgnoreCase))
+        var todos = Filtrar(Enumerable.Reverse(Itens), filtro)
             .OrderBy(a => a.DataEntrega is null).ThenBy(a => a.DataEntrega)
             .ToList();
 
@@ -428,15 +419,40 @@ public sealed class AtividadeRepositorioFalso(
                 processos.Itens.FirstOrDefault(p => p.Id == a.ProcessoId)?.Titulo,
                 areas.Itens.FirstOrDefault(x => x.Id == a.AreaAtuacaoId)?.Nome,
                 [.. a.Responsaveis.Select(r => Nome(r.UsuarioId) ?? string.Empty).Order()],
-                Nome(a.RevisorId), a.Complexidade))],
+                Nome(a.RevisorId), a.Complexidade, a.MostraUrgente))],
             todos.Count, pagina, tamanho));
     }
 
-    // Mesma regra da consulta real: o escopo é só o responsável (nenhum outro filtro), e atrasada é a em aberto
-    // com entrega antes de hoje. A excluída já saiu de Itens (Remover).
-    public Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct)
+    /// <summary>O "Minhas" de um diretor: responsável, revisor, ou a atividade sem nenhum responsável.</summary>
+    private static bool EhMinha(Atividade a, Guid id) => a.EhResponsavel(id) || a.RevisorId == id || a.Responsaveis.Count == 0;
+
+    // Mesma regra do Filtrar da consulta real. A excluída já saiu de Itens (Remover).
+    private static IEnumerable<Atividade> Filtrar(IEnumerable<Atividade> atividades, FiltroDeAtividades filtro) =>
+        atividades
+            .Where(a => filtro.MinhasDe is null || EhMinha(a, filtro.MinhasDe.Value))
+            .Where(a => filtro.Status is null || a.Status == filtro.Status)
+            .Where(a => filtro.ResponsavelId is null || a.EhResponsavel(filtro.ResponsavelId.Value))
+            .Where(a => filtro.RevisorId is null || a.RevisorId == filtro.RevisorId)
+            .Where(a => filtro.ClienteId is null || a.ClienteId == filtro.ClienteId)
+            .Where(a => filtro.ProcessoId is null || a.ProcessoId == filtro.ProcessoId)
+            .Where(a => filtro.Prazo != PrazoDoFiltro.Atrasadas || a.EstaAtrasada(filtro.Hoje))
+            .Where(a => filtro.Prazo != PrazoDoFiltro.Hoje || a.VenceHoje(filtro.Hoje))
+            .Where(a => filtro.Grupo is null || SituacoesDaAtividade.Do(filtro.Grupo.Value).Contains(a.Status))
+            .Where(a => !filtro.SomenteUrgentes || a.Urgente)
+            .Where(a => string.IsNullOrWhiteSpace(filtro.Busca) ||
+                        a.Titulo.Contains(filtro.Busca.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public Task<IReadOnlyList<int>> ContarPorFiltrosAsync(IReadOnlyList<FiltroDeAtividades> filtros, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<int>>([.. filtros.Select(f => Filtrar(Itens, f).Count())]);
+
+    // Mesma regra da consulta real: o escopo é só o responsável ou o "Minhas" (nenhum outro filtro), e atrasada é a
+    // em aberto com entrega antes de hoje. A excluída já saiu de Itens (Remover).
+    public Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, Guid? minhasDe, DateOnly hoje, CancellationToken ct)
     {
-        var noEscopo = Itens.Where(a => responsavelId is null || a.EhResponsavel(responsavelId.Value)).ToList();
+        var noEscopo = Itens
+            .Where(a => responsavelId is null || a.EhResponsavel(responsavelId.Value))
+            .Where(a => minhasDe is null || EhMinha(a, minhasDe.Value))
+            .ToList();
         return Task.FromResult(new ContagemDeAtividades(noEscopo.Count, noEscopo.Count(a => a.EstaAtrasada(hoje))));
     }
 
@@ -720,6 +736,9 @@ public sealed class SolicitacaoRepositorioFalso(
 
         return Task.FromResult(new Pagina<SolicitacaoResumo>(itens, todas.Count, pagina, tamanho));
     }
+
+    public Task<int> ContarAguardandoAsync(CancellationToken ct) =>
+        Task.FromResult(Itens.Count(s => s.Situacao == SituacaoDaSolicitacao.Aguardando));
 
     public Task<AtividadeDaSolicitacao?> ObterAtividadeAsync(Guid atividadeId, CancellationToken ct) =>
         Task.FromResult(atividades.Itens.Where(a => a.Id == atividadeId)

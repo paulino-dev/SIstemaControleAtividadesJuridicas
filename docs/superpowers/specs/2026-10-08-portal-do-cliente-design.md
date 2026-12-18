@@ -225,7 +225,7 @@ A guarda vale nos dois sentidos e compara o endereço já decodificado:
 
 | Rota | Quem | Conteúdo |
 |---|---|---|
-| `/` | Todos | Para o cliente: saudação, os dois totais do andamento e quatro atalhos, para as três áreas e para "Nova solicitação" (a troca de senha fica no menu, sem atalho). Para os demais, o início atual. O início faz uma consulta só, a do andamento, e usa apenas os totais; se ela responder acesso negado, o início mostra "Seu acesso foi encerrado. Entre novamente." e não mostra os atalhos; nas demais falhas, os atalhos continuam e a mensagem do erro ocupa o lugar dos totais |
+| `/` | Todos | Para o cliente: saudação, os dois totais do andamento e quatro atalhos, para as três áreas e para "Nova solicitação" (a troca de senha fica no menu, sem atalho). Para os demais, os blocos da tela inicial da equipe: notificações (#11), quadros-resumo de atividades (#12) e quadro da semana (#13) (emenda de 2026-12-14). Para o cliente, o início faz uma consulta só, a do andamento, e usa apenas os totais; se ela responder acesso negado, o início mostra "Seu acesso foi encerrado. Entre novamente." e não mostra os atalhos; nas demais falhas, os atalhos continuam e a mensagem do erro ocupa o lugar dos totais |
 | `/andamento` | Cliente | A lista da seção 5, com os totais no topo e o filtro por situação. Falha na consulta mostra o erro no lugar da lista, com "Tentar de novo"; sem atividades, "Nenhuma atividade." |
 | `/meus-documentos` | Cliente | Documentos do cliente, com download; sem documentos, "Nenhum documento." |
 | `/documentos-comuns` | Cliente e Diretoria | Documentos comuns. O cliente só baixa; a Diretoria envia, renomeia e exclui |

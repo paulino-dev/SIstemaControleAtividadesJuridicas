@@ -8,14 +8,27 @@ public static class AtividadesOpcoes
     public const int TamanhoDaPagina = 20;
 }
 
-/// <summary><paramref name="Hoje"/>: a data de hoje no fuso do escritório, para decidir o que está atrasado.</summary>
+/// <summary>O filtro de prazo da lista: as em aberto que vencem hoje, ou as em aberto já vencidas.</summary>
+public enum PrazoDoFiltro
+{
+    Hoje = 1,
+    Atrasadas = 2,
+}
+
+/// <summary>
+/// <paramref name="Hoje"/>: a data de hoje no fuso do escritório, para decidir o prazo.
+/// <paramref name="SomenteUrgentes"/>: só as com a marca, em qualquer situação.
+/// <paramref name="MinhasDe"/>: o "Minhas" de um diretor: as atividades em que ele é responsável ou revisor, mais as
+/// que não têm nenhum responsável.
+/// </summary>
 public sealed record FiltroDeAtividades(
-    StatusAtividade? Status, Guid? ResponsavelId, Guid? RevisorId, Guid? ClienteId, Guid? ProcessoId, bool SomenteAtrasadas,
-    string? Busca, DateOnly Hoje, GrupoDeSituacao? Grupo);
+    StatusAtividade? Status, Guid? ResponsavelId, Guid? RevisorId, Guid? ClienteId, Guid? ProcessoId, PrazoDoFiltro? Prazo,
+    string? Busca, DateOnly Hoje, GrupoDeSituacao? Grupo, bool SomenteUrgentes = false, Guid? MinhasDe = null);
 
 public sealed record AtividadeResumo(
     Guid Id, string Titulo, StatusAtividade Status, DateOnly? DataEntrega, bool Atrasada, string? ClienteNome,
-    string? ProcessoTitulo, string? AreaNome, IReadOnlyList<string> Responsaveis, string? RevisorNome, int Complexidade);
+    string? ProcessoTitulo, string? AreaNome, IReadOnlyList<string> Responsaveis, string? RevisorNome, int Complexidade,
+    bool MostraUrgente);
 
 /// <summary>
 /// <paramref name="NoEscopo"/>: todas as atividades que o usuário pode listar, sem nenhum filtro (a Diretoria, o
@@ -61,13 +74,16 @@ public sealed record AcoesDaAtividade(
 /// <paramref name="Versao"/>: a versão da linha, que os formulários devolvem como versão esperada.
 /// <paramref name="SolicitacaoId"/>: a solicitação do cliente de onde a atividade nasceu; só a Diretoria a recebe.
 /// <paramref name="SituacaoDeVolta"/>: na suspensa ou cancelada, a situação a que ela volta ao ser retomada ou reativada.
+/// <paramref name="Urgente"/>: a marca guardada (o formulário a edita). <paramref name="MostraUrgente"/>: se a etiqueta
+/// aparece, isto é, a marca numa atividade não encerrada.
 /// </summary>
 public sealed record AtividadeDetalhe(
     Guid Id, string Titulo, string Descricao, DateOnly? DataEntrega, StatusAtividade Status, bool Atrasada,
     DateTime? ConcluidaEm, Guid? ClienteId, string? ClienteNome, Guid? ProcessoId, string? ProcessoTitulo,
     Guid? AreaAtuacaoId, string? AreaNome, TipoAutor TipoAutor, string? AutorNome, Guid? RevisorId, string? RevisorNome,
     IReadOnlyList<ResponsavelDetalhe> Responsaveis, IReadOnlyList<HistoricoDetalhe> Historico, AcoesDaAtividade Acoes,
-    uint Versao, int Complexidade, Guid? SolicitacaoId = null, StatusAtividade? SituacaoDeVolta = null);
+    uint Versao, int Complexidade, Guid? SolicitacaoId = null, StatusAtividade? SituacaoDeVolta = null,
+    bool Urgente = false, bool MostraUrgente = false);
 
 /// <summary>O cliente que a atividade tem agora, lido do banco sem rastreamento.</summary>
 public sealed record ClienteAtualDaAtividade(Guid? ClienteId);
@@ -164,10 +180,17 @@ public interface IAtividadeRepositorio
     Task<Pagina<AtividadeResumo>> ListarAsync(FiltroDeAtividades filtro, int pagina, int tamanho, CancellationToken ct);
 
     /// <summary>
-    /// Quantas atividades vivas há no escopo (todas, ou só aquelas em que <paramref name="responsavelId"/> é responsável)
-    /// e quantas delas estão atrasadas: em aberto, com entrega antes de <paramref name="hoje"/>. Nenhum outro filtro.
+    /// Quantas atividades vivas há no escopo (todas; só aquelas em que <paramref name="responsavelId"/> é responsável;
+    /// ou o "Minhas" de <paramref name="minhasDe"/>) e quantas delas estão atrasadas: em aberto, com entrega antes de
+    /// <paramref name="hoje"/>. Nenhum outro filtro.
     /// </summary>
-    Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, DateOnly hoje, CancellationToken ct);
+    Task<ContagemDeAtividades> ContarAsync(Guid? responsavelId, Guid? minhasDe, DateOnly hoje, CancellationToken ct);
+
+    /// <summary>
+    /// Para cada filtro, na ordem, quantas atividades vivas a lista traria com ele (o total de <see cref="ListarAsync"/>):
+    /// a mesma regra, aplicada a cada filtro. Os quadros da tela inicial contam por aqui.
+    /// </summary>
+    Task<IReadOnlyList<int>> ContarPorFiltrosAsync(IReadOnlyList<FiltroDeAtividades> filtros, CancellationToken ct);
 
     /// <summary>
     /// As atividades vivas com entrega no período do filtro, sem ordem garantida (quem chama ordena). Sem a caixa de

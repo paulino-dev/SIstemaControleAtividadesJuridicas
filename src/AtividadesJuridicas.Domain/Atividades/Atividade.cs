@@ -64,6 +64,15 @@ public sealed class Atividade : Entidade
     /// <summary>A solicitação do cliente que originou a atividade. Definida só na criação e nunca alterada.</summary>
     public Guid? SolicitacaoId { get; private set; }
 
+    /// <summary>
+    /// A marca da Diretoria para a atividade com pressa. Nenhuma regra do fluxo depende dela, e ela fica guardada ao
+    /// concluir ou cancelar; a etiqueta segue <see cref="MostraUrgente"/>.
+    /// </summary>
+    public bool Urgente { get; private set; }
+
+    /// <summary>A etiqueta "Urgente" aparece: a marca está ligada e a atividade não está encerrada.</summary>
+    public bool MostraUrgente => Urgente && !Status.EstaEncerrada();
+
     /// <summary>Versão da linha, mantida pelo banco (controle de concorrência otimista).</summary>
     [NaoAuditar]
     public uint Versao { get; private set; }
@@ -93,7 +102,7 @@ public sealed class Atividade : Entidade
     /// </param>
     public static Atividade Criar(
         DadosDaAtividade dados, VinculoDaAtividade vinculo, TipoAutor tipoAutor, Guid? autorId, DateTime agoraUtc,
-        Guid? solicitacaoId = null)
+        Guid? solicitacaoId = null, bool urgente = false)
     {
         ExigirUtc(agoraUtc);
         if (solicitacaoId == Guid.Empty)
@@ -112,6 +121,7 @@ public sealed class Atividade : Entidade
         var atividade = new Atividade
         {
             TipoAutor = tipoAutor, AutorId = autorId, Status = StatusAtividade.Criada, SolicitacaoId = solicitacaoId,
+            Urgente = urgente,
         };
         atividade.Aplicar(dados, vinculo);
         atividade._historico.Add(new AtividadeHistoricoStatus(
@@ -359,6 +369,12 @@ public sealed class Atividade : Entidade
 
     /// <summary>"Atrasada" não é status: é a data de entrega anterior a hoje em atividade em aberto.</summary>
     public bool EstaAtrasada(DateOnly hoje) => Status.EstaEmAberto() && DataEntrega < hoje;
+
+    /// <summary>"Prazo hoje": em aberto e com a entrega em <paramref name="hoje"/> (a data do escritório).</summary>
+    public bool VenceHoje(DateOnly hoje) => Status.EstaEmAberto() && DataEntrega == hoje;
+
+    /// <summary>Liga ou desliga a marca Urgente, em qualquer situação, como a edição.</summary>
+    public void DefinirUrgencia(bool urgente) => Urgente = urgente;
 
     public bool EhResponsavel(Guid usuarioId) => _responsaveis.Any(e => e.UsuarioId == usuarioId);
 

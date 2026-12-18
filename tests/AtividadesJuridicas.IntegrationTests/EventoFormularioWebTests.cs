@@ -35,7 +35,7 @@ public class EventoFormularioWebTests(BancoFixture banco) : IAsyncLifetime
             [new ClienteDoProcessoEntrada(litoral.Valor, PoloProcessual.Ativo)]));
         processo.Sucesso.Should().BeTrue(processo.Mensagem);
         var minuta = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), litoral.Valor, processo.Valor, null, 2));
+            null, "Minuta de acordo trabalhista", "Redigir a minuta.", new DateOnly(2026, 10, 9), litoral.Valor, processo.Valor, null, 2, false));
         minuta.Sucesso.Should().BeTrue(minuta.Mensagem);
 
         // A Diretoria cria; o Pedro só participa. 45 minutos: fora das quatro durações do tablet e do mobile.

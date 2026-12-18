@@ -66,6 +66,13 @@ public sealed class SolicitacaoRepositorio(AppDbContext db) : ISolicitacaoReposi
         return new Pagina<SolicitacaoDoPortal>(itens, total, pagina, tamanho);
     }
 
+    public Task<int> ContarAguardandoAsync(CancellationToken ct) =>
+        Aguardando(db.SolicitacoesDoCliente.AsNoTracking()).CountAsync(ct);
+
+    /// <summary>A situação "Aguardando" de <see cref="SolicitacaoDoCliente.Situacao"/>, aplicada no banco.</summary>
+    private static IQueryable<SolicitacaoDoCliente> Aguardando(IQueryable<SolicitacaoDoCliente> consulta) =>
+        consulta.Where(s => s.AtividadeId == null && s.CanceladaEm == null);
+
     public async Task<Pagina<SolicitacaoResumo>> ListarAsync(
         SituacaoDaSolicitacao? situacao, Guid? clienteId, int pagina, int tamanho, CancellationToken ct)
     {
@@ -79,7 +86,7 @@ public sealed class SolicitacaoRepositorio(AppDbContext db) : ISolicitacaoReposi
             null => consulta,
             SituacaoDaSolicitacao.EmAtividade => consulta.Where(s => s.AtividadeId != null),
             SituacaoDaSolicitacao.Cancelada => consulta.Where(s => s.AtividadeId == null && s.CanceladaEm != null),
-            SituacaoDaSolicitacao.Aguardando => consulta.Where(s => s.AtividadeId == null && s.CanceladaEm == null),
+            SituacaoDaSolicitacao.Aguardando => Aguardando(consulta),
             _ => throw new ArgumentOutOfRangeException(nameof(situacao), situacao, "Situação desconhecida."),
         };
 

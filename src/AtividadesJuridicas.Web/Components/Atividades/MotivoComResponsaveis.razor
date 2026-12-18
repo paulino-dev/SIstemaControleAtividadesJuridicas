@@ -15,6 +15,11 @@
         <span class="aj-ajuda" id="@IdDaAjuda">@Detalhe.Titulo</span>
         <EditForm Model="_form" OnSubmit="EnviarAsync" FormName="@IdDoDialogo" id="formulario-do-motivo">
             <DataAnnotationsValidator />
+            @* Reaberta, a atividade deixa de ser encerrada e a marca guardada volta a aparecer. *@
+            @if (Reabrir && Detalhe.Urgente)
+            {
+                <p class="aj-ajuda">Volta com a marca <EtiquetaUrgente /></p>
+            }
             <RotuloDeCampo Texto="Motivo" Para="() => _form.Motivo"><InputTextArea @bind-Value="_form.Motivo" rows="4" maxlength="@AtividadeHistoricoStatus.TamanhoMaximoMotivo" disabled="@_enviando" class="aj-campo" /></RotuloDeCampo>
             <fieldset class="aj-conjunto" aria-invalid="@(_erroDosResponsaveis is null ? null : "true")" aria-describedby="@(_erroDosResponsaveis is null ? null : "erro-dos-responsaveis")">
                 <legend class="@ClasseDaLegenda">Responsáveis que voltam a ter a parte pendente</legend>

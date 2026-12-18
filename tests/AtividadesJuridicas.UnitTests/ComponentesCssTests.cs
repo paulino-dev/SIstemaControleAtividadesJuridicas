@@ -108,4 +108,17 @@ public class ComponentesCssTests
             .And.Contain("--situacao-cancelada-fundo: #ECE7E7;")
             .And.Contain("--situacao-cancelada-texto: #6B4B4B;");
     }
+
+    // Os quadros do início e a etiqueta Urgente (2026-12-15, issue #12).
+    [Theory]
+    [InlineData(".aj-quadros{")]
+    [InlineData(".aj-quadro{")]
+    [InlineData(".aj-quadro__nome{")]
+    [InlineData(".aj-quadro__ajuda{")]
+    [InlineData(".aj-quadro__numero{")]
+    [InlineData(".aj-quadro__numero--alerta{color:var(--situacao-atrasada-fundo)}")]
+    [InlineData(".aj-painel__cabecalho--quebra{")]
+    [InlineData(".aj-etiqueta--urgente{")]
+    [InlineData(".aj-etiqueta--urgente::before{display:none}")]
+    public void Quadros_do_inicio_e_etiqueta_urgente(string regra) => Componentes().Should().Contain(regra);
 }

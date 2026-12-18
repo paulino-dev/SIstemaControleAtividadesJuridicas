@@ -1,0 +1,130 @@
+@* O bloco "Resumo das atividades" da tela inicial da equipe: um quadro por grupo de atividades, com o número e o link
+   para a lista já filtrada. O número de um quadro é o total da lista que o link abre: os dois saem do MapaDosQuadros.
+   A Diretoria troca entre "Minhas" (o padrão) e "Escritório"; a Produção conta as suas, sem a troca e sem o quadro das
+   solicitações. *@
+@inject IDespachante Despachante
+
+<section class="aj-painel" aria-labelledby="titulo-do-resumo-das-atividades">
+    <div class="aj-painel__cabecalho aj-painel__cabecalho--quebra">
+        <h2 id="titulo-do-resumo-das-atividades">Resumo das atividades</h2>
+        @if (Ator.EhDiretoria)
+        {
+            @* Durante a consulta, aria-disabled e o clique ignorado, em vez de disabled: o foco fica no botão. *@
+            <div class="aj-segmentado" role="group" aria-label="Quais atividades contar">
+                <button type="button" class="aj-segmentado__opcao" aria-pressed="@Pressionado(true)" aria-disabled="@Ocupado" @onclick="() => TrocarAsync(true)">Minhas</button>
+                <button type="button" class="aj-segmentado__opcao" aria-pressed="@Pressionado(false)" aria-disabled="@Ocupado" @onclick="() => TrocarAsync(false)">Escritório</button>
+            </div>
+        }
+    </div>
+
+    @* A região existe desde o início, vazia, para o leitor de tela anunciar o texto que entra depois de uma troca. *@
+    <p class="aj-so-leitor" role="status">@_anuncio</p>
+
+    @if (_erro is not null)
+    {
+        @* "Tentar de novo" repete o modo à vista: a Produção não tem a troca para tentar por ela. *@
+        <Aviso Tipo="TipoDeAviso.Erro">
+            <ChildContent>@_erro</ChildContent>
+            <Acoes><button type="button" class="aj-botao aj-botao--secundario" aria-disabled="@Ocupado" @onclick="TentarDeNovoAsync">Tentar de novo</button></Acoes>
+        </Aviso>
+    }
+    else if (_quadros is not { } quadros)
+    {
+        <p class="aj-subtitulo">Carregando…</p>
+    }
+    else
+    {
+        @* Na troca, os números antigos ficam à vista, esmaecidos, até os novos chegarem. *@
+        <ul class="aj-quadros" aria-busy="@Ocupado">
+            @if (quadros.SolicitacoesPendentes is { } solicitacoes)
+            {
+                @Quadro("Solicitações pendentes de distribuição", "Solicitações a distribuir", null, solicitacoes, false, "/solicitacoes")
+            }
+            @Quadro("Atividades em aberto", "Em aberto", null, quadros.EmAberto, false, Endereco(QuadroDeAtividades.EmAberto))
+            @Quadro("Atividades em aberto — urgentes", "Urgentes", null, quadros.EmAbertoUrgentes, false, Endereco(QuadroDeAtividades.EmAbertoUrgentes))
+            @Quadro("Atividades com prazo hoje", "Prazo hoje", null, quadros.PrazoHoje, false, Endereco(QuadroDeAtividades.PrazoHoje))
+            @Quadro("Atividades atrasadas", "Atrasadas", null, quadros.Atrasadas, quadros.Atrasadas > 0, Endereco(QuadroDeAtividades.Atrasadas))
+            @Quadro("Atividades pendentes de conclusão", "Pendentes de conclusão", "Inclui as suspensas.", quadros.PendentesDeConclusao, false, Endereco(QuadroDeAtividades.PendentesDeConclusao))
+        </ul>
+    }
+</section>
+
+@code {
+    /// <summary>Quem entrou, como a tela inicial já leu: a Diretoria tem a troca e o quadro das solicitações.</summary>
+    [Parameter, EditorRequired] public UsuarioAutenticado Ator { get; set; } = default!;
+
+    /// <summary>O servidor negou o acesso: a tela inicial encerra a tela inteira, não só o bloco.</summary>
+    [Parameter] public EventCallback AoPerderAcesso { get; set; }
+
+    private QuadrosDoInicio? _quadros;
+    private string? _erro;
+    private string? _anuncio;
+    private bool _consultando;
+
+    // O modo da Diretoria; sempre abre em "Minhas". Para a Produção não muda nada.
+    private bool _minhas = true;
+
+    private bool SomenteMinhas => Ator.EhDiretoria && _minhas;
+
+    private string Pressionado(bool minhas) => minhas == _minhas ? "true" : "false";
+
+    private string? Ocupado => _consultando ? "true" : null;
+
+    protected override Task OnInitializedAsync() => ConsultarAsync(anunciar: false);
+
+    // O modo pressionado não consulta de novo, a não ser depois de uma falha: trocar o modo tenta de novo.
+    private async Task TrocarAsync(bool minhas)
+    {
+        if (_consultando || (minhas == _minhas && _erro is null)) return;
+
+        _minhas = minhas;
+        await ConsultarAsync(anunciar: true);
+    }
+
+    private async Task TentarDeNovoAsync()
+    {
+        if (_consultando) return;
+        await ConsultarAsync(anunciar: false);
+    }
+
+    private async Task ConsultarAsync(bool anunciar)
+    {
+        _consultando = true;
+        try
+        {
+            var resultado = await Despachante.EnviarAsync(new ObterQuadrosDoInicio(SomenteMinhas));
+            if (resultado.Erro == TipoErro.AcessoNegado)
+            {
+                await AoPerderAcesso.InvokeAsync();
+                return;
+            }
+
+            if (!resultado.Sucesso || resultado.Valor is not { } quadros)
+            {
+                // Falha não é "zero": nenhum número fica à vista, e o erro ocupa o lugar da grade.
+                _quadros = null;
+                _erro = resultado.Mensagem ?? "Não foi possível consultar o resumo das atividades.";
+                _anuncio = null;
+                return;
+            }
+
+            _erro = null;
+            _quadros = quadros;
+            if (anunciar)
+                _anuncio = _minhas ? "Mostrando as suas atividades." : "Mostrando as atividades do escritório.";
+        }
+        finally
+        {
+            _consultando = false;
+        }
+    }
+
+    // O link da lista filtrada como o quadro conta, com "minhas=sim" no modo "Minhas" da Diretoria.
+    private string Endereco(QuadroDeAtividades quadro) => FiltroDaUrl.Endereco(MapaDosQuadros.Consulta(quadro, SomenteMinhas));
+
+    // O link inteiro é o quadro. O nome inteiro no desktop e no tablet, o curto no mobile; os espaços entre as partes
+    // separam o nome, a ajuda e o número no nome acessível ("Atividades com prazo hoje 1").
+    private static RenderFragment Quadro(string nome, string nomeCurto, string? ajuda, int numero, bool alerta, string endereco) =>
+        @<li><a href="@endereco" class="aj-quadro"><span class="aj-quadro__nome"><span class="aj-desktop-tablet">@nome</span><span class="aj-so-mobile">@nomeCurto</span></span>@(" ")@if (ajuda is not null)
+            {<span class="aj-quadro__ajuda">@ajuda</span>@(" ")}<span class="@(alerta ? "aj-quadro__numero aj-quadro__numero--alerta" : "aj-quadro__numero")">@numero</span></a></li>;
+}

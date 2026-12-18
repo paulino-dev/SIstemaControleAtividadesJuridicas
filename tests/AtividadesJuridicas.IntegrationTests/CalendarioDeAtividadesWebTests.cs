@@ -26,7 +26,7 @@ public class CalendarioDeAtividadesWebTests(BancoFixture banco) : IAsyncLifetime
 
         // Entrega hoje, com o Pedro como responsável e a Diretoria (o admin) como revisora: aparece nas "Minhas" dos dois.
         var revisada = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Revisar a réplica", "Conferir os documentos.", Hoje(), null, null, null, 2));
+            null, "Revisar a réplica", "Conferir os documentos.", Hoje(), null, null, null, 2, false));
         revisada.Sucesso.Should().BeTrue(revisada.Mensagem);
         var direcionada = await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
             revisada.Valor, [new ResponsavelEntrada(_pedro, "Redigir a réplica")], _admin));
@@ -34,7 +34,7 @@ public class CalendarioDeAtividadesWebTests(BancoFixture banco) : IAsyncLifetime
 
         // Sem responsável: fica fora das "Minhas" da Diretoria.
         var solta = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Atividade sem dono", "Ninguém foi direcionado.", Hoje(), null, null, null, 1));
+            null, "Atividade sem dono", "Ninguém foi direcionado.", Hoje(), null, null, null, 1, false));
         solta.Sucesso.Should().BeTrue(solta.Mensagem);
     }
 

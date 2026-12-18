@@ -230,7 +230,7 @@ public class SolicitacoesDaDiretoriaTests(BancoFixture banco) : TesteComBanco(ba
     {
         var id = await AbertaAsync(_carla);
         var atividade = await ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Certidão da Maria", "Texto.", new DateOnly(2030, 1, 15), _maria, null, null, 1));
+            null, "Certidão da Maria", "Texto.", new DateOnly(2030, 1, 15), _maria, null, null, 1, false));
         atividade.Sucesso.Should().BeTrue(atividade.Mensagem);
         await ExecutarSqlAsync($"UPDATE solicitacoes_do_cliente SET atividade_id = {atividade.Valor} WHERE id = {id}");
 

@@ -74,7 +74,7 @@ public class RelatorioDoClienteTests(BancoFixture banco) : TesteComBanco(banco)
         Em(criadaEm, async () =>
         {
             var criada = await ExecutarAsync(_diana, new SalvarAtividade(
-                null, titulo, descricao, new DateOnly(2027, 6, 15), cliente ?? _ana, processo, null, 1));
+                null, titulo, descricao, new DateOnly(2027, 6, 15), cliente ?? _ana, processo, null, 1, false));
             criada.Sucesso.Should().BeTrue(criada.Mensagem);
             return criada.Valor;
         });

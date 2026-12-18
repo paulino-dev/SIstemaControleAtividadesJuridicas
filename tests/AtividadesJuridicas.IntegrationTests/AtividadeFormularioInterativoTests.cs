@@ -326,4 +326,54 @@ public class AtividadeFormularioInterativoTests : TelaInterativa
         grupo.HasAttribute("aria-describedby").Should().BeFalse();
         tela.FindAll("#erro-da-complexidade").Should().BeEmpty();
     }
+
+    // ---- Marca Urgente (#12) ----
+
+    private static IElement CaixaUrgente(IRenderedComponent<AtividadeFormulario> tela) =>
+        tela.FindAll("label.aj-opcao").Single(l => l.TextContent.Trim() == "Urgente").QuerySelector("input[type=checkbox]")!;
+
+    [Fact]
+    public void Caixa_urgente_depois_da_complexidade_e_enviada_ao_salvar()
+    {
+        var tela = Nova();
+
+        // Na grade, logo depois do grupo da complexidade.
+        var grupo = tela.Find("[role=group][aria-label=Complexidade]");
+        grupo.NextElementSibling!.TextContent.Trim().Should().Be("Urgente");
+        CaixaUrgente(tela).HasAttribute("checked").Should().BeFalse();
+
+        Digitar(tela, "Título", "Levantamento de certidões");
+        Digitar(tela, "Descrição", "Pedir as certidões do imóvel.");
+        Complexidade(tela, "1");
+        CaixaUrgente(tela).Change(true);
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        tela.WaitForAssertion(() => Enviada.Urgente.Should().BeTrue());
+    }
+
+    [Fact]
+    public void Edicao_mostra_a_marca_guardada_mesmo_em_concluida()
+    {
+        Respostas().Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(
+            Minuta(7) with { Status = StatusAtividade.Concluida, Urgente = true, MostraUrgente = false }));
+        var tela = Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)AtividadeId));
+
+        CaixaUrgente(tela).HasAttribute("checked").Should().BeTrue();
+
+        CaixaUrgente(tela).Change(false);
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        tela.WaitForAssertion(() => Enviada.Urgente.Should().BeFalse());
+    }
+
+    [Fact]
+    public void Edicao_sem_mexer_mantem_a_marca()
+    {
+        Respostas().Responde<ObterAtividade, Resultado<AtividadeDetalhe>>(Resultado<AtividadeDetalhe>.Ok(Minuta(7) with { Urgente = true }));
+        var tela = Desenhar<AtividadeFormulario>(p => p.Add(x => x.Id, (Guid?)AtividadeId));
+
+        tela.Find("form#formulario-da-atividade").Submit();
+
+        tela.WaitForAssertion(() => Enviada.Urgente.Should().BeTrue());
+    }
 }

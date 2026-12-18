@@ -498,4 +498,26 @@ public class MudancaDeSituacaoInterativaTests : TelaInterativa
         ficha.FindAll("#retomar-faixa, #suspender-desktop, #cancelar-atividade-desktop, #reativar-faixa").Should().BeEmpty();
         Aberto(ficha).Should().BeFalse();
     }
+
+    // ---- Marca Urgente (#12) ----
+
+    [Theory]
+    [InlineData("#retomar-faixa", StatusAtividade.Suspensa, true)]
+    [InlineData("#reativar-faixa", StatusAtividade.Cancelada, true)]
+    [InlineData("#retomar-faixa", StatusAtividade.Suspensa, false)]
+    public void Retomar_e_reativar_mostram_Urgente_pela_marca_guardada(string botao, StatusAtividade status, bool urgente)
+    {
+        var acoes = status == StatusAtividade.Suspensa ? DaSuspensa : DaCancelada;
+        // MostraUrgente vale na suspensa, não na cancelada; a tela de volta olha a marca guardada.
+        var ficha = Ficha(Atividade(status, acoes, StatusAtividade.EmAndamento) with
+        {
+            Urgente = urgente, MostraUrgente = urgente && status == StatusAtividade.Suspensa,
+        });
+
+        Abrir(ficha, botao);
+
+        var volta = ficha.Find("dialog #volta-para");
+        volta.QuerySelectorAll(".aj-etiqueta--urgente").Should().HaveCount(urgente ? 1 : 0);
+        if (urgente) System.Text.RegularExpressions.Regex.Replace(volta.TextContent, "\\s+", " ").Should().Be("Volta para: Em andamento Urgente");
+    }
 }

@@ -36,7 +36,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
 
         var minuta = await _app.ExecutarAsync(_admin, new SalvarAtividade(
             null, "Minuta de acordo trabalhista", "Redigir a minuta com as condições da audiência.", new DateOnly(2090, 10, 9),
-            litoral.Valor, processo.Valor, null, 2));
+            litoral.Valor, processo.Valor, null, 2, false));
         minuta.Sucesso.Should().BeTrue(minuta.Mensagem);
         _minuta = minuta.Valor;
         (await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
@@ -44,7 +44,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
         (await _app.ExecutarAsync(_pedro, new ConcluirMinhaParte(_minuta))).Sucesso.Should().BeTrue();
 
         var interna = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Recurso interno", "Sem responsáveis.", new DateOnly(2020, 1, 15), null, null, null, 3));
+            null, "Recurso interno", "Sem responsáveis.", new DateOnly(2020, 1, 15), null, null, null, 3, false));
         interna.Sucesso.Should().BeTrue(interna.Mensagem);
         _interna = interna.Valor;
     }
@@ -244,7 +244,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
     private async Task<Guid> DirecionadaAoPedroAsync(Guid revisor)
     {
         var criada = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Parecer sobre o acordo", "Analisar a proposta.", new DateOnly(2090, 6, 15), null, null, null, 1));
+            null, "Parecer sobre o acordo", "Analisar a proposta.", new DateOnly(2090, 6, 15), null, null, null, 1, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         (await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
             criada.Valor, [new ResponsavelEntrada(_pedro, null)], revisor))).Sucesso.Should().BeTrue();
@@ -379,7 +379,7 @@ public class AtividadeFichaWebTests(BancoFixture banco) : IAsyncLifetime
 
         var criada = await _app.ExecutarAsync(_admin, new CriarAtividadeDaSolicitacao(
             aberta.Valor, lida.Valor!.Versao, "Emitir a certidão", "Prazo de 15 dias.", new DateOnly(2090, 6, 15),
-            null, null, 1, false, []));
+            null, null, 1, false, false, []));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         (await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
             criada.Valor, [new ResponsavelEntrada(_pedro, null)], _admin))).Sucesso.Should().BeTrue();

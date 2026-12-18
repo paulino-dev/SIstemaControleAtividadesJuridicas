@@ -74,7 +74,8 @@ public sealed class ObterAtividadeManipulador(
             atividade.AreaAtuacaoId, area?.Nome, atividade.TipoAutor, NomeDoUsuario(atividade.AutorId),
             atividade.RevisorId, NomeDoUsuario(atividade.RevisorId), responsaveis, historico,
             Acoes(ator, atividade), atividade.Versao, atividade.Complexidade,
-            ator.EhDiretoria ? atividade.SolicitacaoId : null, atividade.SituacaoDeVolta));
+            ator.EhDiretoria ? atividade.SolicitacaoId : null, atividade.SituacaoDeVolta,
+            atividade.Urgente, atividade.MostraUrgente));
     }
 
     private static AcoesDaAtividade Acoes(UsuarioAutenticado ator, Atividade atividade)

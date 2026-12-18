@@ -164,7 +164,7 @@ public class RelatorioDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
         processo.Sucesso.Should().BeTrue(processo.Mensagem);
 
         var atividade = (await _app.ExecutarAsync(_diana, new SalvarAtividade(
-            null, "Contestação", "Descrição SENTINELA-DESCRICAO", Hoje().AddDays(10), _ana, processo.Valor, area, 1))).Valor;
+            null, "Contestação", "Descrição SENTINELA-DESCRICAO", Hoje().AddDays(10), _ana, processo.Valor, area, 1, Urgente: true))).Valor;
         (await _app.ExecutarAsync(_diana, new DefinirResponsaveisDaAtividade(
             atividade, [new ResponsavelEntrada(rafael, "SENTINELA-DIRECIONAMENTO")], _diana))).Sucesso.Should().BeTrue();
         (await _app.ExecutarAsync(_diana, new CancelarAtividade(atividade, "SENTINELA-MOTIVO"))).Sucesso.Should().BeTrue();
@@ -176,7 +176,8 @@ public class RelatorioDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
             processo.Valor, DateTime.UtcNow.AddMinutes(-5), null, "Andamento Sentinela."))).Sucesso.Should().BeTrue();
 
         var cliente = await _app.ClienteAutenticadoAsync();
-        string[] sentinelas = ["Sentinela", "SENTINELA", "Diana Diretora", "285.741.963-55"];
+        // A marca Urgente (#12) também nunca chega ao relatório do cliente.
+        string[] sentinelas = ["Sentinela", "SENTINELA", "Diana Diretora", "285.741.963-55", "Urgente"];
 
         var pdfDoCliente = RelatorioDeExemplo.Texto(await (await cliente.GetAsync(Endereco(_ana, "cliente", "pdf"))).Content.ReadAsByteArrayAsync());
         var excelDoCliente = TextoDoExcel(await (await cliente.GetAsync(Endereco(_ana, "cliente", "excel"))).Content.ReadAsByteArrayAsync());

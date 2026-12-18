@@ -26,7 +26,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         _pedro = await _app.CriarPedroAsync();
 
         var contestacao = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2020, 1, 15), null, null, null, 2));
+            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2020, 1, 15), null, null, null, 2, false));
         contestacao.Sucesso.Should().BeTrue(contestacao.Mensagem);
         _contestacao = contestacao.Valor;
         var direcionada = await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
@@ -34,7 +34,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         direcionada.Sucesso.Should().BeTrue(direcionada.Mensagem);
 
         var interno = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Recurso interno", "Sem responsáveis.", null, null, null, null, 3));
+            null, "Recurso interno", "Sem responsáveis.", null, null, null, null, 3, false));
         interno.Sucesso.Should().BeTrue(interno.Mensagem);
     }
 
@@ -80,7 +80,9 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         desktop.Should().MatchRegex("<form class=\"aj-barra-filtros\" role=\"search\"")
             .And.MatchRegex("<label class=\"aj-campo-icone aj-campo-icone--filtro\">\\s*<svg[^>]*>.*?</svg>\\s*<span class=\"aj-so-leitor\">Busca</span>\\s*<input type=\"text\" class=\"aj-campo-icone__controle\" placeholder=\"Buscar pelo título da atividade\"")
             .And.MatchRegex("(?s)<label class=\"aj-campo-filtro\">\\s*<span>Situação</span>\\s*<select class=\"aj-campo-filtro__controle\"[^>]*>\\s*<option value[^>]*>Todas</option>\\s*<option value[^>]*>Em aberto</option>.*?>Cancelada</option>.*?>Concluída</option>\\s*</select>")
-            .And.MatchRegex("<label class=\"aj-opcao aj-opcao--solta\">\\s*<input type=\"checkbox\" class=\"aj-opcao__caixa\"[^>]*>\\s*Só atrasadas</label>")
+            .And.MatchRegex("(?s)<label class=\"aj-campo-filtro\">\\s*<span>Prazo</span>\\s*<select class=\"aj-campo-filtro__controle\"[^>]*>\\s*<option value[^>]*>Todos</option>\\s*<option value=\"hoje\"[^>]*>Vence hoje</option>\\s*<option value=\"atrasadas\"[^>]*>Atrasadas</option>\\s*</select>")
+            .And.MatchRegex("<label class=\"aj-opcao aj-opcao--solta\">\\s*<input type=\"checkbox\" class=\"aj-opcao__caixa\"[^>]*>\\s*Só urgentes</label>")
+            .And.MatchRegex("<label class=\"aj-opcao aj-opcao--solta\" title=\"Em que você é responsável ou revisora, e as sem responsável.\">\\s*<input type=\"checkbox\" class=\"aj-opcao__caixa\"[^>]*>\\s*Só as minhas</label>\\s*<span class=\"aj-so-leitor\" id=\"ajuda-de-minhas-na-barra\">Em que você é responsável ou revisora, e as sem responsável.</span>")
             .And.Contain("<button type=\"submit\" class=\"aj-botao aj-botao--secundario\">Buscar</button>")
             .And.Contain("<table class=\"aj-tabela aj-tabela--larga\">")
             .And.Contain("<thead><tr><th scope=\"col\">Título</th><th scope=\"col\">Situação</th><th scope=\"col\">Entrega</th><th scope=\"col\">Complexidade</th><th scope=\"col\">Cliente</th><th scope=\"col\">Processo</th><th scope=\"col\">Responsáveis</th><th scope=\"col\">Revisor</th><th scope=\"col\"><span class=\"aj-so-leitor\">Ações</span></th></tr></thead>")
@@ -107,7 +109,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         var tablet = BlocoDeVisao.De(html, "aj-so-tablet");
         tablet.Should().MatchRegex("<form class=\"aj-linha-filtros aj-linha-filtros--busca\" role=\"search\"")
             .And.MatchRegex("<span class=\"aj-so-leitor\">Buscar atividade</span>\\s*<input type=\"search\" class=\"aj-campo-icone__controle\" placeholder=\"Buscar pelo título da atividade\"")
-            .And.MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\" aria-expanded=\"false\" aria-controls=\"filtros-de-atividades\"[^>]*>\\s*<svg[^>]*>.*?</svg>\\s*Responsável, revisor</button>")
+            .And.MatchRegex("<button type=\"button\" class=\"aj-botao aj-botao--secundario aj-botao--com-icone\" aria-expanded=\"false\" aria-controls=\"filtros-de-atividades\"[^>]*>\\s*<svg[^>]*>.*?</svg>\\s*Mais filtros</button>")
             .And.MatchRegex(
                 "(?s)<div class=\"aj-chips\" role=\"group\" aria-label=\"Filtrar por situação\">\\s*" +
                 "<button type=\"button\" class=\"aj-chip\" aria-pressed=\"true\"[^>]*>Todas · 2</button>\\s*" +
@@ -177,7 +179,8 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
         html.Should().MatchRegex("<p class=\"aj-subtitulo\">1 atividade\\s*·\\s*<strong class=\"aj-subtitulo__alerta\">1 atrasada</strong></p>");
 
         var desktop = BlocoDeVisao.De(html, "aj-so-desktop");
-        desktop.Should().Contain("<span>Situação</span>").And.Contain("Só atrasadas");
+        desktop.Should().Contain("<span>Situação</span>").And.Contain("<span>Prazo</span>").And.Contain("Só urgentes")
+            .And.NotContain("Só as minhas");
         desktop.Should().NotContain("<span>Responsável</span>").And.NotContain("<span>Revisor</span>");
 
         var tablet = BlocoDeVisao.De(html, "aj-so-tablet");
@@ -288,7 +291,7 @@ public class AtividadesWebTests(BancoFixture banco) : IAsyncLifetime
             null, new DadosDoClienteEntrada("Maria Silva", null, null, new EnderecoEntrada(), null), "529.982.247-25", null, null));
         cliente.Sucesso.Should().BeTrue(cliente.Mensagem);
         var comCliente = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Petição da Maria", "Texto.", null, cliente.Valor, null, null, 1));
+            null, "Petição da Maria", "Texto.", null, cliente.Valor, null, null, 1, false));
         comCliente.Sucesso.Should().BeTrue(comCliente.Mensagem);
 
         var daAtividadeComCliente = await FormularioAsync(comCliente.Valor);

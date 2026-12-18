@@ -75,6 +75,9 @@ public interface ISolicitacaoRepositorio
     Task<Pagina<SolicitacaoResumo>> ListarAsync(
         SituacaoDaSolicitacao? situacao, Guid? clienteId, int pagina, int tamanho, CancellationToken ct);
 
+    /// <summary>Quantas solicitações vivas estão aguardando distribuição: a mesma regra do filtro "Aguardando".</summary>
+    Task<int> ContarAguardandoAsync(CancellationToken ct);
+
     /// <summary>A atividade vinculada, só se ela estiver viva (não excluída).</summary>
     Task<AtividadeDaSolicitacao?> ObterAtividadeAsync(Guid atividadeId, CancellationToken ct);
 

@@ -14,7 +14,7 @@ Esta spec define o modelo de domínio e as decisões de arquitetura. Ela não co
 - A Diretoria consegue criar uma atividade, direcioná-la a um ou mais responsáveis, revisá-la e concluí-la, com todo o percurso registrado.
 - Um usuário de Produção enxerga apenas as atividades em que é responsável e apenas o seu próprio direcionamento.
 - Contratos de Honorários nunca ficam acessíveis a usuários de Produção.
-- Toda alteração e toda consulta feita no sistema pode ser rastreada pela Diretoria.
+- Toda alteração e toda consulta feita no sistema pode ser rastreada pela Diretoria. Exceção (emenda da #12, dezembro de 2026): contagens que só resumem o que o usuário já pode listar, sem mostrar registros (os quadros e os contadores da tela inicial e do menu), não registram acesso; abrir a lista ou o registro continua registrando.
 
 ## 2. Decisões de arquitetura
 
@@ -401,6 +401,7 @@ Consultas do portal, todas paginadas (20 por página), do documento mais recente
 | `AutorId` | Usuário de Diretoria quando `TipoAutor = Usuario`; nulo quando `Sistema` |
 | `RevisorId` | Usuário de Diretoria; obrigatório a partir de `EmAndamento` |
 | `SolicitacaoId` | Opcional; a solicitação do cliente de onde a atividade nasceu. Definido só na criação e nunca alterado; só a Diretoria o recebe (a Produção recebe nulo) |
+| `Urgente` | Marca da Diretoria para as atividades com pressa (emenda da #12). Não muda nenhuma regra do fluxo e fica guardada ao encerrar; a etiqueta só aparece em atividade não encerrada. Vem ligada no formulário da atividade criada de uma solicitação com urgência Alta. As atividades não encerradas que já existiam, nascidas de solicitação Alta, foram marcadas pela migration |
 
 Regras de vínculo:
 
@@ -508,6 +509,7 @@ Regras do fluxo:
 | Aprovar e devolver | O revisor da atividade |
 | Reabrir | Diretoria |
 | Suspender, retomar, cancelar e reativar | Diretoria |
+| Marcar e desmarcar Urgente | Diretoria (pelo formulário da atividade) |
 | Concluir a própria parte | O responsável |
 | Comentar | Diretoria e responsáveis |
 | Ver a atividade | Diretoria e responsáveis |
@@ -517,6 +519,7 @@ Um responsável de Produção vê os nomes dos demais responsáveis, mas não os
 
 - Quem não pode ver uma atividade recebe a mesma resposta de uma atividade inexistente (seção 11), e a tentativa gera o evento de acesso negado, com a atividade.
 - A listagem de quem não é da Diretoria traz só as atividades em que ele é responsável, qualquer que seja o filtro pedido. A Diretoria filtra também por responsável e por revisor, inclusive inativos.
+- Desde a #12, a listagem filtra também por grupo de situação (em aberto, pendentes de conclusão), por prazo (vence hoje, atrasadas), só urgentes e, para a Diretoria, só as minhas (responsável, revisora ou sem responsável). O escopo de acesso não muda: a Produção continua vendo só as suas.
 - O calendário das atividades mostra, num período de até 92 dias, as atividades com data de entrega nele. Por padrão, só as em aberto; com a opção, também as concluídas, suspensas e canceladas. Vale o mesmo escopo da listagem. A Diretoria filtra por várias pessoas ao mesmo tempo: a atividade aparece quando alguma delas é responsável ou revisora, ou, com "Sem responsável", quando não tem responsável. O filtro de área usa a área de atuação da atividade, ou "Sem área". A tela da Diretoria abre com o próprio usuário como única pessoa e mantém o filtro enquanto o usuário não sai da seção Atividades nem entra de novo pelo menu.
 - "Atrasada" usa a data do escritório (fuso configurado), não a data UTC.
 
@@ -655,7 +658,7 @@ Registra consultas.
 - Gravado na `Application`, em cada caso de uso de consulta concluído com sucesso. Se o registro do acesso falhar, a consulta falha.
 - A consulta interna que a interface faz para saber quem é o usuário atual não gera registro. Os blocos da tela inicial da equipe (as notificações de prazo, o resumo de atividades e as audiências e reuniões da semana) também não geram registro. Eles mostram, sem pedido do usuário, contagens e resumos do que o ator já pode listar; abrir a lista ou a ficha a partir deles continua registrado. (Emenda da #13, `ObterResumoDaSemana`.)
 - Em documentos: listar os documentos de um cliente ou de uma atividade registra `Listou`; baixar registra `Baixou`; ver a lista de acesso de um documento registra `Visualizou`. As consultas do portal (`ListarMeusDocumentos` e `ListarDocumentosComuns`) registram `Listou` no recurso `Documento`, com a página em `Detalhe`; o download do cliente registra `Baixou`, como o da equipe.
-- Em atividades: listar, inclusive no calendário, registra `Listou`; abrir uma atividade registra `Visualizou`; listar os comentários de uma atividade registra `Listou` (recurso `AtividadeComentario`). A consulta do portal (`ListarMeuAndamento`) registra `Listou` no recurso `Atividade`, com a situação e a página em `Detalhe`.
+- Em atividades: listar, inclusive no calendário, registra `Listou`; abrir uma atividade registra `Visualizou`; os quadros da tela inicial (`ObterQuadrosDoInicio`) não registram acesso (spec `2026-12-14-quadros-do-inicio-design.md`, seção 8); listar os comentários de uma atividade registra `Listou` (recurso `AtividadeComentario`). A consulta do portal (`ListarMeuAndamento`) registra `Listou` no recurso `Atividade`, com a situação e a página em `Detalhe`.
 - Em solicitações: listar (`ListarMinhasSolicitacoes`, pelo cliente, e `ListarSolicitacoes`, pela Diretoria) registra `Listou` e abrir uma (`ObterMinhaSolicitacao` e `ObterSolicitacao`) registra `Visualizou`, no recurso `Solicitacao`. As duas listagens registram a situação e a página em `Detalhe`; só a da Diretoria registra também o cliente filtrado. A solicitação de outro cliente, pedida pelo cliente, responde `NaoEncontrado` sem evento de acesso negado; se esse registro deve existir é decisão de produto em aberto.
 - Na agenda: listar eventos registra `Listou`; abrir um evento registra `Visualizou`.
 - Nas consultas processuais (`ProcessoConsulta`; aqui "consulta" é a consulta processual, não a leitura auditada que esta seção registra): listar as consultas processuais de um processo registra `Listou` no recurso `ProcessoConsulta`, com `{ ProcessoId, Todas }` em `Detalhe`; listar as versões anteriores de uma consulta processual registra `Listou` no recurso `ProcessoConsultaVersao`, com `{ ConsultaId }` em `Detalhe`. A correção recusada a quem não é o autor nem da Diretoria registra o evento `acesso_negado`.

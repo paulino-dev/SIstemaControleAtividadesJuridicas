@@ -33,7 +33,7 @@ public class AtividadeDevolucaoWebTests(BancoFixture banco) : IAsyncLifetime
     private async Task<Guid> FeitaAsync(string titulo)
     {
         var criada = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, titulo, "Descrição da atividade.", new DateOnly(2026, 10, 9), null, null, null, 2));
+            null, titulo, "Descrição da atividade.", new DateOnly(2026, 10, 9), null, null, null, 2, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         (await _app.ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(
             criada.Valor, [new ResponsavelEntrada(_pedro, "Redigir.")], _admin))).Sucesso.Should().BeTrue();
@@ -91,7 +91,7 @@ public class AtividadeDevolucaoWebTests(BancoFixture banco) : IAsyncLifetime
     public async Task Producao_num_favorito_de_atividade_que_nao_ve_fica_com_o_acesso_negado()
     {
         var criada = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Parecer sobre o contrato social", "Descrição da atividade.", new DateOnly(2026, 10, 9), null, null, null, 2));
+            null, "Parecer sobre o contrato social", "Descrição da atividade.", new DateOnly(2026, 10, 9), null, null, null, 2, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         var pedro = await _app.ClienteAutenticadoAsync(AplicacaoDeTeste.EmailDoPedro, AplicacaoDeTeste.SenhaDoPedro);
 

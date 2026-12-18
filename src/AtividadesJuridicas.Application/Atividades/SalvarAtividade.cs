@@ -10,10 +10,11 @@ namespace AtividadesJuridicas.Application.Atividades;
 /// <summary>
 /// Cria a atividade quando <paramref name="Id"/> é nulo; caso contrário, altera os dados e o vínculo.
 /// <paramref name="VersaoEsperada"/>: na edição, a versão com que o formulário foi aberto (nulo não confere).
+/// <paramref name="Urgente"/>: a marca Urgente; obrigatória, para nenhuma gravação desligá-la por omissão.
 /// </summary>
 public sealed record SalvarAtividade(
     Guid? Id, string Titulo, string Descricao, DateOnly? DataEntrega, Guid? ClienteId, Guid? ProcessoId, Guid? AreaAtuacaoId,
-    int Complexidade, uint? VersaoEsperada = null)
+    int Complexidade, bool Urgente, uint? VersaoEsperada = null)
     : IRequisicao<Resultado<Guid>>;
 
 public sealed class SalvarAtividadeManipulador(
@@ -52,12 +53,13 @@ public sealed class SalvarAtividadeManipulador(
 
             if (existente is null)
             {
-                existente = Atividade.Criar(dados, vinculo, TipoAutor.Usuario, ator.Id, relogio.AgoraUtc);
+                existente = Atividade.Criar(dados, vinculo, TipoAutor.Usuario, ator.Id, relogio.AgoraUtc, urgente: requisicao.Urgente);
                 atividades.Adicionar(existente);
             }
             else
             {
                 existente.Alterar(dados, vinculo);
+                existente.DefinirUrgencia(requisicao.Urgente);
 
                 // Os documentos da atividade acompanham o cliente dela, na mesma gravação. Em toda edição, para que
                 // um documento que ficou no cliente errado volte a ficar certo; o que já está alinhado não é tocado.

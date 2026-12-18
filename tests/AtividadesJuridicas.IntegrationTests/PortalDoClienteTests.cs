@@ -46,7 +46,7 @@ public class PortalDoClienteTests(BancoFixture banco) : TesteComBanco(banco)
         _processo = processo.Valor;
 
         var atividade = await ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2090, 6, 20), _maria, null, null, 1));
+            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2090, 6, 20), _maria, null, null, 1, false));
         atividade.Sucesso.Should().BeTrue(atividade.Mensagem);
         _atividade = atividade.Valor;
         (await ExecutarAsync(_admin, new DefinirResponsaveisDaAtividade(

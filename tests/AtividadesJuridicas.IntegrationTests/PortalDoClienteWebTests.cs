@@ -106,7 +106,7 @@ public class PortalDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
         var geral = await EnviarAsync(CategoriaDocumento.DocumentoGeral, _maria, "geral.pdf");
         var contrato = await EnviarAsync(CategoriaDocumento.ContratoHonorarios, _maria, "contrato.pdf");
         var atividade = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2090, 6, 20), _maria, null, null, 1));
+            null, "Elaborar contestação", "Prazo de 15 dias.", new DateOnly(2090, 6, 20), _maria, null, null, 1, false));
         atividade.Sucesso.Should().BeTrue(atividade.Mensagem);
         var daAtividade = await _app.ExecutarAsync(_admin, new EnviarDocumentoDaAtividade(
             atividade.Valor, null, "da-atividade.pdf", "application/pdf", Conteudo()));
@@ -252,7 +252,7 @@ public class PortalDoClienteWebTests(BancoFixture banco) : IAsyncLifetime
     private async Task<Guid> CriarAtividadeAsync(string titulo, string descricao, Guid? processo)
     {
         var criada = await _app.ExecutarAsync(_admin, new SalvarAtividade(
-            null, titulo, descricao, new DateOnly(2090, 6, 15), _maria, processo, null, 1));
+            null, titulo, descricao, new DateOnly(2090, 6, 15), _maria, processo, null, 1, false));
         criada.Sucesso.Should().BeTrue(criada.Mensagem);
         return criada.Valor;
     }

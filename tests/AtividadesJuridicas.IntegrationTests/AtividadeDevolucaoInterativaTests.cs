@@ -132,6 +132,31 @@ public class AtividadeDevolucaoInterativaTests : TelaInterativa
         Despachante.Recebidas.OfType<DevolverAtividade>().Should().BeEmpty();
     }
 
+    // ---- Marca Urgente (#12) ----
+
+    // A concluída guarda a marca sem mostrá-la (MostraUrgente falso); reaberta, volta com ela.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reabrir_mostra_Urgente_pela_marca_guardada(bool urgente)
+    {
+        var concluida = ComDois with { Status = StatusAtividade.Concluida, Urgente = urgente, MostraUrgente = false };
+
+        var tela = Motivo(AcaoDeMotivo.Reabrir, concluida);
+
+        tela.FindAll("dialog form#formulario-do-motivo .aj-etiqueta--urgente").Should().HaveCount(urgente ? 1 : 0);
+        if (urgente)
+            tela.Find("dialog form#formulario-do-motivo .aj-etiqueta--urgente").ParentElement!.TextContent.Should().Be("Volta com a marca Urgente");
+    }
+
+    [Fact]
+    public void Devolver_nao_mostra_a_marca()
+    {
+        var tela = Motivo(AcaoDeMotivo.Devolver, ComDois with { Urgente = true, MostraUrgente = true });
+
+        tela.FindAll(".aj-etiqueta--urgente").Should().BeEmpty();
+    }
+
     [Fact]
     public void Desmarcar_um_envia_so_o_outro_com_o_motivo_aparado_e_conclui()
     {

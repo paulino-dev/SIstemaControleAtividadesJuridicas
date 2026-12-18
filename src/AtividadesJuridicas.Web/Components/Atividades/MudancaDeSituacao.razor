@@ -17,7 +17,9 @@
             <DataAnnotationsValidator />
             @if (Volta)
             {
-                <p class="aj-ajuda" id="volta-para">Volta para: @RotulosDeAtividade.Status(Detalhe.SituacaoDeVolta ?? Detalhe.Status)</p>
+                @* A marca guardada volta a aparecer com a atividade: a etiqueta vai junto da situação de volta. *@
+                <p class="aj-ajuda" id="volta-para">Volta para: @RotulosDeAtividade.Status(Detalhe.SituacaoDeVolta ?? Detalhe.Status)@if (Detalhe.Urgente)
+                    {@(" ")<EtiquetaUrgente />}</p>
                 <label class="aj-rotulo">Data de entrega<InputDate @bind-Value="_form.DataEntrega" disabled="@_enviando" class="aj-campo" /></label>
                 @if (DataPassada)
                 {

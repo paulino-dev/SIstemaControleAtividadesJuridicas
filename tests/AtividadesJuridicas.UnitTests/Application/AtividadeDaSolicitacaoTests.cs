@@ -53,19 +53,19 @@ public class AtividadeDaSolicitacaoTests
     private Task<Resultado<Guid>> Criar(
         Usuario? ator, Guid? solicitacao = null, uint? versao = null, string titulo = "Preparar a certidão",
         Guid? processo = null, Guid? area = null, bool comentario = false, IReadOnlyList<Guid>? documentos = null,
-        bool confirmou = false) =>
+        bool confirmou = false, bool urgente = false) =>
         new CriarAtividadeDaSolicitacaoManipulador(
                 _c.Como(ator), _c.Solicitacoes, _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Documentos,
                 _c.Comentarios, _c.Relogio, _c.Unidade)
             .ManipularAsync(new CriarAtividadeDaSolicitacao(
                 solicitacao ?? _solicitacao.Id, versao ?? _solicitacao.Versao, titulo, "Prazo de 15 dias.", Entrega,
-                processo, area, 1, comentario, documentos ?? [], confirmou), default);
+                processo, area, 1, urgente, comentario, documentos ?? [], confirmou), default);
 
     private Task<Resultado<Guid>> SalvarEdicao(Guid atividade, Guid? cliente) =>
         new SalvarAtividadeManipulador(
                 _c.Como(_c.Diretor), _c.Atividades, _c.Clientes, _c.Processos, _c.Areas, _c.Relogio, _c.Unidade, _c.Documentos)
             .ManipularAsync(new SalvarAtividade(
-                atividade, "Preparar a certidão", "Prazo de 15 dias.", Entrega, cliente, null, null, 1), default);
+                atividade, "Preparar a certidão", "Prazo de 15 dias.", Entrega, cliente, null, null, 1, false), default);
 
     private List<Documento> DocumentosDaAtividade() =>
         [.. _c.Documentos.Itens.Where(d => d.Categoria == CategoriaDocumento.DocumentoAtividade)];
@@ -95,6 +95,17 @@ public class AtividadeDaSolicitacaoTests
         _solicitacao.Situacao.Should().Be(SituacaoDaSolicitacao.EmAtividade);
         _solicitacao.AtividadeId.Should().Be(atividade.Id);
         _c.Unidade.Salvamentos.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Criar_da_solicitacao_grava_a_marca_informada(bool urgente)
+    {
+        var resultado = await Criar(_c.Diretor, urgente: urgente);
+
+        resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
+        _c.Atividades.Itens.Single().Urgente.Should().Be(urgente);
     }
 
     [Fact]
@@ -245,7 +256,7 @@ public class AtividadeDaSolicitacaoTests
 
         var resultado = await manipulador.ManipularAsync(new CriarAtividadeDaSolicitacao(
             _solicitacao.Id, _solicitacao.Versao, "Preparar a certidão", "Prazo de 15 dias.", Entrega,
-            null, null, 1, false, null!), default);
+            null, null, 1, false, false, null!), default);
 
         resultado.Sucesso.Should().BeTrue(resultado.Mensagem);
         _c.Atividades.Itens.Should().ContainSingle().Which.Id.Should().Be(resultado.Valor);

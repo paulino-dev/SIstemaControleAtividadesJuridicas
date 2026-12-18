@@ -21,7 +21,7 @@ public class AtividadesInterativosTests : TelaInterativa
     private static readonly AtividadeResumo Contestacao = new(
         Guid.Parse("0199a3f2-7c1e-7000-8000-0000000000f1"), "Contestação — cobrança de ISS", StatusAtividade.EmAndamento,
         new DateOnly(2026, 10, 6), true, "Construtora Serra Azul Ltda.", "Serra Azul × Município — ISS", "Tributário",
-        ["Pedro Produção"], "Diana Diretora", 2);
+        ["Pedro Produção"], "Diana Diretora", 2, false);
 
     private static readonly UsuarioResumo Diana = new(
         AtorDaDiretoria.Id, "Diana Diretora", "diana@x.com", AtorDaDiretoria.PerfilId, "Diretoria", TipoPerfil.Diretoria, null, true, null);
@@ -155,7 +155,7 @@ public class AtividadesInterativosTests : TelaInterativa
 
         var consulta = UltimaConsulta;
         consulta.Status.Should().Be(StatusAtividade.Feita);
-        consulta.SomenteAtrasadas.Should().BeFalse();
+        consulta.Prazo.Should().BeNull();
         consulta.Busca.Should().Be("contestação");
         consulta.ResponsavelId.Should().Be(Pedro.Id);
         consulta.Pagina.Should().Be(1);
@@ -175,22 +175,22 @@ public class AtividadesInterativosTests : TelaInterativa
         Chip(tela, "Atrasadas · 1").Click();
 
         UltimaConsulta.Status.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeTrue();
+        UltimaConsulta.Prazo.Should().Be(PrazoDoFiltro.Atrasadas);
         Chip(tela, "Atrasadas · 1").GetAttribute("aria-pressed").Should().Be("true");
         Chip(tela, "Feitas").GetAttribute("aria-pressed").Should().Be("false");
-        tela.Find("label.aj-opcao--solta input").HasAttribute("checked").Should().BeTrue();
+        Escolhida(CampoDaBarra(tela, "Prazo")).Should().Be("atrasadas");
 
         Chip(tela, "Concluídas").Click();
 
         UltimaConsulta.Status.Should().Be(StatusAtividade.Concluida);
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
 
         Chip(tela, "Todas · 8").Click();
 
         UltimaConsulta.Status.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
         Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("true");
-        tela.Find("label.aj-opcao--solta input").HasAttribute("checked").Should().BeFalse();
+        Escolhida(CampoDaBarra(tela, "Prazo")).Should().BeEmpty();
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class AtividadesInterativosTests : TelaInterativa
     {
         var tela = Lista(AtorDaDiretoria);
         tela.Find("form.aj-linha-filtros input").Change("minuta");
-        Texto(tela.Find("button[aria-controls=filtros-de-atividades]")).Should().Be("Responsável, revisor");
+        Texto(tela.Find("button[aria-controls=filtros-de-atividades]")).Should().Be("Mais filtros");
         tela.Find(Painel).HasAttribute("hidden").Should().BeTrue();
 
         tela.Find("button[aria-controls=filtros-de-atividades]").Click();
@@ -207,8 +207,8 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.Find(Painel).HasAttribute("hidden").Should().BeFalse();
         SeletoresFocados.Should().Equal(CamposDoPainel("filtros-de-atividades"));
         CampoDoPainel(tela, "Situação").QuerySelectorAll("option").Select(o => o.TextContent).Should().Equal(
-            "Todas", "Em aberto", "Criada", "Em andamento", "Suspensa", "Cancelada", "Reaberta", "Para correção", "Corrigida", "Feita",
-            "Concluída");
+            "Todas", "Em aberto", "Pendentes de conclusão (inclui as suspensas)", "Criada", "Em andamento", "Suspensa", "Cancelada",
+            "Reaberta", "Para correção", "Corrigida", "Feita", "Concluída");
         CampoDoPainel(tela, "Situação").Change("criada");
         CampoDoPainel(tela, "Revisor").Change(Diana.Id.ToString());
         tela.Find("form#filtros-de-atividades").Submit();
@@ -234,7 +234,7 @@ public class AtividadesInterativosTests : TelaInterativa
         UltimaConsulta.Status.Should().BeNull();
         UltimaConsulta.RevisorId.Should().BeNull();
         UltimaConsulta.ResponsavelId.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
         UltimaConsulta.Busca.Should().Be("minuta");
     }
 
@@ -247,8 +247,8 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.Find("button[aria-controls=filtros-de-atividades]").Click();
 
         var painel = tela.Find("form#filtros-de-atividades").TextContent;
-        painel.Should().Contain("Situação").And.Contain("Só atrasadas").And.Contain("Filtrar");
-        painel.Should().NotContain("Responsável").And.NotContain("Revisor");
+        painel.Should().Contain("Situação").And.Contain("Prazo").And.Contain("Só urgentes").And.Contain("Filtrar");
+        painel.Should().NotContain("Responsável").And.NotContain("Revisor").And.NotContain("Só as minhas");
         Despachante.Recebidas.OfType<ListarUsuarios>().Should().BeEmpty();
     }
 
@@ -339,7 +339,7 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.Find(BotaoQueAbre).Click();
         CampoDoPainel(tela, "Responsável").Change(Pedro.Id.ToString());
         CampoDoPainel(tela, "Revisor").Change(Diana.Id.ToString());
-        tela.Find($"{Painel} label.aj-opcao input").Change(true);
+        CampoDoPainel(tela, "Prazo").Change("atrasadas");
         tela.Find(BotaoQueAbre).Click();   // fecha sem filtrar
 
         tela.Find(".aj-so-tablet .aj-paginacao__proxima").Click();
@@ -347,7 +347,7 @@ public class AtividadesInterativosTests : TelaInterativa
         UltimaConsulta.Pagina.Should().Be(2);
         UltimaConsulta.ResponsavelId.Should().BeNull();
         UltimaConsulta.RevisorId.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
 
         // Com o painel aberto e um revisor escolhido sem filtrar, o chip também consulta com o aplicado.
         tela.Find(BotaoQueAbre).Click();
@@ -364,7 +364,7 @@ public class AtividadesInterativosTests : TelaInterativa
         Escolhida(CampoDoPainel(tela, "Situação")).Should().Be("feita");
         Escolhida(CampoDoPainel(tela, "Responsável")).Should().BeEmpty();
         Escolhida(CampoDoPainel(tela, "Revisor")).Should().BeEmpty();
-        tela.Find($"{Painel} label.aj-opcao input").HasAttribute("checked").Should().BeFalse();
+        Escolhida(CampoDoPainel(tela, "Prazo")).Should().BeEmpty();
     }
 
     // A busca digitada e os campos da barra trocados sem "Buscar" não valem no chip nem na troca de página: a consulta
@@ -497,7 +497,7 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.WaitForAssertion(() => Consultas.Should().HaveCount(antes + 1));
         UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
         UltimaConsulta.Busca.Should().BeNull();
-        UltimaConsulta.SomenteAtrasadas.Should().BeFalse();
+        UltimaConsulta.Prazo.Should().BeNull();
         UltimaConsulta.Pagina.Should().Be(1);
         tela.Find(Painel).HasAttribute("hidden").Should().BeTrue();
         ((IHtmlInputElement)tela.Find("form.aj-linha-filtros input")).Value.Should().BeEmpty();
@@ -570,5 +570,246 @@ public class AtividadesInterativosTests : TelaInterativa
         tela.WaitForAssertion(() => Consultas.Should().ContainSingle());
         UltimaConsulta.Status.Should().Be(StatusAtividade.Feita);
         tela.Markup.Should().NotContain("Seu acesso foi encerrado");
+    }
+
+    // ---- Quadros do início (#12): prazo, urgentes, "Só as minhas", URL, chips, linha de filtros e etiqueta ----
+
+    private static IElement Caixa(IRenderedComponent<Atividades> tela, string formulario, string rotulo) =>
+        tela.Find(formulario).QuerySelectorAll("label.aj-opcao").Single(l => Texto(l) == rotulo).QuerySelector("input")!;
+
+    private static IElement? LinhaDeFiltros(IRenderedComponent<Atividades> tela) =>
+        tela.FindAll("p.aj-ajuda").FirstOrDefault(p => p.TextContent.Contains("atividade") && p.Id != "ajuda-de-minhas");
+
+    [Fact]
+    public void Seletor_de_prazo_tem_Todos_Vence_hoje_Atrasadas()
+    {
+        var tela = Lista(AtorDaProducao);
+
+        CampoDaBarra(tela, "Prazo").QuerySelectorAll("option").Select(o => (o.GetAttribute("value"), o.TextContent))
+            .Should().Equal(("", "Todos"), ("hoje", "Vence hoje"), ("atrasadas", "Atrasadas"));
+        CampoDoPainel(tela, "Prazo").QuerySelectorAll("option").Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void So_as_minhas_so_para_a_diretoria_e_so_urgentes_para_todos()
+    {
+        var producao = Lista(AtorDaProducao);
+        producao.Find("form.aj-barra-filtros").TextContent.Should().Contain("Só urgentes").And.NotContain("Só as minhas");
+        producao.Find(Painel).TextContent.Should().Contain("Só urgentes").And.NotContain("Só as minhas");
+
+        var diretoria = Lista(AtorDaDiretoria);
+        Caixa(diretoria, "form.aj-barra-filtros", "Só as minhas").Should().NotBeNull();
+        Caixa(diretoria, Painel, "Só as minhas").GetAttribute("aria-describedby").Should().Be("ajuda-de-minhas");
+        diretoria.Find("#ajuda-de-minhas").TextContent.Should().Be("Em que você é responsável ou revisora, e as sem responsável.");
+        // Na barra do desktop, além do title, o texto vai ao leitor de tela pelo aria-describedby.
+        Caixa(diretoria, "form.aj-barra-filtros", "Só as minhas").GetAttribute("aria-describedby").Should().Be("ajuda-de-minhas-na-barra");
+        diretoria.Find("#ajuda-de-minhas-na-barra").TextContent.Should().Be("Em que você é responsável ou revisora, e as sem responsável.");
+    }
+
+    // Enquanto a consulta de um filtro novo roda, a linha continua a da página à vista: o total antigo não se junta aos
+    // filtros novos.
+    [Fact]
+    public void Linha_de_filtros_fica_com_a_pagina_a_vista_durante_a_consulta()
+    {
+        var tela = ListaEm("/atividades?urgentes=sim", AtorDaDiretoria);
+        Texto(LinhaDeFiltros(tela)!).Should().Be("1 atividade · Só urgentes");
+        var resposta = new TaskCompletionSource<Resultado<PaginaDeAtividades>>();
+        Despachante.RespondeDepois<ListarAtividades, Resultado<PaginaDeAtividades>>(resposta.Task);
+
+        Chip(tela, "Feitas").Click();
+
+        Texto(LinhaDeFiltros(tela)!).Should().Be("1 atividade · Só urgentes");
+        resposta.SetResult(Resultado<PaginaDeAtividades>.Ok(new([Contestacao], 3, 1, 20, 8, 1)));
+        tela.WaitForAssertion(() => Texto(LinhaDeFiltros(tela)!).Should().StartWith("3 atividades · Feit"));
+    }
+
+    [Theory]
+    [InlineData("/atividades?situacao=pendentes-de-conclusao", null, GrupoDeSituacao.NaoEncerradas, null, false, false)]
+    [InlineData("/atividades?prazo=hoje", null, null, PrazoDoFiltro.Hoje, false, false)]
+    [InlineData("/atividades?prazo=atrasadas", null, null, PrazoDoFiltro.Atrasadas, false, false)]
+    [InlineData("/atividades?situacao=em-aberto&urgentes=sim", null, GrupoDeSituacao.EmAberto, null, true, false)]
+    [InlineData("/atividades?prazo=atrasadas&minhas=sim", null, null, PrazoDoFiltro.Atrasadas, false, true)]
+    [InlineData("/atividades?situacao=feita&prazo=ontem&urgentes=talvez", StatusAtividade.Feita, null, null, false, false)]
+    public void Parametros_da_url_aplicam_e_marcam_os_controles(
+        string endereco, StatusAtividade? status, GrupoDeSituacao? grupo, PrazoDoFiltro? prazo, bool urgentes, bool minhas)
+    {
+        var tela = ListaEm(endereco, AtorDaDiretoria);
+
+        Consultas.Should().ContainSingle();
+        UltimaConsulta.Should().Be(new ListarAtividades(
+            status, Grupo: grupo, Prazo: prazo, SomenteUrgentes: urgentes, SomenteMinhas: minhas));
+        Escolhida(CampoDaBarra(tela, "Prazo")).Should().Be(FiltroDaUrl.ValorDoSeletor(prazo));
+        Caixa(tela, "form.aj-barra-filtros", "Só urgentes").HasAttribute("checked").Should().Be(urgentes);
+        Caixa(tela, "form.aj-barra-filtros", "Só as minhas").HasAttribute("checked").Should().Be(minhas);
+        Caixa(tela, Painel, "Só urgentes").HasAttribute("checked").Should().Be(urgentes);
+        Chip(tela, "Atrasadas · 1").GetAttribute("aria-pressed").Should().Be(prazo == PrazoDoFiltro.Atrasadas ? "true" : "false");
+    }
+
+    [Fact]
+    public void Minhas_na_url_e_ignorado_para_a_producao()
+    {
+        var tela = ListaEm("/atividades?minhas=sim", AtorDaProducao);
+
+        UltimaConsulta.SomenteMinhas.Should().BeFalse();
+        Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("true");
+        LinhaDeFiltros(tela).Should().BeNull();
+    }
+
+    [Fact]
+    public void Troca_de_parametro_com_a_pagina_aberta_reabre_a_tela_e_o_mesmo_endereco_nao_recarrega()
+    {
+        var tela = ListaEm("/atividades?situacao=em-aberto&urgentes=sim", AtorDaDiretoria);
+        tela.Find("form.aj-linha-filtros input").Change("contrato");
+        CampoDaBarra(tela, "Responsável").Change(Pedro.Id.ToString());
+        tela.Find("form.aj-barra-filtros").Submit();
+        var antes = Consultas.Count;
+
+        // A mesma chave, com os parâmetros em outra ordem e um desconhecido: nada muda.
+        Navegacao.NavigateTo("/atividades?urgentes=sim&situacao=em-aberto&prazo=ontem");
+        tela.Render();
+        Consultas.Should().HaveCount(antes);
+
+        Navegacao.NavigateTo("/atividades?prazo=hoje&minhas=sim");
+
+        tela.WaitForAssertion(() => Consultas.Should().HaveCount(antes + 1));
+        UltimaConsulta.Should().Be(new ListarAtividades(Prazo: PrazoDoFiltro.Hoje, SomenteMinhas: true));
+        Caixa(tela, "form.aj-barra-filtros", "Só urgentes").HasAttribute("checked").Should().BeFalse();
+        Escolhida(CampoDaBarra(tela, "Responsável")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Chips_mantem_urgentes_e_minhas_e_Todas_so_pressionado_sem_filtro_do_painel()
+    {
+        var tela = ListaEm("/atividades?situacao=em-aberto&urgentes=sim&minhas=sim", AtorDaDiretoria);
+
+        Chip(tela, "Feitas").Click();
+        UltimaConsulta.Should().Be(new ListarAtividades(StatusAtividade.Feita, SomenteUrgentes: true, SomenteMinhas: true));
+
+        Chip(tela, "Atrasadas · 1").Click();
+        UltimaConsulta.Should().Be(new ListarAtividades(Prazo: PrazoDoFiltro.Atrasadas, SomenteUrgentes: true, SomenteMinhas: true));
+        Chip(tela, "Atrasadas · 1").GetAttribute("aria-pressed").Should().Be("true");
+
+        Chip(tela, "Todas · 8").Click();
+        UltimaConsulta.Should().Be(new ListarAtividades(SomenteUrgentes: true, SomenteMinhas: true));
+        Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("false", "\"Só urgentes\" e \"Só as minhas\" continuam");
+        Texto(LinhaDeFiltros(tela)!).Should().Be("1 atividade · Só urgentes · Só as minhas");
+
+        // Só com a busca, "Todas" fica pressionado: a busca tem campo próprio à vista.
+        Navegacao.NavigateTo("/atividades");
+        tela.Find("form.aj-barra-filtros input[type=text]").Change("contrato");
+        tela.Find("form.aj-barra-filtros").Submit();
+        Chip(tela, "Todas · 8").GetAttribute("aria-pressed").Should().Be("true");
+        Texto(LinhaDeFiltros(tela)!).Should().Be("1 atividade · Busca: “contrato”");
+    }
+
+    [Fact]
+    public void Painel_aplica_prazo_urgentes_e_minhas_e_limpar_desmarca()
+    {
+        var tela = Lista(AtorDaDiretoria);
+        tela.Find(BotaoQueAbre).Click();
+        CampoDoPainel(tela, "Situação").Change("pendentes-de-conclusao");
+        CampoDoPainel(tela, "Prazo").Change("hoje");
+        Caixa(tela, Painel, "Só urgentes").Change(true);
+        Caixa(tela, Painel, "Só as minhas").Change(true);
+        tela.Find(Painel).Submit();
+
+        UltimaConsulta.Should().Be(new ListarAtividades(
+            Grupo: GrupoDeSituacao.NaoEncerradas, Prazo: PrazoDoFiltro.Hoje, SomenteUrgentes: true, SomenteMinhas: true));
+        Texto(LinhaDeFiltros(tela)!).Should().Be(
+            "1 atividade · Pendentes de conclusão (inclui as suspensas) · Prazo: Vence hoje · Só urgentes · Só as minhas");
+
+        tela.Find(BotaoQueAbre).Click();
+        tela.Find(Painel).QuerySelectorAll("button").Single(b => b.TextContent == "Limpar").Click();
+        tela.Find(Painel).Submit();
+
+        UltimaConsulta.Should().Be(new ListarAtividades());
+        LinhaDeFiltros(tela).Should().BeNull();
+    }
+
+    [Fact]
+    public void Etiqueta_Urgente_na_tabela_e_no_cartao_so_com_MostraUrgente()
+    {
+        Despachante
+            .Responde<ObterMeuAcesso, UsuarioAutenticado?>(AtorDaDiretoria)
+            .Responde<ListarUsuarios, Resultado<IReadOnlyList<UsuarioResumo>>>(Resultado<IReadOnlyList<UsuarioResumo>>.Ok([Diana, Pedro]))
+            .Responde<ListarAtividades, Resultado<PaginaDeAtividades>>(Resultado<PaginaDeAtividades>.Ok(new(
+                [Contestacao with { MostraUrgente = true }, Contestacao with { Id = Guid.NewGuid(), Titulo = "Outra" }], 2, 1, 20, 8, 1)));
+        var tela = Desenhar<Atividades>();
+
+        var linhas = tela.FindAll("table.aj-tabela tbody tr");
+        linhas[0].QuerySelectorAll(".aj-etiqueta--urgente").Select(Texto).Should().Equal("Urgente");
+        linhas[0].QuerySelector(".aj-etiqueta--urgente svg").Should().NotBeNull();
+        linhas[1].QuerySelectorAll(".aj-etiqueta--urgente").Should().BeEmpty();
+        var cartoes = tela.FindAll(".aj-cartao--atividade");
+        cartoes[0].QuerySelectorAll(".aj-cartao__etiquetas .aj-etiqueta--urgente").Should().ContainSingle();
+        cartoes[1].QuerySelectorAll(".aj-etiqueta--urgente").Should().BeEmpty();
+    }
+
+    // ---- Volta da ficha para a lista filtrada (#12) ----
+
+    // A lista aberta num endereço e levada à página 2; depois a tela é desmontada (vai-se à ficha).
+    private async Task ListaDeixadaNaFicha(string endereco, Action<IRenderedComponent<Atividades>>? mudar = null)
+    {
+        Navegacao.NavigateTo(endereco);
+        var tela = ListaDeTresPaginas(AtorDaDiretoria);
+        mudar?.Invoke(tela);
+        tela.Find(".aj-so-tablet .aj-paginacao__proxima").Click();
+        await DisposeComponentsAsync();
+        Navegacao.NavigateTo($"/atividades/{Contestacao.Id}");
+    }
+
+    [Fact]
+    public async Task Volta_sem_parametros_restaura_o_guardado()
+    {
+        await ListaDeixadaNaFicha("/atividades?situacao=em-aberto&urgentes=sim");
+        Navegacao.NavigateTo("/atividades");
+        var antes = Consultas.Count;
+
+        var tela = Desenhar<Atividades>();
+
+        Consultas.Should().HaveCount(antes + 1);
+        UltimaConsulta.Should().Be(new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto, SomenteUrgentes: true, Pagina: 2));
+        Caixa(tela, "form.aj-barra-filtros", "Só urgentes").HasAttribute("checked").Should().BeTrue();
+        Escolhida(CampoDaBarra(tela, "Situação")).Should().Be("em-aberto");
+
+        // O mesmo endereço, com a tela aberta, não consulta de novo.
+        Navegacao.NavigateTo("/atividades");
+        tela.Render();
+        Consultas.Should().HaveCount(antes + 1);
+    }
+
+    [Fact]
+    public async Task Volta_com_os_mesmos_parametros_restaura_o_guardado()
+    {
+        // Aberta pelo atalho das atrasadas, o usuário trocou para "Feitas" depois.
+        await ListaDeixadaNaFicha("/atividades?prazo=atrasadas", tela => Chip(tela, "Feitas").Click());
+        Navegacao.NavigateTo("/atividades?prazo=atrasadas");
+
+        Desenhar<Atividades>();
+
+        UltimaConsulta.Should().Be(new ListarAtividades(StatusAtividade.Feita, Pagina: 2));
+    }
+
+    [Fact]
+    public async Task Parametros_diferentes_aplicam_a_url()
+    {
+        await ListaDeixadaNaFicha("/atividades?prazo=atrasadas", tela => Chip(tela, "Feitas").Click());
+        Navegacao.NavigateTo("/atividades?situacao=em-aberto");
+
+        Desenhar<Atividades>();
+
+        UltimaConsulta.Should().Be(new ListarAtividades(Grupo: GrupoDeSituacao.EmAberto));
+    }
+
+    [Fact]
+    public async Task Entrar_de_fora_da_secao_nao_restaura()
+    {
+        await ListaDeixadaNaFicha("/atividades?situacao=em-aberto&urgentes=sim");
+        Navegacao.NavigateTo("/");
+        Navegacao.NavigateTo("/atividades");
+
+        Desenhar<Atividades>();
+
+        UltimaConsulta.Should().Be(new ListarAtividades());
     }
 }

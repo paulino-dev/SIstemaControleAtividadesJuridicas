@@ -21,7 +21,7 @@ public class PropriedadesAuditadasTests
             ["Atividade"] =
             [
                 "AreaAtuacaoId", "AutorId", "ClienteId", "Complexidade", "ConcluidaEm", "DataEntrega", "Descricao",
-                "ProcessoId", "RevisorId", "SolicitacaoId", "Status", "TipoAutor", "Titulo",
+                "ProcessoId", "RevisorId", "SolicitacaoId", "Status", "TipoAutor", "Titulo", "Urgente",
             ],
             ["AtividadeComentario"] = ["AtividadeId", "DataHora", "Texto", "UsuarioId"],
             ["AtividadeHistoricoStatus"] = ["AtividadeId", "DataHora", "Motivo", "Ordem", "StatusAnterior", "StatusNovo", "UsuarioId"],
