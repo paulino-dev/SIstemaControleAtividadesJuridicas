@@ -42,7 +42,7 @@ public class NotificacoesInterativasTests : TelaInterativa
         var pagina = Pagina();
 
         pagina.FindAll("section.aj-painel > h2").Select(h => h.TextContent).Should().Equal("Vencidas", "Vencem hoje", "Próximos prazos");
-        pagina.FindAll(".aj-so-desktop table.aj-tabela").Should().HaveCount(3);
+        pagina.FindAll(".aj-so-desktop table.aj-tabela.aj-tabela--lembretes").Should().HaveCount(3);
         pagina.FindAll(".aj-tablet-mobile .aj-linhas").Should().HaveCount(3);
         var primeira = pagina.FindAll(".aj-so-desktop table.aj-tabela tbody tr")[0];
         primeira.QuerySelector("td a")!.GetAttribute("href").Should().Be($"/atividades/{Vencida}?de=notificacoes");
@@ -81,6 +81,9 @@ public class NotificacoesInterativasTests : TelaInterativa
         pagina.FindAll(".aj-tablet-mobile .aj-marca-novo").Should().HaveCount(2);
         pagina.FindAll(".aj-so-desktop tbody tr")[1].QuerySelector(".aj-marca-novo").Should().BeNull();
         pagina.FindAll(".aj-marca-novo").Should().OnlyContain(m => m.TextContent == "Novo");
+        // Um espaço de verdade entre o título e a marca: na tela e no que o leitor de tela lê.
+        pagina.FindAll(".aj-so-desktop tbody tr")[0].QuerySelector("td")!.TextContent.Should().Be("Contestação Novo");
+        pagina.FindAll(".aj-tablet-mobile .aj-linha__titulo")[0].TextContent.Should().Be("Contestação Novo");
     }
 
     [Fact]

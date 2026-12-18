@@ -43,7 +43,7 @@ else
                 <h2>@titulo</h2>
                 <div class="aj-so-desktop">
                     <div class="aj-tabela-caixa aj-tabela-caixa--plana">
-                        <table class="aj-tabela">
+                        <table class="aj-tabela aj-tabela--lembretes">
                             <thead><tr><th scope="col">Atividade</th><th scope="col">Cliente</th><th scope="col">Entrega</th><th scope="col">Prazo</th><th scope="col">Razão</th></tr></thead>
                             <tbody>
                                 @foreach (var lembrete in itens)
@@ -99,7 +99,7 @@ else
         @<button type="button" class="aj-botao aj-botao--secundario" disabled="@_marcando" @onclick="MarcarTodosAsync">Marcar todos como vistos</button>;
 
     private static RenderFragment MarcaNovo(LembreteDoDia lembrete) =>
-        @<text>@if (lembrete.Novo){<text> </text><span class="aj-marca-novo">Novo</span>}</text>;
+        @<text>@if (lembrete.Novo){<text>@(" ")<span class="aj-marca-novo">Novo</span></text>}</text>;
 
     private static string Ficha(LembreteDoDia lembrete) => OrigemDaAtividade.Ficha(lembrete.AtividadeId, "notificacoes", null, null);
 

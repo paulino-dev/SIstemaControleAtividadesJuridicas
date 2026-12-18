@@ -147,6 +147,7 @@ public class QuadroDeNotificacoesInterativoTests : TelaInterativa
         var linhas = Bloco().FindAll("a.aj-linha");
 
         linhas[0].QuerySelector(".aj-linha__titulo .aj-marca-novo")!.TextContent.Should().Be("Novo");
+        linhas[0].QuerySelector(".aj-linha__titulo")!.TextContent.Should().Be(Lembrete(0, novo: true).Titulo + " Novo");
         linhas[1].QuerySelector(".aj-marca-novo").Should().BeNull();
     }
 }

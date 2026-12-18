@@ -35,7 +35,7 @@
             <div class="aj-linhas">
                 @foreach (var lembrete in lista.Itens.Take(Maximo))
                 {
-                    <a href="@OrigemDaAtividade.Ficha(lembrete.AtividadeId, "inicio", null, null)" class="aj-linha aj-linha--link" @key="lembrete.AtividadeId"><span class="aj-linha__texto"><span class="aj-linha__titulo">@lembrete.Titulo@if (lembrete.Novo){<text> </text><span class="aj-marca-novo">Novo</span>}</span><span class="aj-ajuda">@Detalhe(lembrete, lista.Dia)</span></span></a>
+                    <a href="@OrigemDaAtividade.Ficha(lembrete.AtividadeId, "inicio", null, null)" class="aj-linha aj-linha--link" @key="lembrete.AtividadeId"><span class="aj-linha__texto"><span class="aj-linha__titulo">@lembrete.Titulo@if (lembrete.Novo){<text>@(" ")<span class="aj-marca-novo">Novo</span></text>}</span><span class="aj-ajuda">@Detalhe(lembrete, lista.Dia)</span></span></a>
                 }
             </div>
             @if (PodeMarcar)
