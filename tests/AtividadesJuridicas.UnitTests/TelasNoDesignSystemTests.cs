@@ -92,6 +92,7 @@ public partial class TelasNoDesignSystemTests
         "Components/Pages/MinhaSolicitacaoFormulario.razor",
         "Components/Pages/MinhasSolicitacoes.razor",
         "Components/Pages/NaoEncontrada.razor",
+        "Components/Pages/Notificacoes.razor",
         "Components/Pages/Perfis.razor",
         "Components/Pages/ProcessoFicha.razor",
         "Components/Pages/ProcessoFormulario.razor",
