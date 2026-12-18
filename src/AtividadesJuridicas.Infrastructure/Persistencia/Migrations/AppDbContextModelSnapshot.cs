@@ -510,6 +510,41 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Migrations
                     b.ToTable("atividades_responsaveis", (string)null);
                 });
 
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Atividades.LembreteVisto", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateOnly>("Dia")
+                        .HasColumnType("date")
+                        .HasColumnName("dia");
+
+                    b.Property<Guid>("AtividadeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("atividade_id");
+
+                    b.Property<DateOnly>("DataEntrega")
+                        .HasColumnType("date")
+                        .HasColumnName("data_entrega");
+
+                    b.Property<int>("OrdemSituacao")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem_situacao");
+
+                    b.Property<DateTime>("VistoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visto_em");
+
+                    b.HasKey("UsuarioId", "Dia", "AtividadeId", "DataEntrega", "OrdemSituacao")
+                        .HasName("pk_lembretes_vistos");
+
+                    b.HasIndex("AtividadeId")
+                        .HasDatabaseName("ix_lembretes_vistos_atividade_id");
+
+                    b.ToTable("lembretes_vistos", (string)null);
+                });
+
             modelBuilder.Entity("AtividadesJuridicas.Domain.Auditoria.RegistroAcesso", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1775,6 +1810,23 @@ namespace AtividadesJuridicas.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_atividades_responsaveis_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("AtividadesJuridicas.Domain.Atividades.LembreteVisto", b =>
+                {
+                    b.HasOne("AtividadesJuridicas.Domain.Atividades.Atividade", null)
+                        .WithMany()
+                        .HasForeignKey("AtividadeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lembretes_vistos_atividades_atividade_id");
+
+                    b.HasOne("AtividadesJuridicas.Domain.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lembretes_vistos_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("AtividadesJuridicas.Domain.Cadastros.Processo", b =>
