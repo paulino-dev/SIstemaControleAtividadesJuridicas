@@ -39,6 +39,32 @@ public sealed class LembretesDePrazo(AppDbContext db) : ILembretesDePrazo
     public async Task<int> ContarNovosAsync(Guid usuarioId, DateOnly hoje, DateOnly limite, CancellationToken ct) =>
         await (await ConsultaAsync(usuarioId, hoje, limite, ct)).CountAsync(l => l.Novo, ct);
 
+    /// <summary>
+    /// Gravação por fora dos interceptores, de propósito: o visto é estado de leitura, não alteração de negócio, e não
+    /// vai à auditoria. Duas abas marcando ao mesmo tempo não dão erro (ON CONFLICT). Na mesma ida, os vistos da
+    /// própria pessoa de dias anteriores são apagados: a tabela guarda só o dia corrente de cada um.
+    /// </summary>
+    public async Task MarcarVistosAsync(
+        Guid usuarioId, DateOnly hoje, IReadOnlyList<LembreteDoDia> lembretes, DateTime agoraUtc, CancellationToken ct)
+    {
+        var atividades = lembretes.Select(l => l.AtividadeId).ToArray();
+        var entregas = lembretes.Select(l => l.DataEntrega).ToArray();
+        var ordens = lembretes.Select(l => l.OrdemDaSituacao).ToArray();
+
+        // Os valores entram como parâmetros; os CAST dão tipo a eles, como em AcessoInicialDePerfil.
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO lembretes_vistos (usuario_id, dia, atividade_id, data_entrega, ordem_situacao, visto_em)
+            SELECT CAST({usuarioId} AS uuid), CAST({hoje} AS date), v.atividade_id, v.data_entrega, v.ordem_situacao,
+                   CAST({agoraUtc} AS timestamptz)
+            FROM unnest(CAST({atividades} AS uuid[]), CAST({entregas} AS date[]), CAST({ordens} AS integer[]))
+                 AS v(atividade_id, data_entrega, ordem_situacao)
+            ON CONFLICT DO NOTHING
+            """, ct);
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM lembretes_vistos WHERE usuario_id = CAST({usuarioId} AS uuid) AND dia < CAST({hoje} AS date)
+            """, ct);
+    }
+
     /// <summary>O papel direto vem antes do repasse: quem tem a parte pendente ou a revisão recebe por ela.</summary>
     private static RazaoDoLembrete Razao(Linha l) =>
         l.Parte ? RazaoDoLembrete.PartePendente

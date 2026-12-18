@@ -43,4 +43,11 @@ public interface ILembretesDePrazo
     Task<IReadOnlyList<LembreteDoDia>> ListarAsync(Guid usuarioId, DateOnly hoje, DateOnly limite, CancellationToken ct);
 
     Task<int> ContarNovosAsync(Guid usuarioId, DateOnly hoje, DateOnly limite, CancellationToken ct);
+
+    /// <summary>
+    /// Grava como vistos hoje os <paramref name="lembretes"/> (com a data de entrega e a ordem da situação de cada um),
+    /// sem erro se já estavam; e apaga os vistos da pessoa de dias anteriores. É estado de leitura: não é auditado.
+    /// </summary>
+    Task MarcarVistosAsync(
+        Guid usuarioId, DateOnly hoje, IReadOnlyList<LembreteDoDia> lembretes, DateTime agoraUtc, CancellationToken ct);
 }

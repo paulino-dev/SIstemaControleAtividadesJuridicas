@@ -134,5 +134,93 @@ public class LembretesTests
             Pedidos.Add((usuarioId, hoje, limite));
             return Task.FromResult(NovosContados);
         }
+
+        public List<(Guid UsuarioId, DateOnly Hoje, IReadOnlyList<LembreteDoDia> Lembretes, DateTime AgoraUtc)> Marcacoes { get; } = [];
+
+        public Task MarcarVistosAsync(
+            Guid usuarioId, DateOnly hoje, IReadOnlyList<LembreteDoDia> lembretes, DateTime agoraUtc, CancellationToken ct)
+        {
+            Marcacoes.Add((usuarioId, hoje, lembretes, agoraUtc));
+            return Task.CompletedTask;
+        }
+    }
+
+    // ---------- Marcar como visto ----------
+
+    private readonly RelogioFixo _relogio = new() { AgoraUtc = new DateTime(2026, 10, 9, 15, 0, 0, DateTimeKind.Utc) };
+
+    private Task<Resultado> Marcar(UsuarioAutenticado? ator, DateOnly dia, params LembreteMostrado[] mostrados) =>
+        new MarcarLembretesVistosManipulador(new ContextoDeAcessoFixo(ator), _porta, _calendario, _diasUteis, _relogio)
+            .ManipularAsync(new MarcarLembretesVistos(dia, mostrados), default);
+
+    private Task<Resultado> MarcarPelaFicha(UsuarioAutenticado? ator, Guid atividadeId) =>
+        new MarcarLembreteDaAtividadeVistoManipulador(new ContextoDeAcessoFixo(ator), _porta, _calendario, _diasUteis, _relogio)
+            .ManipularAsync(new MarcarLembreteDaAtividadeVisto(atividadeId), default);
+
+    [Fact]
+    public async Task Marcar_so_os_pares_que_conferem_com_a_releitura()
+    {
+        var a = Lembrete("Contestação", Sexta, TipoDeLembrete.VenceHoje) with { OrdemDaSituacao = 4 };
+        var b = Lembrete("Recurso", Terca, TipoDeLembrete.Vespera);
+        _porta.Itens.AddRange([a, b]);
+
+        var resultado = await Marcar(Produtor, Sexta,
+            new LembreteMostrado(a.AtividadeId, a.DataEntrega),
+            new LembreteMostrado(b.AtividadeId, Sexta),            // prazo trocado desde a lista
+            new LembreteMostrado(Guid.NewGuid(), Sexta));          // atividade sem lembrete para o ator
+
+        resultado.Sucesso.Should().BeTrue();
+        var marcacao = _porta.Marcacoes.Should().ContainSingle().Subject;
+        marcacao.UsuarioId.Should().Be(Produtor.Id);
+        marcacao.Hoje.Should().Be(Sexta);
+        marcacao.AgoraUtc.Should().Be(new DateTime(2026, 10, 9, 15, 0, 0, DateTimeKind.Utc));
+        marcacao.Lembretes.Should().ContainSingle().Which.Should().Be(a, "a ordem da situação vem da releitura");
+        _porta.Pedidos.Should().ContainSingle().Which.Should().Be((Produtor.Id, Sexta, Terca));
+    }
+
+    [Fact]
+    public async Task Marcar_lista_de_outro_dia_nao_grava()
+    {
+        _porta.Itens.Add(Lembrete("Contestação", Sexta, TipoDeLembrete.VenceHoje));
+
+        var resultado = await Marcar(Diretor, Sexta.AddDays(-1), new LembreteMostrado(_porta.Itens[0].AtividadeId, Sexta));
+
+        resultado.Sucesso.Should().BeTrue();
+        _porta.Marcacoes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Marcar_sem_nada_que_confira_nao_grava()
+    {
+        _porta.Itens.Add(Lembrete("Contestação", Sexta, TipoDeLembrete.VenceHoje));
+
+        (await Marcar(Diretor, Sexta, new LembreteMostrado(Guid.NewGuid(), Sexta))).Sucesso.Should().BeTrue();
+        (await Marcar(Diretor, Sexta)).Sucesso.Should().BeTrue();
+        _porta.Marcacoes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Marcar_pela_ficha_so_o_lembrete_daquela_atividade()
+    {
+        var a = Lembrete("Contestação", Sexta, TipoDeLembrete.VenceHoje);
+        var b = Lembrete("Recurso", Terca, TipoDeLembrete.Vespera);
+        _porta.Itens.AddRange([a, b]);
+
+        (await MarcarPelaFicha(Diretor, b.AtividadeId)).Sucesso.Should().BeTrue();
+        _porta.Marcacoes.Should().ContainSingle().Which.Lembretes.Should().Equal(b);
+
+        (await MarcarPelaFicha(Diretor, Guid.NewGuid())).Sucesso.Should().BeTrue();
+        _porta.Marcacoes.Should().ContainSingle("atividade sem lembrete não grava");
+    }
+
+    [Fact]
+    public async Task Marcar_sem_ator_ou_cliente_recebe_acesso_negado_sem_consultar()
+    {
+        (await Marcar(null, Sexta)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await Marcar(DeCliente, Sexta)).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await MarcarPelaFicha(null, Guid.NewGuid())).Erro.Should().Be(TipoErro.AcessoNegado);
+        (await MarcarPelaFicha(DeCliente, Guid.NewGuid())).Mensagem.Should().Be("Acesso negado.");
+        _porta.Pedidos.Should().BeEmpty();
+        _porta.Marcacoes.Should().BeEmpty();
     }
 }

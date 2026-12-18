@@ -14,6 +14,8 @@ public partial class GravacoesPorForaTests
         ["UsuarioRepositorio.cs"] = "estado de login (falhas, bloqueio, último acesso): não é alteração de negócio",
         ["AcessoInicialDePerfil.cs"] = "perfil novo incluído em todos os Documentos Gerais num só comando: " +
                                       "registrado pelo evento perfil_incluido_nos_documentos_gerais",
+        ["LembretesDePrazo.cs"] = "visto dos lembretes: estado de leitura, não é alteração de negócio; INSERT ON CONFLICT " +
+                                  "e limpeza dos vistos de dias anteriores do próprio usuário",
     };
 
     [GeneratedRegex(@"\b(ExecuteUpdate|ExecuteDelete|ExecuteSql|SqlQuery|FromSql)\w*\s*[<(]")]

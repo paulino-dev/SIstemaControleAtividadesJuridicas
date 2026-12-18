@@ -328,4 +328,187 @@ public class LembretesDePrazoTests(BancoFixture banco) : TesteComBanco(banco)
         lista.Itens.Should().HaveCount(120);
         (await ContarAsync(_pedro)).Should().Be(120);
     }
+
+    // ---------- Marcar como visto ----------
+
+    private static LembreteMostrado Mostrado(LembreteDoDia lembrete) => new(lembrete.AtividadeId, lembrete.DataEntrega);
+
+    private Task<List<LembreteVisto>> VistosAsync() => EmEscopoAsync(null, sp =>
+        sp.GetRequiredService<AppDbContext>().Set<LembreteVisto>().AsNoTracking().ToListAsync());
+
+    private Task<(int Auditoria, int Acessos)> RegistrosAsync() => EmEscopoAsync(null, async sp =>
+    {
+        var db = sp.GetRequiredService<AppDbContext>();
+        return (await db.RegistrosAuditoria.CountAsync(), await db.RegistrosAcesso.CountAsync());
+    });
+
+    private async Task MarcarAsync(Guid ator, LembretesDoDia lista, params LembreteDoDia[] lembretes) =>
+        await Ok(ator, new MarcarLembretesVistos(lista.Dia, [.. lembretes.Select(Mostrado)]));
+
+    [Fact]
+    public async Task Marcar_e_listar()
+    {
+        var a = await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var b = await DistribuidaAsync("Recurso", Quarta.AddDays(-3), _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+
+        await MarcarAsync(_pedro, lista, lista.Itens.Single(l => l.AtividadeId == a));
+
+        var depois = await ListarAsync(_pedro);
+        depois.Total.Should().Be(2);
+        depois.Novos.Should().Be(1);
+        depois.Itens.Single(l => l.AtividadeId == a).Novo.Should().BeFalse("o visto continua na lista, sem ser novo");
+        depois.Itens.Single(l => l.AtividadeId == b).Novo.Should().BeTrue();
+        (await ContarAsync(_pedro)).Should().Be(1);
+
+        var visto = (await VistosAsync()).Should().ContainSingle().Subject;
+        visto.UsuarioId.Should().Be(_pedro);
+        visto.Dia.Should().Be(Quarta);
+        visto.DataEntrega.Should().Be(Quarta);
+        visto.VistoEm.Should().Be(_relogio.AgoraUtc);
+    }
+
+    [Fact]
+    public async Task Volta_como_novo_no_dia_seguinte()
+    {
+        await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+        await MarcarAsync(_pedro, lista, lista.Itens[0]);
+        (await ContarAsync(_pedro)).Should().Be(0);
+
+        _relogio.AgoraUtc = _relogio.AgoraUtc.AddDays(1);
+
+        var amanha = await ListarAsync(_pedro);
+        amanha.Itens.Should().ContainSingle().Which.Should().Match<LembreteDoDia>(l => l.Novo && l.Tipo == TipoDeLembrete.Vencida);
+        (await ContarAsync(_pedro)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Prazo_trocado_volta_como_novo()
+    {
+        var id = await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+        await MarcarAsync(_pedro, lista, lista.Itens[0]);
+
+        var salva = await ExecutarAsync(_diana, new SalvarAtividade(id, "Contestação", "Prazo de 15 dias.", Quinta, null, null, null, 1, false));
+        salva.Sucesso.Should().BeTrue(salva.Mensagem);
+
+        var lembrete = (await ListarAsync(_pedro)).Itens.Should().ContainSingle().Subject;
+        lembrete.DataEntrega.Should().Be(Quinta);
+        lembrete.Tipo.Should().Be(TipoDeLembrete.Vespera);
+        lembrete.Novo.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Devolvida_para_correcao_no_mesmo_dia_volta_como_nova()
+    {
+        var id = await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+        await MarcarAsync(_pedro, lista, lista.Itens[0]);
+        (await DeAsync(_pedro, id))!.Novo.Should().BeFalse();
+
+        await Ok(_pedro, new ConcluirMinhaParte(id));
+        await Ok(_diana, new DevolverAtividade(id, "Ajustar", [_pedro]));
+
+        var devolvida = (await DeAsync(_pedro, id))!;
+        devolvida.Novo.Should().BeTrue();
+        devolvida.OrdemDaSituacao.Should().BeGreaterThan(lista.Itens[0].OrdemDaSituacao);
+    }
+
+    [Fact]
+    public async Task Marcar_duas_vezes_nao_da_erro()
+    {
+        await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+
+        await MarcarAsync(_pedro, lista, lista.Itens[0]);
+        await MarcarAsync(_pedro, lista, lista.Itens[0]);
+        await Ok(_pedro, new MarcarLembreteDaAtividadeVisto(lista.Itens[0].AtividadeId));
+
+        (await VistosAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Limpeza_apaga_so_dias_anteriores_do_proprio_usuario()
+    {
+        var id = await DistribuidaAsync("Contestação", Quarta, _diana, _pedro, _paula);
+        var ontem = Quarta.AddDays(-1);
+        var agora = _relogio.AgoraUtc;
+        foreach (var pessoa in new[] { _pedro, _paula })
+            await SqlAsync($"""
+                INSERT INTO lembretes_vistos (usuario_id, dia, atividade_id, data_entrega, ordem_situacao, visto_em)
+                VALUES ({pessoa}, {ontem}, {id}, {Quarta}, 1, {agora})
+                """);
+
+        var lista = await ListarAsync(_pedro);
+        await MarcarAsync(_pedro, lista, lista.Itens[0]);
+
+        var vistos = await VistosAsync();
+        vistos.Select(v => (v.UsuarioId, v.Dia)).Should().BeEquivalentTo([(_pedro, Quarta), (_paula, ontem)]);
+    }
+
+    [Fact]
+    public async Task Marcar_ignora_o_que_mudou_desde_a_lista()
+    {
+        var concluida = await DistribuidaAsync("Concluída", Quarta, _diana, _pedro);
+        await Ok(_pedro, new ConcluirMinhaParte(concluida));
+        var excluida = await DistribuidaAsync("Excluída", Quarta, _diana, _diana);
+        var trocada = await DistribuidaAsync("Prazo trocado", Quarta, _diana, _diana);
+        var quarta = await DistribuidaAsync("Continua", Quarta, _diana, _diana);
+        var lista = await ListarAsync(_diana);
+        lista.Total.Should().Be(4);
+
+        await Ok(_diana, new AprovarAtividade(concluida));
+        await Ok(_diana, new ExcluirAtividade(excluida));
+        var salva = await ExecutarAsync(_diana, new SalvarAtividade(trocada, "Prazo trocado", "Prazo de 15 dias.", Quinta, null, null, null, 1, false));
+        salva.Sucesso.Should().BeTrue(salva.Mensagem);
+
+        await MarcarAsync(_diana, lista, [.. lista.Itens]);
+
+        (await VistosAsync()).Should().ContainSingle().Which.AtividadeId.Should().Be(quarta);
+        var depois = await ListarAsync(_diana);
+        depois.Itens.Single(l => l.AtividadeId == trocada).Novo.Should().BeTrue();
+        depois.Itens.Single(l => l.AtividadeId == quarta).Novo.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Atividade_alheia_e_ignorada_sem_auditoria()
+    {
+        var doPedro = await DistribuidaAsync("Do Pedro", Quarta, _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+        var antes = await RegistrosAsync();
+
+        // Paula manda o par de uma atividade em que não tem lembrete (nem acesso).
+        await Ok(_paula, new MarcarLembretesVistos(lista.Dia, [Mostrado(lista.Itens[0])]));
+        await Ok(_paula, new MarcarLembreteDaAtividadeVisto(doPedro));
+
+        (await VistosAsync()).Should().BeEmpty();
+        (await RegistrosAsync()).Should().Be(antes);
+    }
+
+    [Fact]
+    public async Task Marcar_de_outro_dia_nao_grava()
+    {
+        await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var lista = await ListarAsync(_pedro);
+
+        await Ok(_pedro, new MarcarLembretesVistos(Quarta.AddDays(-1), [Mostrado(lista.Itens[0])]));
+
+        (await VistosAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Marcar_pela_ficha()
+    {
+        var a = await DistribuidaAsync("Contestação", Quarta, _diana, _pedro);
+        var b = await DistribuidaAsync("Recurso", Quarta, _diana, _pedro);
+        var semLembrete = await DistribuidaAsync("Longe", Quarta.AddDays(20), _diana, _pedro);
+
+        await Ok(_pedro, new MarcarLembreteDaAtividadeVisto(a));
+        await Ok(_pedro, new MarcarLembreteDaAtividadeVisto(semLembrete));
+
+        (await VistosAsync()).Should().ContainSingle().Which.AtividadeId.Should().Be(a);
+        (await DeAsync(_pedro, b))!.Novo.Should().BeTrue();
+        (await ContarAsync(_pedro)).Should().Be(1);
+    }
 }
