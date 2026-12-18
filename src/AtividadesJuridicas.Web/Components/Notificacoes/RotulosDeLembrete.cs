@@ -15,6 +15,9 @@ public static class RotulosDeLembrete
     /// <summary>A lista sem lembretes, na página e no quadro do Início.</summary>
     public const string Vazio = "Nenhum prazo vencido, para hoje ou para o próximo dia útil.";
 
+    /// <summary>"Marcar todos" com a lista de outro dia (a tela ficou aberta na virada): nada foi marcado.</summary>
+    public const string OutroDia = "A lista era de outro dia, e nada foi marcado. Confira os lembretes de hoje.";
+
     /// <summary>O texto do prazo, visto em <paramref name="hoje"/> (o dia da lista).</summary>
     public static string Prazo(LembreteDoDia lembrete, DateOnly hoje) => lembrete.Tipo switch
     {

@@ -230,6 +230,8 @@
     private bool _focarTituloAoFecharASenha;
     private bool _pedidoDeSenha;
     private bool _atorConsultado;
+    // O contador do menu já conheceu o ator lido (persistido ou consultado).
+    private bool _contadorComAtor;
 
     // A volta no histórico que o diálogo de Minha senha consome ao fechar (AoNavegar): se ela já chegou com o diálogo
     // aberto, e se, fechado o diálogo, ela ainda está para chegar.
@@ -357,8 +359,14 @@
         if (firstRender)
         {
             await VigiarDesktopAsync();
-            // Só no circuito (a pré-renderização não chega aqui): o contador aparece sem número que pisca.
             Contador.Mudou += AoMudarContador;
+        }
+
+        // Só no circuito (a pré-renderização não chega aqui): o contador conhece o ator uma vez, quando ele já foi lido.
+        // Sem o estado persistido, o primeiro desenho sai antes da consulta de quem entrou; o contador espera por ela.
+        if (_atorConsultado && !_contadorComAtor)
+        {
+            _contadorComAtor = true;
             Contador.ConhecerAtor(_ator);
             await Contador.AtualizarAsync();
         }

@@ -28,7 +28,7 @@ else
 {
     @if (_aviso is not null)
     {
-        <Aviso @key="_versaoDoAviso" Tipo="@(_avisoDeErro ? TipoDeAviso.Erro : TipoDeAviso.Sucesso)">@_aviso</Aviso>
+        <Aviso @key="_versaoDoAviso" Tipo="@_tipoDoAviso">@_aviso</Aviso>
     }
     @if (PodeMarcar)
     {
@@ -80,7 +80,7 @@ else
     private bool _semAcesso;
     private bool _marcando;
     private string? _aviso;
-    private bool _avisoDeErro;
+    private TipoDeAviso _tipoDoAviso;
     private int _versaoDoAviso;
     private bool _focarTitulo;
 
@@ -162,15 +162,21 @@ else
             if (!resultado.Sucesso)
             {
                 _aviso = resultado.Mensagem ?? "Não foi possível marcar os lembretes como vistos.";
-                _avisoDeErro = true;
+                _tipoDoAviso = TipoDeAviso.Erro;
                 return;
             }
 
             _aviso = "Os lembretes foram marcados como vistos.";
-            _avisoDeErro = false;
+            _tipoDoAviso = TipoDeAviso.Sucesso;
             // O botão some com os novos: o foco vai ao título da tela, e o contador do menu se atualiza.
             _focarTitulo = true;
             await CarregarAsync(recarga: true);
+            // A lista era de outro dia (a tela ficou aberta na virada): nada foi marcado, e a de hoje já está à vista.
+            if (_lista is { } nova && nova.Dia != lista.Dia)
+            {
+                _aviso = RotulosDeLembrete.OutroDia;
+                _tipoDoAviso = TipoDeAviso.Atencao;
+            }
             await Contador.AtualizarAsync();
         }
         finally

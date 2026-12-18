@@ -203,7 +203,8 @@ public class LembretesDePrazoTests(BancoFixture banco) : TesteComBanco(banco)
     [Fact]
     public async Task Mesma_pessoa_por_dois_caminhos_recebe_um_so_com_a_razao_direta()
     {
-        // Diana é responsável pendente e Diretoria: um lembrete só, pela parte.
+        // Diana é responsável pendente e Diretoria: um lembrete só, pela parte. A consulta dá uma linha por atividade, e a
+        // razão sai por precedência (a parte antes da revisão e do repasse).
         var id = await DistribuidaAsync("Parecer", Quarta, _davi, _diana, _davi);
 
         var daDiana = (await ListarAsync(_diana)).Itens.Where(l => l.AtividadeId == id).ToList();

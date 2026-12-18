@@ -9,14 +9,14 @@ public enum TipoDeLembrete
     /// <summary>O prazo é hoje.</summary>
     VenceHoje = 2,
 
-    /// <summary>Hoje é o último dia útil antes do prazo (ou um dia não útil depois dele).</summary>
+    /// <summary>O prazo é depois de hoje e vai até o próximo dia útil, inclusive (o fim de semana ou feriado no meio entra).</summary>
     Vespera = 3,
 }
 
 /// <summary>Por que a pessoa recebe o lembrete.</summary>
 public enum RazaoDoLembrete
 {
-    /// <summary>Atividade Criada, ainda sem responsáveis: vai para a Diretoria.</summary>
+    /// <summary>Atividade Criada, ainda não distribuída: vai para a Diretoria.</summary>
     NaoDistribuida = 1,
 
     /// <summary>A parte da pessoa está pendente.</summary>

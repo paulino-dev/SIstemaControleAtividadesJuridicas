@@ -89,6 +89,21 @@ public class QuadroDeNotificacoesInterativoTests : TelaInterativa
     }
 
     [Fact]
+    public void Marcar_a_lista_de_outro_dia_avisa_que_nada_foi_marcado()
+    {
+        Despachante.Responde<MarcarLembretesVistos, Resultado>(Resultado.Ok());
+        Responder(Lista(Lembrete(0, novo: true)));
+        var bloco = Bloco();
+
+        Responder(Lista(Lembrete(0, novo: true)) with { Dia = Hoje.AddDays(1) });
+        BotoesDeMarcar(bloco).Single().Click();
+
+        var aviso = bloco.Find(".aj-aviso");
+        aviso.TextContent.Should().Contain("A lista era de outro dia, e nada foi marcado. Confira os lembretes de hoje.");
+        aviso.ClassList.Should().NotContain("aj-aviso--sucesso");
+    }
+
+    [Fact]
     public void Vazio_sem_Ver_todas()
     {
         Responder(Lista());

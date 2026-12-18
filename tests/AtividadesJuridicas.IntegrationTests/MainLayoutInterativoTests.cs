@@ -738,6 +738,26 @@ public class MainLayoutInterativoTests : TelaInterativa
         ConsultasDoContador.Should().Be(1);
     }
 
+    // Sem o ator persistido, o layout consulta quem entrou e o primeiro desenho sai sem ator: o contador espera a
+    // resposta e aparece quando ela chega, em vez de ficar escondido no circuito inteiro.
+    [Fact]
+    public void Contador_espera_o_ator_que_chega_depois_do_primeiro_desenho()
+    {
+        var ator = new TaskCompletionSource<UsuarioAutenticado?>();
+        Despachante.RespondeDepois<ObterMeuAcesso, UsuarioAutenticado?>(ator.Task);
+        NovasNotificacoes(4);
+
+        var tela = Layout("/clientes");
+        tela.FindAll(".aj-menu__contador").Should().BeEmpty();
+        ConsultasDoContador.Should().Be(0);
+
+        tela.InvokeAsync(() => ator.SetResult(AtorDaProducao));
+
+        tela.WaitForAssertion(() => tela.Find(".aj-trilho .aj-selo").TextContent.Should().Be("4"));
+        tela.Find("#menu-principal a[href='/notificacoes'] .aj-menu__contador").TextContent.Should().Be("4");
+        ConsultasDoContador.Should().Be(1);
+    }
+
     [Fact]
     public void Contador_acima_de_99()
     {

@@ -114,6 +114,24 @@ public class NotificacoesInterativasTests : TelaInterativa
         pagina.Find("p.aj-subtitulo").TextContent.Should().Be("3 lembretes · nenhum novo");
     }
 
+    // A tela ficou aberta na virada do dia: o servidor não marca a lista de ontem, e a tela não diz que marcou.
+    [Fact]
+    public void Marcar_a_lista_de_outro_dia_avisa_que_nada_foi_marcado()
+    {
+        Despachante.Responde<MarcarLembretesVistos, Resultado>(Resultado.Ok());
+        Responder(TresGrupos);
+        var pagina = Pagina();
+
+        Responder(TresGrupos with { Dia = Hoje.AddDays(1) });
+        pagina.FindAll("button").First(b => b.TextContent == "Marcar todos como vistos").Click();
+
+        var aviso = pagina.Find(".aj-aviso");
+        aviso.TextContent.Should().Contain("A lista era de outro dia, e nada foi marcado. Confira os lembretes de hoje.")
+            .And.NotContain("foram marcados");
+        aviso.ClassList.Should().NotContain("aj-aviso--sucesso");
+        pagina.FindAll(".aj-marca-novo").Should().NotBeEmpty();
+    }
+
     [Fact]
     public void Falha_ao_marcar_mostra_o_erro_e_mantem_o_botao()
     {
