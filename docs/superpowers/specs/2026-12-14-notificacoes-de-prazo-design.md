@@ -1,10 +1,11 @@
 # Notificações de prazo das atividades
 
 Data: 2026-12-14
-Estado: revisada ("aprovada com ajustes"); ajustes e decisões do dono do produto de 14/12 aplicados
+Estado: revisada ("aprovada com ajustes"); ajustes e decisões do dono do produto de 14/12 e de 18/12 aplicados;
+conferida em 18/12 contra a `main` em `a8a6410` (com #6, #7, #10, #12, #13, #14 e #15)
 Origem: issue #11 ("Notificações de prazo das atividades"), do épico #5; pedido do Jonas em 17/11/2026
 (`docs/melhorias-clientes/2026-11-17-a-18/README.md`, item 7)
-Depende de: issue #7 (`2026-12-14-situacoes-da-atividade-design.md`), que precisa estar na `main` antes desta
+Depende de: issue #7 (`2026-12-14-situacoes-da-atividade-design.md`), já na `main`
 Emenda: `2026-10-06-modelagem-dominio-design.md` (fora do escopo) e `2026-10-10-migracao-para-o-design-system-design.md`
 (seção 7.1 e o menu). O texto das emendas está na seção 11 e é aplicado durante a implementação.
 
@@ -47,9 +48,10 @@ plano; histórico de lembretes de dias passados; configurar a antecedência do l
 | Diretoria | Os lembretes dela, pela regra acima, mais as atividades Criadas com data de entrega e as que não têm ninguém ativo para agir | Dono do produto |
 | Criada sem data de entrega | Não gera lembrete | Dono do produto |
 | Véspera depois de fim de semana ou feriado | O lembrete de "um dia antes" sai no último dia útil antes do prazo | Dono do produto |
-| Feriados | Nacionais e móveis no código, mais uma lista configurável de dias sem expediente (estaduais, municipais, 24/12, 31/12, recesso). Sem tela | Dono do produto |
+| Feriados | Por enquanto, só os nacionais, calculados no código (inclusive os móveis). A lista configurável de dias sem expediente existe e funciona, mas vai vazia: cidade, estado e recesso do escritório entram depois, só por configuração (decisão de 18/12). Sem tela | Dono do produto |
 | Canal | Só dentro do sistema | Dono do produto |
 | Tela inicial | Notificações no topo, depois os quadros da #12, depois o quadro da semana da #13 | Dono do produto |
+| Voltar da ficha aberta por um lembrete | Volta a quem abriu: `?de=notificacoes` volta à página de notificações, `?de=inicio` ao Início, no padrão de `OrigemDaAtividade` | Minha |
 | "Marcar todos" no Início | Só aparece quando todos os novos estão à vista no quadro; senão, só "Ver todas (N)" | Dono do produto |
 | Como os lembretes existem | Calculados na hora, a partir das atividades e da data de hoje no fuso do escritório. Só o "visto" é gravado | Brainstorming |
 
@@ -69,16 +71,17 @@ Esta issue não cria lista própria de situações. Usa as regras que ficam no d
 
 | Regra | De onde vem | Uso aqui |
 |---|---|---|
-| "Em aberto" (`Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`) | #7 | Só atividade em aberto gera lembrete. Suspensa, Cancelada e Concluída não geram |
-| "Atrasada" (em aberto e `DataEntrega < hoje`) | #7 | O tipo `Vencida` |
-| "Prazo hoje" (em aberto e `DataEntrega == hoje`) | #12 | O tipo `VenceHoje`. Entre #11 e #12, a que entrar primeiro na `main` cria a regra no domínio, no padrão da #12 (método em memória e expressão traduzível pelo EF, ao lado de "atrasada"); a outra a reaproveita |
+| "Em aberto" (`Criada`, `EmAndamento`, `Feita`, `ParaCorrecao`, `Corrigida`, `Reaberta`) | #7: `SituacoesDaAtividade.EmAberto` e `EstaEmAberto()` | Só atividade em aberto gera lembrete. Suspensa (que pausa o prazo), Cancelada e Concluída não geram |
+| "Atrasada" (em aberto e `DataEntrega < hoje`) | #7: `Atividade.EstaAtrasada(hoje)` | O tipo `Vencida` |
+| "Prazo hoje" (em aberto e `DataEntrega == hoje`) | #12: `Atividade.VenceHoje(hoje)` | O tipo `VenceHoje` |
 | "Aguarda partes" (`EmAndamento`, `ParaCorrecao`, `Reaberta`) | Esta issue expõe | Quem recebe como responsável |
 | "Aguarda revisão" (`Feita`, `Corrigida`) | Esta issue expõe | Quem recebe como revisor |
 
 **Aguarda partes e aguarda revisão.** Hoje são propriedades privadas de `Atividade` e estão repetidas em
-`ContadorDePendencias` (partes) e em `ObterAtividade` (as duas, nas ações). Esta issue as expõe no domínio, no mesmo
-padrão dos conjuntos da #7 (lista estática que o EF traduz em `IN` e método sobre `StatusAtividade`), e os três
-lugares passam a usá-las. Não nasce uma quarta cópia.
+`ObterAtividade` (nas ações). Esta issue as expõe em `SituacoesDaAtividade`, no mesmo padrão dos conjuntos da #7
+(lista estática que o EF traduz em `IN` e extensão sobre `StatusAtividade`), e os dois lugares passam a usá-las. Na
+consulta dos lembretes, "em aberto e com a data no intervalo" é escrito sobre as mesmas listas, como o repositório de
+atividades já faz com "atrasada" e "prazo hoje".
 
 ### 3.2 Datas e tipos
 
@@ -165,8 +168,21 @@ num destes formatos:
 - **Entrada inválida** (formato errado, data impossível, intervalo invertido): a aplicação não sobe, com uma mensagem
   que cita a entrada. Um erro de digitação nunca vira dia útil em silêncio.
 - **Lista vazia ou ausente:** valem só os do código.
-- **O que vai na configuração** (feriados estaduais e municipais, 24/12, 31/12, recesso): é decisão do escritório. O
-  `appsettings.json` traz a chave com a lista vazia; os formatos ficam documentados nesta seção.
+- **Hoje (decisão de 18/12):** o `appsettings.json` traz a chave com a lista vazia. Cidade, estado e recesso do
+  escritório ainda não foram informados; quando forem, entram só por configuração, sem mudar código.
+
+**Como preencher.** No `appsettings.json` (ou num `appsettings.Production.json`), dentro de `"Escritorio"`:
+
+```json
+"Escritorio": {
+  "FusoHorario": "America/Sao_Paulo",
+  "DiasSemExpediente": [ "12-24", "12-31", "2027-01-25", "2026-12-20/2027-01-06" ]
+}
+```
+
+Ou por variáveis de ambiente, uma por entrada, numeradas a partir de zero (o padrão do ASP.NET para listas):
+`Escritorio__DiasSemExpediente__0=12-24`, `Escritorio__DiasSemExpediente__1=12-31`, e assim por diante. A lista é lida
+na subida: mudou, reinicia a aplicação. Uma entrada que repete um feriado do código ou outra entrada não faz mal.
 
 ## 4. Dados
 
@@ -242,7 +258,8 @@ Um serviço com escopo do circuito (`ContadorDeLembretes`, em `Web/Infra`) é o 
 
 - **Cabeçalho:** "Notificações", com o subtítulo "5 lembretes · 2 novos" (ou "Nenhum lembrete").
 - **Três grupos**, cada um com um `h2`: "Vencidas", "Vencem hoje", "Próximos prazos". O grupo vazio não aparece.
-- **Desktop:** uma tabela por grupo, com as colunas Atividade (o título é o link para `/atividades/{id}`), Cliente,
+- **Desktop:** uma tabela por grupo, com as colunas Atividade (o título é o link para
+  `/atividades/{id}?de=notificacoes`, cujo "voltar" traz de volta a esta página), Cliente,
   Entrega, Prazo (o texto do tipo; em vencida, com a classe de data atrasada) e Razão. A marca "Novo" vai na célula
   do título.
 - **Tablet e mobile:** cartões no padrão das listas, com o título, a marca "Novo", o texto do tipo e, na linha de
@@ -256,19 +273,26 @@ Um serviço com escopo do circuito (`ContadorDeLembretes`, em `Web/Infra`) é o 
 
 ### 6.4 Tela inicial da equipe
 
-Esta issue não tira nenhum cartão. O quadro fica num componente próprio, `Components/Inicio/QuadroDeNotificacoes.razor`,
-que faz a própria consulta e cuida dos próprios estados. A `Home.razor` só o inclui no topo, para quem não é cliente.
-A #12 tira "Minhas atividades" e a #13 tira "Agenda da semana". Se esta issue entrar antes delas, o quadro fica acima
-dos dois cartões.
+O Início da equipe já é feito de blocos empilhados em `Components/Inicio/` (`QuadrosDeAtividades` da #12 e
+`AudienciasDaSemana` da #13); os cartões antigos já saíram. O quadro desta issue é mais um bloco,
+`Components/Inicio/QuadroDeNotificacoes.razor`, no mesmo contrato dos outros:
+
+- parâmetros `Ator` (o `UsuarioAutenticado` que a tela inicial leu) e `AoPerderAcesso` (`EventCallback`, chamado no
+  `AcessoNegado`: a tela inteira se encerra);
+- faz a própria consulta e cuida dos próprios estados; a falha da consulta aparece no próprio bloco com
+  `EstadoDaLista` e "Tentar de novo";
+- na `Home.razor`, fica num `ErrorBoundary` com o `Aviso` de erro e "Tentar de novo" ("Não foi possível carregar as
+  notificações."), **antes** dos outros dois blocos;
+- entra em `Migradas` de `TelasNoDesignSystemTests`.
+
+O que o bloco mostra:
 
 - **Título:** `h2` "Notificações", com "Ver todas (N)" à direita, levando a `/notificacoes`.
-- **Conteúdo:** os até 5 primeiros lembretes, na ordem da seção 5, numa lista compacta (título com link, marca "Novo",
-  texto do tipo, cliente). O mesmo formato em todas as visões.
+- **Conteúdo:** os até 5 primeiros lembretes, na ordem da seção 5, numa lista compacta (título com link para
+  `/atividades/{id}?de=inicio`, marca "Novo", texto do tipo, cliente). O mesmo formato em todas as visões.
 - **"Marcar todos como vistos":** só quando há novos e todos os novos estão entre os 5 mostrados. Depois de marcar,
   `Aviso` com `role="status"` e o foco no `h2` do quadro.
 - **Vazio:** o mesmo texto da página, sem "Ver todas".
-- **Erro:** `Aviso` de erro dentro do quadro. Os outros blocos do Início (quadros da #12, quadro da semana da #13)
-  continuam.
 - **Depois de marcar**, o quadro avisa o serviço do contador.
 
 ### 6.5 Ficha da atividade
@@ -277,12 +301,16 @@ Ao carregar com sucesso, na fase interativa (não na pré-renderização), a fic
 `MarcarLembreteDaAtividadeVisto(id)` e avisa o serviço do contador. Uma falha nessa marcação não aparece para o
 usuário e não atrapalha a ficha.
 
+`OrigemDaAtividade` ganha duas origens, ao lado de `produtores` e `calendario`: `notificacoes` (voltar a
+`/notificacoes`, "Notificações") e `inicio` (voltar a `/`, "Início"), sem outros parâmetros. Como as outras, a origem
+segue para editar, responsáveis, devolver e reabrir e volta à ficha.
+
 ## 7. Design system
 
 `tokens.css` e `componentes.css` são cópias do artifact do design system e não se editam à mão; o `app.css` não aceita
-regra nova (`AppCssTests`). As peças novas entram primeiro no artifact e depois são copiadas. **O artifact está
-inacessível até quarta (16/12):** a implementação faz o domínio, os dados, os casos de uso, o serviço e as telas com
-as classes já previstas, e a parte visual espera pela cópia do design system. Nada provisório entra no `app.css`.
+regra nova (`AppCssTests`). As peças novas entram primeiro no artifact, numa seção própria do `components/bundle.css`
+("---------- Notificações (dez/2026) ----------", com o cabeçalho de duas linhas das seções de dezembro), e depois só
+essa seção é copiada para o `componentes.css`. Nada provisório entra no `app.css`.
 
 **Peças novas (pré-requisito, entram primeiro no artifact):**
 
@@ -292,7 +320,9 @@ as classes já previstas, e a parte visual espera pela cópia do design system. 
 | Pílula de contador | Dentro de `.aj-menu__item` | Alinhada à direita do item; contraste sobre o verde do menu, normal e ativo |
 | Selo sobre o ícone | `.aj-trilho__item` e `.aj-nav-inferior__item` | O trilho não tem `<span>` em volta do ícone: a marcação muda (o ícone ganha um invólucro, como na barra inferior), e o design system define esse invólucro |
 | Marca "Novo" | Linha de tabela, cartão e quadro | Pequena, ao lado do título; não depende só da cor |
-| Quadro compacto do Início | `QuadroDeNotificacoes` | Painel com cabeçalho (título e link) e lista compacta de lembretes |
+
+O quadro compacto do Início não pede classe nova: é um `aj-painel` com `aj-painel__cabecalho` e a lista em `aj-linhas`
+/ `aj-linha`, como o bloco da semana da #13.
 
 **Reaproveitadas:** `aj-painel` (e `aj-painel__cabecalho`), `aj-linhas`, `aj-tabela` com `aj-tabela__data--atrasada`,
 `aj-cartao` com `aj-cartao__data--atrasada`, `aj-so-leitor`, `aj-botao--secundario`, `Aviso`, `CabecalhoDePagina`.
@@ -336,13 +366,14 @@ as classes já previstas, e a parte visual espera pela cópia do design system. 
   recarregar, mostra o aviso e leva o foco ao `h1`.
 - Início: o quadro no topo, com no máximo 5; "Ver todas (N)"; "Marcar todos" só quando todos os novos estão à vista;
   foco no `h2` depois de marcar; erro no quadro não derruba os outros blocos; o Início do cliente sem o quadro.
-- Ficha: abrir a ficha baixa o contador; a pré-renderização não marca.
+- Ficha: abrir a ficha baixa o contador; a pré-renderização não marca; aberta com `?de=notificacoes` ou `?de=inicio`,
+  o "voltar" leva de volta.
 
 ## 9. Consequências registradas
 
 - **Reaberta e Para correção sem prazo novo nascem vencidas.** Se a data de entrega antiga já passou, o lembrete sai
   como `Vencida` no mesmo instante. A #7 já avisa isso ao retomar e reativar.
-- **Os números da #12 e da #11 divergem por definição.** O quadro "Prazo vencido" da #12 conta as atividades vencidas
+- **Os números da #12 e da #11 divergem por definição.** O quadro "Atividades atrasadas" da #12 conta as atividades vencidas
   do escopo; o contador da #11 conta lembretes novos de uma pessoa (sem os vistos e sem as que estão com outra
   pessoa).
 - **Vencidas não têm teto.** Uma atividade esquecida gera lembrete todo dia. A saída prevista é Suspender ou Cancelar
@@ -351,16 +382,20 @@ as classes já previstas, e a parte visual espera pela cópia do design system. 
 
 ## 10. Relação com outras issues do épico
 
-- **#7 (situações).** Pré-requisito: `EmAndamento` e o conjunto "em aberto", e "atrasada" com a regra nova.
-- **#12 (quadros do Início).** Compartilha "prazo hoje" (seção 3.1) e a tela inicial. Cada uma põe o seu bloco num
-  componente; a `Home` só os inclui, na ordem notificações, quadros, semana.
-- **#13 (quadro da semana).** Compartilha a tela inicial, no mesmo arranjo.
-- **#6 (agenda de atividades).** Põe `@onclick` nos links "Atividades" do `MainLayout.razor` (menu, trilho e barra
-  inferior), onde esta issue põe o item novo e os selos. Quem entrar por último resolve o merge sem mudar o
-  comportamento da outra.
-- **#7 e #10 em `AtividadeFicha.razor`.** A #7 põe as ações de suspender e cancelar, a #10 muda o quadro de
-  responsáveis, e esta issue acrescenta a marcação do visto na carga da ficha. Mudanças vizinhas, conflito de merge
-  provável.
+Todas já estão na `main` (`a8a6410`); esta é a última issue do épico. O que esta issue precisa preservar:
+
+- **#7 (situações).** `EmAndamento`, `SituacoesDaAtividade` (`EmAberto`, `NaoEncerradas`), Suspensa e Cancelada.
+- **#12 (quadros do Início).** "Prazo hoje" (`Atividade.VenceHoje`) e o bloco `QuadrosDeAtividades`. O quadro "Atividades
+  atrasadas" da #12 e o contador desta issue contam coisas diferentes (seção 9).
+- **#13 (quadro da semana).** O bloco `AudienciasDaSemana` e o contrato dos blocos do Início (seção 6.4).
+- **#6 (calendário de atividades).** Os três `@onclick="CalendarioGuardado.Limpar"` dos links "Atividades" do
+  `MainLayout.razor` (menu, trilho e barra inferior) e a origem `calendario` de `OrigemDaAtividade`. O item novo entra
+  depois de "Início", sem tocar nesses links.
+- **#15 (Minha senha em diálogo).** As marcas do `MainLayout` para o diálogo (`_senhaAberta`, `_aguardandoAVoltaDaSenha`)
+  e a lógica de `AoNavegar`. A reconsulta do contador entra em `AoNavegar` só quando o caminho muda, sem mexer no que
+  ela decide sobre o menu e o diálogo.
+- **#10 (responsáveis na ficha).** O quadro de responsáveis editável e `Travada` em `AtividadeFicha.razor`; a marcação
+  do visto fica só na carga.
 - **#8 e #9.** Estendem `ICalendarioDoEscritorio`; esta issue não mexe nele.
 
 ## 11. Emendas às specs anteriores

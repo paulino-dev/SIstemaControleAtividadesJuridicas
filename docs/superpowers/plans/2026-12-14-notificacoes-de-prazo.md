@@ -17,14 +17,17 @@
 - **Marcar = reler e cruzar:** os dois comandos de marcar releem os lembretes atuais do ator pela porta e gravam só os que conferem, com a `OrdemDaSituacao` lida agora. O que não confere é ignorado sem erro.
 - **`DiasUteis` é montada na subida:** `Program.cs` lê `Escritorio:DiasSemExpediente` e a constrói antes de `builder.Build()`; entrada inválida derruba a subida com a entrada na mensagem.
 - **Textos na Web:** `Components/Notificacoes/RotulosDeLembrete.cs` monta "Venceu há 3 dias", "Vence na segunda-feira, 21/12", o contador "99+" e o texto do leitor. O domínio só decide o tipo.
-- **Nomes de classe propostos para o design system** (o artifact decide; se mudarem, a Tarefa 9 troca): `aj-menu__contador` (pílula), `aj-selo` (selo sobre o ícone), `aj-trilho__icone` (invólucro do ícone no trilho), `aj-marca-novo` (marca "Novo"), `aj-lembretes` e `aj-lembretes__item` (lista compacta do quadro). Classe sem regra no `componentes.css` não quebra nenhum teste: `TelasNoDesignSystemTests` só exige o prefixo `aj-`. O invólucro do trilho é seguro antes do CSS: os seletores de ícone do trilho são de descendente (`.aj-trilho svg`).
+- **Nomes de classe para o design system** (o artifact decide; se mudarem, a Tarefa 9 troca): `aj-menu__contador` (pílula), `aj-selo` (selo sobre o ícone), `aj-trilho__icone` (invólucro do ícone no trilho), `aj-marca-novo` (marca "Novo"). O quadro do Início usa só classes que já existem (`aj-painel--medio`, `aj-linhas`, `aj-linha`), como `AudienciasDaSemana`. Classe sem regra no `componentes.css` não quebra nenhum teste: `TelasNoDesignSystemTests` só exige o prefixo `aj-`. O invólucro do trilho é seguro antes do CSS: os seletores de ícone do trilho são de descendente (`.aj-trilho svg`).
+- **Origens novas da ficha:** `OrigemDaAtividade` ganha `notificacoes` e `inicio`, sem parâmetros (a página e o quadro abrem a ficha com elas).
+- **Feriados (18/12):** só os nacionais, no código; `Escritorio:DiasSemExpediente` funciona e vai vazia no `appsettings.json`.
 
 ## Estado de partida
 
-- Worktree `.claude/worktrees/issue-11-notificacoes`, branch `issue-11-notificacoes-de-prazo`. Antes da Tarefa 1: `git fetch` e `git rebase origin/main`, **com a #7 já na `main`** (pré-requisito da spec). Se a #12 também já estiver, a regra "prazo hoje" vem pronta.
+- Worktree `.claude/worktrees/issue-11-notificacoes`, branch `issue-11-notificacoes-de-prazo`, rebaseado em 18/12 sobre `origin/main` em `a8a6410` (#6, #7, #10, #12, #13, #14 e #15 já entraram).
+- Da `main` atual: `SituacoesDaAtividade` (`EmAberto`, `NaoEncerradas`, `EstaEmAberto()`, `EstaEncerrada()`, testes em `UnitTests/Domain/SituacoesDaAtividadeTests.cs`); `Atividade.EstaAtrasada(hoje)` e `Atividade.VenceHoje(hoje)`; o Início feito de blocos em `Components/Inicio/` (`QuadrosDeAtividades`, `AudienciasDaSemana`), cada um com `Ator`, `AoPerderAcesso`, `h2` próprio e, na `Home`, um `ErrorBoundary` com "Tentar de novo"; `MainLayout` com os `@onclick="CalendarioGuardado.Limpar"` da #6 e o diálogo de Minha senha da #15 (marcas `_senhaAberta`, `_aguardandoAVoltaDaSenha` em `AoNavegar`), que não podem quebrar; `OrigemDaAtividade` com `produtores` e `calendario`; `AtividadeFicha` com o quadro de responsáveis da #10 (`Travada`).
 - Git só pelo PowerShell. Todo commit termina com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Build e testes, um comando por vez: `dotnet build -m:1` e depois `dotnet test --no-build` com filtro. A suíte de integração inteira leva de 15 a 35 minutos: rode-a em segundo plano com `--logger "trx;LogFileName=..."`. A máquina já reiniciou sozinha em build: ao retomar, confira `git status` e o último commit.
-- Já existem: `Atividade.AguardaPartes` e `AguardaRevisao` (privados); a mesma lista repetida em `ContadorDePendencias.StatusQueAguardamPartes` e em `ObterAtividade.Acoes`; `ICalendarioDoEscritorio.Hoje`; `RelogioFixo` (unitários, `Falsos.cs`) e relógios de teste nos de integração (`AtividadesTests.RelogioDeTeste`); `TelaInterativa` e o `Despachante` falso do bUnit (`Despachante.Responde<TReq, TResp>`); `GravacoesPorForaTests.Permitidos`; `TelasNoDesignSystemTests.Migradas`; o portão do cliente no `ExecutorDeRequisicoes` (requisição não aberta ao cliente volta `AcessoNegado` e grava o evento `acesso_negado`).
+- Já existem: `Atividade.AguardaPartes` e `AguardaRevisao` (privados), repetidos em `ObterAtividade.Acoes`; `ICalendarioDoEscritorio.Hoje`; `RelogioFixo` (unitários, `Falsos.cs`) e relógios de teste nos de integração (`AtividadesTests.RelogioDeTeste`); `TelaInterativa` e o `Despachante` falso do bUnit (`Despachante.Responde<TReq, TResp>`); `GravacoesPorForaTests.Permitidos`; `TelasNoDesignSystemTests.Migradas`; o portão do cliente no `ExecutorDeRequisicoes` (requisição não aberta ao cliente volta `AcessoNegado` e grava o evento `acesso_negado`).
 
 ## Global Constraints
 
@@ -52,20 +55,18 @@
 ### Task 1: Domínio — conjuntos "aguarda partes" e "aguarda revisão" num lugar só
 
 **Files:**
-- Modify: a classe de conjuntos de situação criada pela #7 (em `src/AtividadesJuridicas.Domain/Atividades/`; o nome real se confere depois do rebase — abaixo, `ConjuntosDeSituacao`)
+- Modify: `src/AtividadesJuridicas.Domain/Atividades/SituacoesDaAtividade.cs`
 - Modify: `src/AtividadesJuridicas.Domain/Atividades/Atividade.cs` (as duas propriedades privadas passam a usar os conjuntos)
-- Modify: `src/AtividadesJuridicas.Infrastructure/Persistencia/Repositorios/ContadorDePendencias.cs`
 - Modify: `src/AtividadesJuridicas.Application/Atividades/ObterAtividade.cs` (método `Acoes`)
-- Se a #12 ainda não estiver na `main`: criar "prazo hoje" ao lado de "atrasada", no padrão da #12 (spec da #12, seção 4)
-- Test: `tests/AtividadesJuridicas.UnitTests/Domain/ConjuntosDeSituacaoTests.cs` (ou o arquivo de testes dos conjuntos da #7)
+- Test: `tests/AtividadesJuridicas.UnitTests/Domain/SituacoesDaAtividadeTests.cs`
 
 **Interfaces:**
-- Produces: `ConjuntosDeSituacao.AguardamPartes : IReadOnlyList<StatusAtividade>` (`EmAndamento`, `ParaCorrecao`, `Reaberta`); `ConjuntosDeSituacao.AguardamRevisao` (`Feita`, `Corrigida`); extensões `StatusAtividade.AguardaPartes()` e `StatusAtividade.AguardaRevisao()`. Se criada aqui: "prazo hoje" com o nome e a forma da spec da #12.
-- Consumes: o conjunto "em aberto" e "atrasada" da #7.
+- Produces: `SituacoesDaAtividade.AguardamPartes : IReadOnlyList<StatusAtividade>` (`EmAndamento`, `ParaCorrecao`, `Reaberta`); `SituacoesDaAtividade.AguardamRevisao` (`Feita`, `Corrigida`); extensões `StatusAtividade.AguardaPartes()` e `StatusAtividade.AguardaRevisao()`.
+- Consumes: `EmAberto`, `EstaAtrasada`, `VenceHoje` (já na `main`).
 
-- [ ] **Step 1: Teste que falha.** `Cada_situacao_pertence_aos_conjuntos_certos`: `[Theory]` sobre `Enum.GetValues<StatusAtividade>()`, com a tabela esperada de (em aberto, aguarda partes, aguarda revisão) para cada valor; Suspensa, Cancelada e Concluida fora de tudo; um valor novo no enum sem linha na tabela reprova. Se "prazo hoje" nasce aqui, os testes da spec da #12 (seção 10, "Prazo hoje") entram também.
+- [ ] **Step 1: Teste que falha.** `Cada_situacao_pertence_aos_conjuntos_certos`: `[Theory]` sobre todos os valores de `StatusAtividade`, com a tabela esperada de (em aberto, não encerrada, aguarda partes, aguarda revisão) para cada valor; Suspensa, Cancelada e Concluida fora de partes e revisão; um valor novo no enum sem linha na tabela reprova. Os dois conjuntos novos estão contidos em "em aberto".
 - [ ] **Step 2: Rodar e ver falhar.** `dotnet build -m:1` — não compila.
-- [ ] **Step 3: Implementar.** As listas e as extensões; `Atividade`, `ContadorDePendencias` e `ObterAtividade` passam a usá-las. Nenhuma outra lista literal de `EmAndamento or ParaCorrecao or Reaberta` sobra em `src` (conferir com `Grep`).
+- [ ] **Step 3: Implementar.** As listas e as extensões; `Atividade` e `ObterAtividade` passam a usá-las. Nenhuma outra lista literal de `EmAndamento or ParaCorrecao or Reaberta` ou de `Feita or Corrigida` sobra em `src` (conferir com `Grep`).
 - [ ] **Step 4: Rodar e ver passar.** `dotnet build -m:1`, depois `dotnet test tests/AtividadesJuridicas.UnitTests --no-build`.
 - [ ] **Step 5: Commit.** `refactor(domain): aguarda partes e aguarda revisão num lugar só`.
 
@@ -228,14 +229,15 @@
 - [ ] **Step 4: Rodar e ver passar.** `dotnet build -m:1`, depois `dotnet test tests/AtividadesJuridicas.IntegrationTests --no-build --filter "FullyQualifiedName~Notificacoes"` e `dotnet test tests/AtividadesJuridicas.UnitTests --no-build --filter "FullyQualifiedName~TelasNoDesignSystemTests"`.
 - [ ] **Step 5: Commit.** `feat(web): página de notificações com os grupos e o marcar todos`.
 
-### Task 8: Web — quadro do Início e visto pela ficha
+### Task 8: Web — quadro do Início, visto pela ficha e origens da ficha
 
 **Files:**
-- Create: `src/AtividadesJuridicas.Web/Components/Inicio/QuadroDeNotificacoes.razor`
-- Modify: `src/AtividadesJuridicas.Web/Components/Pages/Home.razor` (inclui o quadro no topo, para quem não é cliente; não tira cartão nenhum)
+- Create: `src/AtividadesJuridicas.Web/Components/Inicio/QuadroDeNotificacoes.razor` (parâmetros `Ator` e `AoPerderAcesso`, como `AudienciasDaSemana`)
+- Modify: `src/AtividadesJuridicas.Web/Components/Pages/Home.razor` (o bloco num `ErrorBoundary` próprio, antes dos outros dois, com "Não foi possível carregar as notificações." e "Tentar de novo")
 - Modify: `src/AtividadesJuridicas.Web/Components/Pages/AtividadeFicha.razor`
+- Modify: `src/AtividadesJuridicas.Web/Components/Atividades/OrigemDaAtividade.cs` (origens `notificacoes` e `inicio`)
 - Modify: `TelasNoDesignSystemTests.cs` (`Migradas`)
-- Test: `tests/AtividadesJuridicas.IntegrationTests/QuadroDeNotificacoesInterativoTests.cs`, `InicioWebTests.cs`, `AtividadeFichaInterativaTests.cs`
+- Test: `tests/AtividadesJuridicas.IntegrationTests/QuadroDeNotificacoesInterativoTests.cs`, `InicioWebTests.cs`, `InicioInterativoTests.cs`, `AtividadeFichaInterativaTests.cs`, `TelasPurasTests.cs` (origens)
 
 **Interfaces:**
 - Consumes: `ListarMeusLembretes`, `MarcarLembretesVistos`, `MarcarLembreteDaAtividadeVisto`; `ContadorDeLembretes`.
@@ -246,8 +248,11 @@
     - `Marcar_todos_so_com_todos_os_novos_a_vista`: 4 novos entre os 5 → botão; 6 lembretes com um novo no 6º → sem botão.
     - `Marcar_todos_no_quadro`: aviso `role="status"`, foco no `h2`, contador avisado.
     - `Vazio_sem_Ver_todas`.
-    - `Erro_no_quadro_nao_derruba_o_Inicio`: o quadro mostra o `Aviso`, e o resto da `Home` (os cartões de hoje, ou os blocos da #12 e da #13, se já estiverem) continua.
-  - `InicioWebTests`: o quadro vem antes dos outros blocos da equipe; o Início do cliente não o tem. Ajuste os testes que hoje contam os blocos do Início.
+    - `Erro_no_quadro_nao_derruba_o_Inicio`: a consulta falha e o bloco mostra o `EstadoDaLista` com "Tentar de novo"; os blocos da #12 e da #13 continuam.
+    - `Acesso_negado_chama_AoPerderAcesso`.
+    - Os links levam `?de=inicio`.
+  - `InicioWebTests` e `InicioInterativoTests`: o `h2` "Notificações" vem antes de "Resumo das atividades" e de "Audiências e reuniões da semana"; o Início do cliente não o tem. Ajuste os testes que hoje contam os blocos do Início.
+  - Origens (`TelasPurasTests`): `Voltar("notificacoes", …)` = (`/notificacoes`, "Notificações"); `Voltar("inicio", …)` = (`/`, "Início"); `Consulta` e `Ficha` levam `?de=notificacoes` / `?de=inicio`; a página de notificações abre a ficha com `?de=notificacoes`.
   - Ficha:
     - `Ficha_marca_o_visto_na_fase_interativa`: depois da carga, envia `MarcarLembreteDaAtividadeVisto(id)` uma vez e chama o contador.
     - `Prerenderizacao_nao_marca` (`AtividadeFichaWebTests`, requisição HTTP sem circuito: o `Despachante` real não recebe a marcação; conferir pela tabela vazia).
@@ -258,7 +263,7 @@
 - [ ] **Step 4: Rodar e ver passar.** `dotnet build -m:1`, depois `dotnet test tests/AtividadesJuridicas.IntegrationTests --no-build --filter "FullyQualifiedName~QuadroDeNotificacoes|FullyQualifiedName~InicioWebTests|FullyQualifiedName~AtividadeFicha"`.
 - [ ] **Step 5: Commit.** `feat(web): quadro de notificações no Início e visto ao abrir a ficha`.
 
-### Task 9: Design system e emendas (espera o artifact, a partir de 16/12)
+### Task 9: Design system e emendas
 
 **Files:**
 - Modify (cópia do artifact): `src/AtividadesJuridicas.Web/wwwroot/css/componentes.css` (e `tokens.css`, se mudar)
@@ -267,12 +272,12 @@
 - Test: `tests/AtividadesJuridicas.UnitTests/ComponentesCssTests.cs` (regras novas que importam: a pílula dentro de `.aj-menu__item`, o selo posicionado sobre o ícone)
 
 **Interfaces:**
-- Consumes: as cinco peças da spec, seção 7, publicadas no artifact (ícone, pílula, selo com invólucro do trilho, marca "Novo", quadro compacto).
+- Consumes: as quatro peças da spec, seção 7, publicadas no artifact (ícone, pílula, selo com invólucro do trilho, marca "Novo").
 
-- [ ] **Step 1: Publicar as peças no artifact do design system** (prévia e regra de uso de cada uma) e sincronizar a cópia do canvas, como manda a seção 4.1 da spec do design system.
-- [ ] **Step 2: Copiar** `components/bundle.css` → `componentes.css` (e `tokens.css`); trocar nomes de classe que mudaram.
+- [ ] **Step 1: Publicar as peças no artifact do design system** (`https://claude.ai/artifact/G8rFozAhnH4eMqctLNTvbS`), numa seção nova no fim de `components/bundle.css`, "---------- Notificações (dez/2026) ----------", com o cabeçalho de duas linhas das seções de dezembro; o ícone `sino` no grupo de ícones.
+- [ ] **Step 2: Copiar só essa seção** para o fim de `componentes.css`, igual ao artifact; trocar nomes de classe que mudaram.
 - [ ] **Step 3: Testes do CSS** em `ComponentesCssTests` e rodar: `dotnet build -m:1`, depois `dotnet test tests/AtividadesJuridicas.UnitTests --no-build --filter "FullyQualifiedName~ComponentesCssTests|FullyQualifiedName~AppCssTests|FullyQualifiedName~TelasNoDesignSystemTests"`.
-- [ ] **Step 4: Conferir no navegador** em ambiente descartável (desktop 1440, tablet 1024, mobile 390): o menu com a pílula (normal e ativo), o selo no trilho e na barra inferior, a página nas três visões, o quadro do Início, o foco depois de "Marcar todos".
+- [ ] **Step 4: Conferir no navegador** em ambiente descartável (desktop 1440, tablet 834, mobile 390), com a Diretoria e a Produção: o menu com a pílula (normal e ativo), o selo no trilho e na barra inferior, a página nas três visões, o quadro do Início, o foco depois de "Marcar todos".
 - [ ] **Step 5: Emendas** das duas specs anteriores (texto da spec, seção 11).
 - [ ] **Step 6: Suíte inteira** em segundo plano (`dotnet test --no-build --logger "trx;LogFileName=notificacoes.trx"`) e conferir zero falhas.
 - [ ] **Step 7: Commit.** `feat(web): notificações no design system; docs: emendas da #11`.
